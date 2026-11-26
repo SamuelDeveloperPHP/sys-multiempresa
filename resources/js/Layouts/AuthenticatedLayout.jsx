@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useState, useEffect, useRef } from 'react';
 import BiometriaPolicyBanner from '@/Components/BiometriaPolicyBanner';
+import RecoveryCodesNotice from '@/Components/RecoveryCodesNotice';
 
 /**
  * Layout inspirado no Rise CRM (CodeCanyon).
@@ -297,6 +298,7 @@ export default function AuthenticatedLayout({ header, children }) {
 
                 <main className="flex-1 overflow-y-auto overflow-x-hidden">
                     <BiometriaPolicyBanner />
+                    <RecoveryCodesNotice />
                     {children}
                 </main>
 

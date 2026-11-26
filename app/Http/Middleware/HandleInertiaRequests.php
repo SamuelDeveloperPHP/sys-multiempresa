@@ -119,6 +119,7 @@ class HandleInertiaRequests extends Middleware
                 'error'                => fn () => $request->session()->get('error'),
                 'comprovante_lote_ids' => fn () => $request->session()->get('comprovante_lote_ids'),
                 'comprovante_mov_id'   => fn () => $request->session()->get('comprovante_mov_id'),
+                'two_factor_recovery_codes' => fn () => $request->session()->get('two_factor_recovery_codes'),
             ],
         ];
     }

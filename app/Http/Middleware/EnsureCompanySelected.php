@@ -23,15 +23,21 @@ class EnsureCompanySelected
                 CompanyContext::clear();
                 session()->forget('current_obra_id');
 
-                if ($request->is('api/mobile/*') || $request->expectsJson()) {
+                // Sem empresa na sessão (ex.: logo após o login): assume a empresa
+                // padrão do usuário em vez de exibir a tela de seleção. A troca de
+                // empresa/obra continua disponível pelo menu.
+                $default = CompanyContext::defaultFor($request->user());
+                if ($default) {
+                    CompanyContext::set($default);
+                } elseif ($request->is('api/mobile/*') || $request->expectsJson()) {
                     return response()->json([
                         'status' => false,
                         'message' => 'Selecione uma empresa à qual você tenha acesso.',
                         'code' => 'company_context_required',
                     ], Response::HTTP_FORBIDDEN);
+                } else {
+                    return redirect()->route('companies.select');
                 }
-
-                return redirect()->route('companies.select');
             }
         }
 

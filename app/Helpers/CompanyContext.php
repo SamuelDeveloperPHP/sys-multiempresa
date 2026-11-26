@@ -81,6 +81,16 @@ class CompanyContext
         return $user->companies()->orderBy('name')->get();
     }
 
+    /**
+     * Empresa assumida quando a sessão ainda não tem uma: a primeira empresa
+     * vinculada ao usuário, por nome. Assim o login segue direto para a
+     * dashboard, sem a tela de seleção; a troca continua pelo menu.
+     */
+    public static function defaultFor(?\App\Models\User $user): ?Company
+    {
+        return $user?->companies()->orderBy('name')->first();
+    }
+
     public static function userCanAccess(Company|int $company): bool
     {
         $user = Auth::user();
