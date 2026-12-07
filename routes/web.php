@@ -402,6 +402,11 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
         ->middleware('jarvis.access')
         ->name('jarvis.index');
 
+    // Avisos do sino do painel (defeitos 3D novos da empresa/filial ativa).
+    // Fora do module.access: a tela consulta de tempos em tempos e o module.access
+    // grava um log a cada acesso. A permissão do módulo é conferida no serviço.
+    Route::get('/avisos', [\App\Http\Controllers\AvisosController::class, 'index'])->name('avisos.index');
+
     /*
     |--------------------------------------------------------------------------
     | Área administrativa /admin protegida por module.access

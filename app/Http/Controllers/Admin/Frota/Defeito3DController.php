@@ -29,10 +29,13 @@ class Defeito3DController extends Controller
             'status'     => ['nullable', Rule::in(Defeito::STATUS)],
             'veiculo_id' => 'nullable|integer',
             'q'          => 'nullable|string|max:100',
+            'nao_lidos'  => 'nullable|boolean',     // vindo do sino de avisos
+            'abrir'      => 'nullable|integer',     // defeito que abre selecionado
         ]);
 
         $consulta = Defeito::query()
             ->with(['veiculo:id,prefixo,placa,modelo,modelo_3d_id', 'usuario:id,name'])
+            ->when($filtros['nao_lidos'] ?? false, fn ($q) => $q->where('lido', false))
             ->when($filtros['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->when($filtros['veiculo_id'] ?? null, fn ($q, $v) => $q->where('veiculo_id', $v))
             ->when($filtros['q'] ?? null, fn (Builder $q, $termo) => $q->where(fn (Builder $w) => $w

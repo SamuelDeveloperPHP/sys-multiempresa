@@ -3,6 +3,8 @@ import { useState, useEffect, useRef } from 'react';
 import RecoveryCodesNotice from '@/Components/RecoveryCodesNotice';
 import ActionFeedback from '@/Components/ActionFeedback';
 import ActiveContextSelector from '@/Components/ActiveContextSelector';
+import AvisosSino from '@/Components/Avisos/AvisosSino';
+import useAvisosDefeitos3D from '@/Components/Avisos/useAvisosDefeitos3D';
 
 /**
  * Layout inspirado no Rise CRM (CodeCanyon).
@@ -13,6 +15,7 @@ export default function AuthenticatedLayout({ header, children, theme = 'default
     const fleetTheme = theme === 'fleet';
     const { auth } = usePage().props;
     const { user, company, menuSections } = auth || {};
+    const avisosDefeitos3D = useAvisosDefeitos3D(auth?.avisos?.defeitos3d);
     const [openSections, setOpenSections] = useState({});
     const [sidebarCollapsed, setSidebarCollapsed] = useState(() => fleetTheme && typeof window !== 'undefined' && window.innerWidth < 1024);
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -170,6 +173,12 @@ export default function AuthenticatedLayout({ header, children, theme = 'default
                                                             <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-[#1d4ed8]' : 'bg-gray-400'}`} />
                                                         )}
                                                         {item.route_name === 'companies.index' ? 'Dados da empresa' : item.label}
+                                                        {item.route_name === 'admin.frota.defeitos-3d.index' && avisosDefeitos3D?.nao_lidos > 0 && (
+                                                            <span className="ml-auto min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold leading-[18px] text-center"
+                                                                title="Defeitos novos">
+                                                                {avisosDefeitos3D.nao_lidos > 99 ? '99+' : avisosDefeitos3D.nao_lidos}
+                                                            </span>
+                                                        )}
                                                     </Link>
                                                 </li>
                                             );
@@ -239,9 +248,7 @@ export default function AuthenticatedLayout({ header, children, theme = 'default
                             </Link>
                         )}
 
-                        <button className="text-gray-500 hover:text-gray-800 hover:bg-gray-100 p-2 rounded-md transition-colors" title="Notificações">
-                            <i className="fa-regular fa-bell text-[15px]" />
-                        </button>
+                        <AvisosSino defeitos3d={auth?.avisos?.defeitos3d} />
 
                         <div className="h-6 w-px bg-gray-200 hidden md:block" />
 
