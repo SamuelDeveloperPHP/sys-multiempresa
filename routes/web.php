@@ -877,6 +877,30 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                 Route::post('pneus/{pneu}/inspecionar', [\App\Http\Controllers\Admin\Frota\PneuController::class, 'inspecionar'])->moduleAbility('edit')->name('pneus.inspecionar');
                 Route::resource('pneus', \App\Http\Controllers\Admin\Frota\PneuController::class);
 
+                // Defeitos 3D — o defeito é apontado na peça do modelo 3D do veículo.
+                // Módulo frota.defeitos-3d: apontar e acompanhar; também libera o arquivo e os nomes das peças.
+                Route::prefix('defeitos-3d')->name('defeitos-3d.')->group(function () {
+                    Route::get('/', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'index'])->name('index');
+                    Route::post('/', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'store'])->name('store');
+                    Route::get('{defeito}', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'show'])->whereNumber('defeito')->name('show');
+                    Route::patch('{defeito}', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'update'])->whereNumber('defeito')->name('update');
+                    Route::get('modelos/{modelo3d}/arquivo', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'arquivo'])
+                        ->whereNumber('modelo3d')->moduleAbility('view')->name('modelos.arquivo');
+                    Route::get('modelos/{modelo3d}/pecas', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'pecas'])
+                        ->whereNumber('modelo3d')->moduleAbility('view')->name('modelos.pecas');
+                });
+                // Módulo frota.modelos-3d: biblioteca de modelos (padrão + da empresa).
+                Route::prefix('modelos-3d')->name('modelos-3d.')->group(function () {
+                    Route::get('/', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'index'])->name('index');
+                    Route::post('/', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'store'])->name('store');
+                    Route::put('{modelo3d}/pecas', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'salvarPecas'])
+                        ->whereNumber('modelo3d')->moduleAbility('edit')->name('pecas.update');
+                    Route::delete('{modelo3d}', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'destroy'])->whereNumber('modelo3d')->name('destroy');
+                });
+                // Vínculo veículo → modelo 3D (permissão de editar veículos).
+                Route::put('veiculos/{veiculo}/modelo-3d', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'vincularVeiculo'])
+                    ->moduleAbility('edit')->name('veiculos.modelo-3d');
+
                 // Lookups (cadastros auxiliares: categorias, subcategorias, marcas, modelos, tipos)
                 Route::resource('categorias', \App\Http\Controllers\Admin\Frota\VeiculoCategoriaController::class)
                     ->only(['index', 'store', 'update', 'destroy']);

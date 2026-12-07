@@ -22,7 +22,7 @@ class Veiculo extends Model
         'veiculo',
         'valor_fipe', 'valor_aquisicao', 'valor_mercado',
         'metodo_depreciacao', 'valor_residual', 'vida_util_anos', 'vida_util_horas', 'data_aquisicao',
-        'config_pneus',
+        'config_pneus', 'modelo_3d_id',
         'codigo_fipe', 'fipe_mes_referencia', 'mes_aquisicao',
         'nun_serie_chassi', 'renavam',
         'horimetro_inicial', 'quilometragem_inicial',
@@ -58,6 +58,8 @@ class Veiculo extends Model
     public function abastecimentos(){ return $this->hasMany(VeiculoAbastecimento::class, 'veiculo_id'); }
     public function horimetros()    { return $this->hasMany(VeiculoHorimetro::class, 'veiculo_id'); }
     public function quilometragens(){ return $this->hasMany(VeiculoQuilometragem::class, 'veiculo_id'); }
+    public function modelo3d()      { return $this->belongsTo(Modelo3D::class, 'modelo_3d_id'); }
+    public function defeitos()      { return $this->hasMany(Defeito::class, 'veiculo_id'); }
     public function diarioBordo()   { return $this->hasMany(VeiculoDiarioBordo::class, 'id_veiculo'); }
     public function checklists()    { return $this->hasMany(VeiculoChecklist::class, 'id_veiculo'); }
     public function preventivas()   { return $this->hasMany(VeiculoPreventiva::class, 'id_veiculo'); }

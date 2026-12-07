@@ -5,6 +5,7 @@ return [
     'anexos_funcionarios' => ['parent' => 'funcionarios', 'foreign' => 'id_funcionario', 'company' => false],
     'anexos_funcionarios_historico' => ['parent' => 'funcionarios', 'foreign' => 'id_funcionario', 'company' => false],
     'estoque_devolucoes' => ['branch' => 'obra_id', 'company' => true],
+    'frota_defeitos' => ['parent' => 'veiculos', 'foreign' => 'veiculo_id', 'company' => true],
     'estoque_epi_fichas' => ['parent' => 'funcionarios', 'foreign' => 'funcionario_id', 'company' => true],
     'estoque_inventario_itens' => ['parent' => 'estoque_inventarios', 'foreign' => 'inventario_id', 'company' => false],
     'estoque_inventarios' => ['branch' => 'obra_id', 'company' => true],

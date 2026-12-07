@@ -190,21 +190,6 @@ class PontosSensiveisEntreEmpresasTest extends IsolamentoTestCase
         );
     }
 
-    /**
-     * Roda a consulta como se fosse uma requisição do navegador. Os testes rodam no
-     * terminal, e no terminal o CompanyScope não filtra de propósito (comandos e filas).
-     */
-    private function comoNoNavegador(callable $consulta): mixed
-    {
-        $definir = fn (?bool $valor) => (fn () => $this->isRunningInConsole = $valor)->call($this->app);
-        $definir(false);
-        try {
-            return $consulta();
-        } finally {
-            $definir(null);
-        }
-    }
-
     public function test_pagina_publica_do_cracha_esta_desativada(): void
     {
         // Desativada em routes/web.php: o id sequencial deixava qualquer pessoa, sem login,

@@ -1,0 +1,156 @@
+<?php
+
+namespace App\Http\Controllers\Admin\Frota;
+
+use App\Helpers\CompanyContext;
+use App\Http\Controllers\Controller;
+use App\Models\Frota\Modelo3D;
+use App\Models\Frota\Modelo3DPeca;
+use App\Models\Frota\Veiculo;
+use App\Services\Frota\BibliotecaModelos3D;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * Biblioteca de modelos 3D (GLB) do módulo Defeitos 3D.
+ *
+ * Cada empresa vê os modelos padrão mais os seus. Só altera e exclui os seus;
+ * os nomes das peças de um modelo padrão podem ser trocados, mas a troca vale
+ * só para a empresa que fez.
+ */
+class Modelo3DController extends Controller
+{
+    public function __construct(private BibliotecaModelos3D $biblioteca) {}
+
+    public function index(): JsonResponse
+    {
+        $modelos = Modelo3D::query()->where('ativo', true)->orderBy('nome')->get()
+            ->map(fn (Modelo3D $m) => $this->resumo($m));
+
+        return response()->json(['modelos' => $modelos]);
+    }
+
+    /** Envia um modelo próprio da empresa. */
+    public function store(Request $request): JsonResponse
+    {
+        $dados = $request->validate([
+            'nome'      => 'required|string|max:120',
+            'descricao' => 'nullable|string|max:2000',
+            'arquivo'   => 'required|file|max:'.(BibliotecaModelos3D::TAMANHO_MAXIMO / 1024),
+        ]);
+
+        try {
+            $modelo = $this->biblioteca->guardar(
+                (string) file_get_contents($request->file('arquivo')->getRealPath()),
+                $dados['nome'],
+                CompanyContext::id(),
+                $dados['descricao'] ?? null,
+                Auth::user()?->email,
+            );
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['arquivo' => $e->getMessage()]);
+        }
+
+        return response()->json(['modelo' => $this->resumo($modelo)], 201);
+    }
+
+    /** Arquivo GLB. O filtro da biblioteca garante que outra empresa receba 404. */
+    public function arquivo(Modelo3D $modelo3d): StreamedResponse
+    {
+        abort_unless(Storage::disk(BibliotecaModelos3D::DISCO)->exists($modelo3d->arquivo), 404);
+
+        return Storage::disk(BibliotecaModelos3D::DISCO)->response(
+            $modelo3d->arquivo,
+            Str::slug($modelo3d->nome).'.glb',
+            [
+                'Content-Type'           => 'model/gltf-binary',
+                // a URL leva ?v=hash: quando o arquivo muda, a URL muda
+                'Cache-Control'          => 'private, max-age=31536000, immutable',
+                'X-Content-Type-Options' => 'nosniff',
+            ],
+        );
+    }
+
+    /** Nomes das peças (padrão, trocados pelos da empresa quando existem). */
+    public function pecas(Modelo3D $modelo3d): JsonResponse
+    {
+        return response()->json(['pecas' => $modelo3d->nomesDasPecas()]);
+    }
+
+    /** Dá nomes próprios da empresa às peças. Nunca altera o nome padrão. */
+    public function salvarPecas(Request $request, Modelo3D $modelo3d): JsonResponse
+    {
+        $dados = $request->validate([
+            'pecas'              => 'required|array|min:1|max:500',
+            'pecas.*.parte_nome' => 'required|string|max:191',
+            'pecas.*.rotulo'     => 'required|string|max:191',
+            'pecas.*.componente' => 'nullable|string|max:120',
+        ]);
+
+        $empresa = CompanyContext::id();
+        abort_unless($empresa, 403);
+        $existentes = $modelo3d->pecas()->pluck('parte_nome')->all();
+
+        DB::transaction(function () use ($dados, $modelo3d, $empresa, $existentes) {
+            foreach ($dados['pecas'] as $p) {
+                if (! in_array($p['parte_nome'], $existentes, true)) {
+                    throw ValidationException::withMessages(['pecas' => "A peça \"{$p['parte_nome']}\" não existe neste modelo."]);
+                }
+                Modelo3DPeca::withoutGlobalScopes()->updateOrCreate(
+                    ['modelo_3d_id' => $modelo3d->id, 'company_id' => $empresa, 'parte_nome' => $p['parte_nome']],
+                    ['rotulo' => $p['rotulo'], 'componente' => $p['componente'] ?? null, 'user_edit' => Auth::user()?->email],
+                );
+            }
+        });
+
+        return response()->json(['pecas' => $modelo3d->nomesDasPecas()]);
+    }
+
+    /** Exclui um modelo próprio da empresa. Modelos padrão não podem ser excluídos por empresa. */
+    public function destroy(Modelo3D $modelo3d): JsonResponse
+    {
+        abort_unless($modelo3d->pertenceAEmpresaAtual(), 403, 'Modelos padrão não podem ser excluídos.');
+
+        DB::transaction(function () use ($modelo3d) {
+            Veiculo::query()->where('modelo_3d_id', $modelo3d->id)->update(['modelo_3d_id' => null]);
+            $modelo3d->update(['ativo' => false, 'user_edit' => Auth::user()?->email]);
+            $modelo3d->delete();
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
+    /** Escolhe qual modelo 3D representa o veículo (ou nenhum). */
+    public function vincularVeiculo(Request $request, Veiculo $veiculo): JsonResponse
+    {
+        $dados = $request->validate(['modelo_3d_id' => 'nullable|integer']);
+        $modelo = isset($dados['modelo_3d_id']) ? Modelo3D::query()->where('ativo', true)->find($dados['modelo_3d_id']) : null;
+        if (isset($dados['modelo_3d_id']) && ! $modelo) {
+            throw ValidationException::withMessages(['modelo_3d_id' => 'Modelo 3D não encontrado.']);
+        }
+
+        $veiculo->update(['modelo_3d_id' => $modelo?->id, 'user_edit' => Auth::user()?->email]);
+
+        return response()->json(['veiculo_id' => $veiculo->id, 'modelo' => $modelo ? $this->resumo($modelo) : null]);
+    }
+
+    private function resumo(Modelo3D $m): array
+    {
+        return [
+            'id'            => $m->id,
+            'nome'          => $m->nome,
+            'descricao'     => $m->descricao,
+            'padrao'        => $m->ehPadrao(),
+            'proprio'       => $m->pertenceAEmpresaAtual(),
+            'tamanho_bytes' => $m->tamanho_bytes,
+            'url'           => $m->urlArquivo(),
+        ];
+    }
+}
