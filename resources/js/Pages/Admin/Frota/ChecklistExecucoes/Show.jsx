@@ -54,7 +54,7 @@ export default function ChecklistExecucaoShow({ execucao }) {
 
             <dl className="grid grid-cols-2 gap-px bg-gray-200 md:grid-cols-4">
               <Metric label="Responsável" value={execucao.responsavel || execucao.user?.name || '—'} />
-              <Metric label="Obra" value={execucao.obra?.nome_fantasia || '—'} />
+              <Metric label="Filial" value={execucao.obra?.nome_fantasia || '—'} />
               <Metric label="Quilometragem" value={formatNumber(execucao.km_atual)} />
               <Metric label="Horímetro" value={formatNumber(execucao.hr_atual)} />
             </dl>

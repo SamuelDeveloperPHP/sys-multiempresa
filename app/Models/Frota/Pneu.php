@@ -14,7 +14,7 @@ class Pneu extends Model
     protected $table = 'pneus';
 
     protected $fillable = [
-        'company_id', 'numero_fogo', 'dot', 'marca', 'modelo', 'medida',
+        'company_id', 'obra_id', 'numero_fogo', 'dot', 'marca', 'modelo', 'medida',
         'desenho', 'tipo', 'vida_atual', 'valor_compra', 'data_compra',
         'nota_fiscal', 'fornecedor_id', 'situacao', 'sulco_novo_mm',
         'user_create', 'user_edit',

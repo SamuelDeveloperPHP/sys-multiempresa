@@ -34,7 +34,7 @@ export default function GeolocationForm({ className = '', user }) {
                 if(err.code === 1) errorMessage = "Permissão de localização foi negada.";
                 if(err.code === 2) errorMessage = "Posição não disponível no momento.";
                 if(err.code === 3) errorMessage = "A requisição da localização expirou (timeout).";
-                
+
                 setGpsError(errorMessage);
                 setLoadingLocal(false);
             },
@@ -60,12 +60,12 @@ export default function GeolocationForm({ className = '', user }) {
                     Minha Localização Padrão
                 </h2>
                 <div className="mt-1 text-sm text-gray-600 mb-6 space-y-2">
-                    <p>Salve a sua localização base para recursos futuros que exigirem check-in em Obras ou proximidade com escritórios.</p>
+                    <p>Salve a sua localização base para recursos futuros que exigirem check-in em Filiais ou proximidade com escritórios.</p>
                 </div>
             </header>
 
             <form onSubmit={submit} className="mt-6 space-y-6 max-w-xl">
-                
+
                 <div className="bg-blue-50 border border-blue-100 text-blue-800 rounded-lg p-4 text-sm flex items-start">
                     <svg className="w-5 h-5 mr-3 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -105,9 +105,9 @@ export default function GeolocationForm({ className = '', user }) {
                             </>
                         )}
                     </button>
-                    <a 
+                    <a
                         target="_blank" rel="noreferrer"
-                        href={`https://www.google.com/maps/search/?api=1&query=${data.latitude},${data.longitude}`} 
+                        href={`https://www.google.com/maps/search/?api=1&query=${data.latitude},${data.longitude}`}
                         className={`text-sm font-medium text-[#557bbb] hover:underline ${!data.latitude && 'hidden'}`}
                     >
                         Ver no Google Maps
@@ -143,8 +143,8 @@ export default function GeolocationForm({ className = '', user }) {
                 </div>
 
                 <div className="flex items-center gap-4 pt-4 border-t border-gray-100">
-                    <button 
-                        disabled={processing || !data.latitude || !data.longitude} 
+                    <button
+                        disabled={processing || !data.latitude || !data.longitude}
                         className="inline-flex justify-center rounded-md border border-transparent bg-[#557bbb] py-2 px-6 text-sm font-medium text-white shadow-sm hover:bg-[#009b80] focus:outline-none focus:ring-2 focus:ring-[#557bbb] disabled:opacity-50"
                     >
                         Gravar no Perfil

@@ -48,7 +48,7 @@ export default function ProdutosIndex({ produtos, categorias, filtros }) {
                     <div>
                         <h1 className="text-2xl font-bold">Produtos</h1>
                         <p className="text-sm text-gray-500">
-                            Catálogo de produtos do estoque (saldo por obra).
+                            Catálogo de produtos do estoque (saldo por filial).
                         </p>
                     </div>
                     <div className="flex gap-2">
@@ -68,16 +68,8 @@ export default function ProdutosIndex({ produtos, categorias, filtros }) {
                     </div>
                 </header>
 
-                {flash?.success && (
-                    <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">
-                        {flash.success}
-                    </div>
-                )}
-                {flash?.error && (
-                    <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded mb-4">
-                        {flash.error}
-                    </div>
-                )}
+
+
 
                 <form onSubmit={buscar} className="bg-white rounded-lg border p-4 mb-4 grid grid-cols-1 md:grid-cols-5 gap-2">
                     <input

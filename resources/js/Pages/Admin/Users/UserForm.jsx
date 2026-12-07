@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm, Link, usePage } from '@inertiajs/react';
 
 export default function UserForm({ user, companies, groupedModules, modulePermissions = {}, isEdit = false, sharedIdentity = false }) {
-    const { auth, assignableTypes } = usePage().props;
+    const { auth, assignableTypes, branchOptions = [], selectedBranches = [] } = usePage().props;
     const globalAdmin = auth.user.type === 'super_admin';
     const initialCompanies = isEdit && user.companies
         ? user.companies.map(c => c.id.toString())
@@ -35,6 +35,7 @@ export default function UserForm({ user, companies, groupedModules, modulePermis
         type: user?.type || 'user',
         is_active: user ? user.is_active : true, // 1 ou 0 vindo do DB
         companies: initialCompanies,
+        branches: selectedBranches.map(String),
         permissions: deserializePermissions(),
     });
 
@@ -52,7 +53,7 @@ export default function UserForm({ user, companies, groupedModules, modulePermis
         } else {
             selected.push(idStr);
         }
-        setData('companies', selected);
+        setData(previous => ({ ...previous, companies: selected, branches: previous.branches.filter(id => branchOptions.some(branch => String(branch.id) === id && selected.includes(String(branch.company_id)))) }));
     };
 
     const handlePermissionToggle = (moduleId, action) => {
@@ -109,6 +110,7 @@ export default function UserForm({ user, companies, groupedModules, modulePermis
                         <label className="block text-sm font-semibold text-gray-700">Senha {isEdit && <span className="text-gray-400 font-normal">(deixe em branco para manter)</span>}</label>
                         <input
                             type="password"
+                            autoComplete="new-password"
                             value={data.password}
                             onChange={(e) => setData('password', e.target.value)}
                             className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#557bbb] focus:ring-[#557bbb] sm:text-sm"
@@ -121,6 +123,7 @@ export default function UserForm({ user, companies, groupedModules, modulePermis
                         <label className="block text-sm font-semibold text-gray-700">Confirmar Senha</label>
                         <input
                             type="password"
+                            autoComplete="new-password"
                             value={data.password_confirmation}
                             onChange={(e) => setData('password_confirmation', e.target.value)}
                             className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#557bbb] focus:ring-[#557bbb] sm:text-sm"
@@ -168,8 +171,8 @@ export default function UserForm({ user, companies, groupedModules, modulePermis
 
             {/* EMPRESAS */}
             <div className="bg-white shadow-sm border border-gray-100 rounded-xl p-6">
-                <h3 className="text-lg font-bold text-gray-900 mb-4 border-b pb-2">Isolamento Multi-Tenant (Empresas)</h3>
-                <p className="text-sm text-gray-500 mb-4">Escolha em quais do paineis corporativos este usuário tem autorização para transitar e consultar dados.</p>
+                <h3 className="text-lg font-bold text-gray-900 mb-4 border-b pb-2">Empresas e filiais de acesso</h3>
+                <p className="text-base text-gray-600 mb-4">Selecione as empresas do usuário e, quando necessário, as filiais em que poderá operar. Nenhuma filial marcada significa acesso somente à empresa, sem acesso aos registros restritos de filiais.</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {companies && companies.map((company) => {
                         const isChecked = data.companies.includes(company.id.toString());
@@ -189,6 +192,25 @@ export default function UserForm({ user, companies, groupedModules, modulePermis
                 </div>
                 {errors.companies && <div className="text-rose-500 text-xs mt-2">{errors.companies}</div>}
             </div>
+
+            <section className="bg-white shadow-sm border border-gray-100 rounded-xl p-6 space-y-5" aria-labelledby="branch-access-title">
+                <h3 id="branch-access-title" className="text-lg font-bold text-gray-900">Filiais por empresa</h3>
+                {!data.companies.length && <p className="text-base text-gray-600">Selecione uma empresa acima para configurar suas filiais.</p>}
+                {companies.filter(company => data.companies.includes(String(company.id))).map(company => {
+                    const options = branchOptions.filter(branch => branch.company_id === company.id);
+                    return <fieldset key={company.id} className="border border-gray-200 rounded-lg p-4 space-y-3">
+                        <legend className="px-2 font-semibold">{company.nome_fantasia || company.name}</legend>
+                        {!options.length ? <p className="text-base text-gray-600">Empresa sem filiais cadastradas. O usuário pode operar diretamente na empresa.</p> : <>
+                            <p className="text-base text-gray-600">Marque as filiais permitidas. Deixar todas desmarcadas mantém o acesso somente à empresa.</p>
+                            <div className="grid sm:grid-cols-2 gap-3">{options.map(branch => <label key={branch.id} className="flex items-start gap-3 border rounded-lg p-3 text-base">
+                                <input type="checkbox" checked={data.branches.includes(String(branch.id))} disabled={!branch.can_assign || processing} onChange={event => setData('branches', event.target.checked ? [...data.branches, String(branch.id)] : data.branches.filter(id => id !== String(branch.id)))} className="mt-1 rounded border-gray-300 text-[#557bbb]" />
+                                <span><span className="block font-medium">{branch.nome_fantasia}</span><span className="block text-gray-600">{branch.codigo_obra || 'Sem código'}{!branch.can_assign && ' · Vínculo fora do seu escopo de alteração'}</span></span>
+                            </label>)}</div>
+                        </>}
+                    </fieldset>;
+                })}
+                {Object.entries(errors).filter(([key]) => key === 'branches' || key.startsWith('branches.')).map(([key,error]) => <p key={key} role="alert" className="text-red-700">{error}</p>)}
+            </section>
 
             {/* PERMISSÕES DE MÓDULOS */}
             <div className="bg-white shadow-sm border border-gray-100 rounded-xl p-6">

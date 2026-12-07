@@ -100,6 +100,7 @@ abstract class MobileTestCase extends TestCase
         Schema::create('companies', function (Blueprint $t) {
             $t->id();
             $t->string('name')->nullable();
+            $t->boolean('is_active')->default(true);
             $t->timestamps();
             $t->softDeletes();
         });

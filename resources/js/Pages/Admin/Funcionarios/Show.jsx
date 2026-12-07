@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Head, Link } from '@inertiajs/react';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import AuthenticatedLayout from '@/Layouts/FleetEmployeeLayout';
 import VisaoGeral from './Partials/VisaoGeral';
 import DadosAcesso from './Partials/DadosAcesso';
 import DocsObrigatorios from './Partials/DocsObrigatorios';
@@ -14,8 +14,8 @@ export default function Show({ funcionario, linkedUser, auth }) {
     // Mapeamento dos Tabs
     const tabs = [
         { id: 'visao_geral', label: 'Visão Geral', icon: 'M15 12a3 3 0 11-6 0 3 3 0 016 0z M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z' },
-        { id: 'docs_obrigatorios', label: 'Doc\'s Obrigatórios', icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z' },
-        { id: 'docs_gerais', label: 'Doc\'s Gerais', icon: 'M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2' },
+        { id: 'docs_obrigatorios', label: 'Documentos obrigatórios', icon: 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z' },
+        { id: 'docs_gerais', label: 'Documentos gerais', icon: 'M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2' },
         { id: 'dados_acesso', label: 'Acesso ao Sistema', icon: 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z' },
         { id: 'retiradas', label: 'Estoque / Ferramentas', icon: 'M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z' },
         { id: 'biometria', label: 'Biometria', icon: 'M12 11c0 3.517-1.009 6.799-2.753 9.571m-3.44-2.04l.054-.09A13.916 13.916 0 008 11a4 4 0 118 0c0 1.017-.07 2.019-.203 3m-2.118 5.602a23.99 23.99 0 01-2.146 4.062m3.348-7.602a23.943 23.943 0 01-.978 5M9.5 8.5l1.5 1.5L14 7' },
@@ -30,7 +30,6 @@ export default function Show({ funcionario, linkedUser, auth }) {
 
             {/* Cabeçalho de Perfil Turbinado */}
             <div className="bg-[#003f5c] text-white relative overflow-hidden">
-                <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')]"></div>
                 <div className="w-full px-4 sm:px-6 lg:px-8 py-8 relative z-10">
                     <div className="flex flex-col md:flex-row items-center md:items-end justify-between gap-6">
                         <div className="flex items-center gap-6">
@@ -52,7 +51,7 @@ export default function Show({ funcionario, linkedUser, auth }) {
                                     </span>
                                     <span className="flex items-center gap-1">
                                         <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" /></svg>
-                                        {funcionario.obra?.nome || 'Matriz'}
+                                        {funcionario.obra?.nome_fantasia || 'Sem filial'}
                                     </span>
                                 </div>
                             </div>
@@ -89,8 +88,8 @@ export default function Show({ funcionario, linkedUser, auth }) {
                                 onClick={() => setActiveTab(tab.id)}
                                 className={`
                                     whitespace-nowrap flex items-center gap-2 py-4 px-6 border-b-2 font-semibold text-sm transition-colors min-w-max
-                                    ${activeTab === tab.id 
-                                        ? 'border-[#557bbb] text-[#557bbb] bg-[#eef2f9]' 
+                                    ${activeTab === tab.id
+                                        ? 'border-[#557bbb] text-[#557bbb] bg-[#eef2f9]'
                                         : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
                                     }
                                 `}

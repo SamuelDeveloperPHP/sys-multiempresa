@@ -53,7 +53,7 @@ export default function SaidaShow({ saida }) {
                         <div className="bg-white border rounded-md p-4">
                             <h3 className="text-sm font-semibold text-gray-700 mb-3">Dados da saída</h3>
                             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                                <KV label="Obra" value={saida.obra ? `${saida.obra.codigo_obra} — ${saida.obra.nome_fantasia}` : '—'} />
+                                <KV label="Filial" value={saida.obra ? `${saida.obra.codigo_obra} — ${saida.obra.nome_fantasia}` : '—'} />
                                 <KV label="Data" value={dataBR(saida.data_movimento)} />
                                 <KV label="Quantidade" value={`${numero(saida.quantidade)} ${p.unidade ?? ''}`} />
                                 <KV label="Valor unitário" value={moeda(saida.valor_unitario)} />

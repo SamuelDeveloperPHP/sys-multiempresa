@@ -84,7 +84,7 @@ export default function MovimentacoesIndex({ movimentacoes, obras, tiposLabels, 
                     <div>
                         <h1 className="text-2xl font-bold">Movimentações de Estoque</h1>
                         <p className="text-sm text-gray-500">
-                            Entrada, saída e transferência entre obras. Saldo é atualizado automaticamente.
+                            Entrada, saída e transferência entre filiais. Saldo é atualizado automaticamente.
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -130,7 +130,7 @@ export default function MovimentacoesIndex({ movimentacoes, obras, tiposLabels, 
                 <nav className="flex flex-wrap gap-2 mb-4 text-xs">
                     <Link href={route('admin.estoque.saldos.index')}
                           className="px-3 py-1.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 font-semibold">
-                        📦 Saldos por obra
+                        📦 Saldos por filial
                     </Link>
                     <Link href={route('admin.estoque.entradas.index')}
                           className="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">
@@ -150,16 +150,8 @@ export default function MovimentacoesIndex({ movimentacoes, obras, tiposLabels, 
                     </Link>
                 </nav>
 
-                {flash?.success && (
-                    <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">
-                        {flash.success}
-                    </div>
-                )}
-                {flash?.error && (
-                    <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded mb-4">
-                        {flash.error}
-                    </div>
-                )}
+
+
 
                 {/* Filtros dinâmicos — busca conforme digita / selects aplicam ao mudar */}
                 <div className="bg-white rounded-lg border p-4 mb-4 grid grid-cols-1 md:grid-cols-6 gap-2">
@@ -190,7 +182,7 @@ export default function MovimentacoesIndex({ movimentacoes, obras, tiposLabels, 
                         onChange={(e) => setFiltro('obra_id', e.target.value)}
                         className="border border-gray-300 rounded px-3 py-2 text-sm"
                     >
-                        <option value="">Todas as obras</option>
+                        <option value="">Todas as filiais</option>
                         {obras.map((o) => (
                             <option key={o.id} value={o.id}>{o.codigo_obra} — {o.nome_fantasia}</option>
                         ))}
@@ -224,7 +216,7 @@ export default function MovimentacoesIndex({ movimentacoes, obras, tiposLabels, 
                                 <th className="px-4 py-2">Data</th>
                                 <th className="px-4 py-2">Tipo</th>
                                 <th className="px-4 py-2">Produto</th>
-                                <th className="px-4 py-2">Obra</th>
+                                <th className="px-4 py-2">Filial</th>
                                 <th className="px-4 py-2 text-right">Qtd</th>
                                 <th className="px-4 py-2 text-right">Valor total</th>
                                 <th className="px-4 py-2">Doc</th>

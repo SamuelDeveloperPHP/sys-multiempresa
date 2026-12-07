@@ -69,15 +69,15 @@ export default function SaldosIndex({ produtos, kpis, obras, categorias, filtros
 
     return (
         <AuthenticatedLayout>
-            <Head title="Saldos por Obra" />
+            <Head title="Saldos por Filial" />
             <div className="p-6 w-full">
                 <header className="flex items-start justify-between mb-6 gap-3 flex-wrap">
                     <div>
                         <h1 className="text-2xl font-bold flex items-center gap-2">
-                            <span className="text-indigo-600">📦</span> Saldos por Obra
+                            <span className="text-indigo-600">📦</span> Saldos por Filial
                         </h1>
                         <p className="text-sm text-gray-500">
-                            Catálogo completo × obra selecionada · todos os produtos aparecem (mesmo com saldo zero).
+                            Catálogo completo × filial selecionada · todos os produtos aparecem (mesmo com saldo zero).
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -91,7 +91,7 @@ export default function SaldosIndex({ produtos, kpis, obras, categorias, filtros
                                    ? 'bg-gray-800 hover:bg-gray-900 text-white'
                                    : 'bg-gray-200 text-gray-400 cursor-not-allowed pointer-events-none'
                            }`}
-                           title={dataSelecionada ? 'Baixa CSV com os filtros atuais' : 'Selecione uma obra primeiro'}>
+                           title={dataSelecionada ? 'Baixa CSV com os filtros atuais' : 'Selecione uma filial primeiro'}>
                             ⬇ Exportar CSV
                         </a>
                     </div>
@@ -110,7 +110,7 @@ export default function SaldosIndex({ produtos, kpis, obras, categorias, filtros
                 <div className="bg-white border rounded-lg p-4 mb-4 grid grid-cols-1 md:grid-cols-12 gap-2">
                     <select value={f.obra_id} onChange={(e) => setFiltro('obra_id', e.target.value)}
                             className="md:col-span-3 border border-gray-300 rounded px-3 py-2 text-sm">
-                        <option value="">— Selecione a obra —</option>
+                        <option value="">— Selecione a filial —</option>
                         {obras.map((o) => <option key={o.id} value={o.id}>{o.codigo_obra} — {o.nome_fantasia}</option>)}
                     </select>
                     <select value={f.categoria_id} onChange={(e) => setFiltro('categoria_id', e.target.value)}
@@ -140,7 +140,7 @@ export default function SaldosIndex({ produtos, kpis, obras, categorias, filtros
                 {!dataSelecionada ? (
                     <div className="bg-white border rounded-lg p-12 text-center text-gray-500">
                         <div className="text-4xl mb-2">📍</div>
-                        Selecione uma obra acima para listar os saldos.
+                        Selecione uma filial acima para listar os saldos.
                     </div>
                 ) : (
                     <div className="bg-white border rounded-lg overflow-hidden">
@@ -188,7 +188,7 @@ export default function SaldosIndex({ produtos, kpis, obras, categorias, filtros
                         <div className="text-gray-500">
                             {obraSel && (
                                 <>
-                                    Obra: <strong>{obraSel.codigo_obra}</strong> · {obraSel.nome_fantasia}
+                                    Filial: <strong>{obraSel.codigo_obra}</strong> · {obraSel.nome_fantasia}
                                 </>
                             )}
                         </div>

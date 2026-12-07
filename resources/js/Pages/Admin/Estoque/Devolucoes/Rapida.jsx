@@ -57,7 +57,7 @@ export default function DevolucaoRapida({ saidas_abertas, chaveReenvio }) {
                     <>
                         <input
                             type="text"
-                            placeholder="Buscar por produto, SKU, retirante, matrícula ou obra…"
+                            placeholder="Buscar por produto, SKU, retirante, matrícula ou filial…"
                             value={busca}
                             onChange={(e) => setBusca(e.target.value)}
                             className="w-full bg-white border border-gray-300 rounded-lg px-4 py-3 mb-4 text-sm"
@@ -145,7 +145,7 @@ function DevolverForm({ saida, onCancel, chaveReenvio }) {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-purple-900">
                     <KV label="Produto" value={`${saida.produto?.nome} (${saida.produto?.sku})`} />
-                    <KV label="Obra"    value={`${saida.obra?.codigo_obra} — ${saida.obra?.nome_fantasia}`} />
+                    <KV label="Filial"    value={`${saida.obra?.codigo_obra} — ${saida.obra?.nome_fantasia}`} />
                     <KV label="Retirante" value={`${saida.retirante?.nome} · Matr. ${saida.retirante?.matricula ?? '—'}`} />
                     <KV label="Data da saída" value={saida.data_movimento ? new Date(saida.data_movimento).toLocaleDateString('pt-BR') : '—'} />
                     <KV label="Retirado" value={`${numero(saida.quantidade)} ${saida.produto?.unidade ?? ''}`} />
@@ -173,7 +173,7 @@ function DevolverForm({ saida, onCancel, chaveReenvio }) {
                 <Field label="Motivo (opcional)" error={errors.motivo}>
                     <input type="text" maxLength={500} value={data.motivo}
                            onChange={(e) => setData('motivo', e.target.value)}
-                           placeholder="Ex.: sobra de obra"
+                           placeholder="Ex.: material não utilizado na filial"
                            className="w-full border border-gray-300 rounded px-2 py-1 text-sm" />
                 </Field>
 

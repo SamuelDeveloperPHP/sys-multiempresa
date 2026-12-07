@@ -33,7 +33,7 @@ export default function DiarioShow({ diario }) {
           <button onClick={excluir} className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-md hover:bg-red-100 transition">Excluir</button>
         </header>
 
-        {flash?.success && <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">{flash.success}</div>}
+
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <Info label="Horário inicial" value={fmtDT(diario.horario_inicial)} />

@@ -94,11 +94,7 @@ class AuditLogController extends Controller
                 'trace' => $e->getTraceAsString(),
             ]);
 
-            $short = mb_substr($e->getMessage(), 0, 120);
-
-            return back()->withErrors([
-                'error' => "Falha ao carregar auditoria. Erro: {$short} (linha {$e->getLine()})",
-            ]);
+            abort(503, 'Não foi possível carregar a auditoria. Tente novamente em instantes.');
         }
     }
 }

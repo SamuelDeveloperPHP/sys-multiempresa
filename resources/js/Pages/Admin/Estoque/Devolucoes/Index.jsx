@@ -53,7 +53,7 @@ export default function DevolucoesIndex({ devolucoes, obras, contadores, podeApr
                     <div>
                         <h1 className="text-2xl font-bold">Devoluções internas</h1>
                         <p className="text-sm text-gray-500">
-                            Material devolvido pelo funcionário ao estoque (ex.: sobra de obra).
+                            Material devolvido pelo funcionário ao estoque (ex.: material não utilizado na filial).
                             Almoxarife valida com senha e o sistema lança o crédito automaticamente.
                         </p>
                     </div>
@@ -63,8 +63,8 @@ export default function DevolucoesIndex({ devolucoes, obras, contadores, podeApr
                     </Link>
                 </header>
 
-                {flash?.success && <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">{flash.success}</div>}
-                {flash?.error && <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded mb-4">{flash.error}</div>}
+
+
 
                 {!podeAprovar && (
                     <div className="bg-blue-50 border border-blue-200 text-blue-800 rounded p-3 mb-4 text-sm">
@@ -104,7 +104,7 @@ export default function DevolucoesIndex({ devolucoes, obras, contadores, podeApr
                     />
                     <select value={f.obra_id} onChange={(e) => setF({ ...f, obra_id: e.target.value })}
                         className="border border-gray-300 rounded px-3 py-2 text-sm">
-                        <option value="">Todas as obras</option>
+                        <option value="">Todas as filiais</option>
                         {obras.map((o) => <option key={o.id} value={o.id}>{o.codigo_obra} — {o.nome_fantasia}</option>)}
                     </select>
                     <label className="flex items-center gap-2 text-sm cursor-pointer">

@@ -65,14 +65,14 @@ export default function SaidaForm({ obras, obra_atual = null, is_super = false }
         const ehEpi = produtoControlaLote(p);
 
         if (ehEpi) {
-            if (!data.obra_id) { setAviso('Selecione a obra antes de adicionar EPIs.'); return; }
+            if (!data.obra_id) { setAviso('Selecione a filial antes de adicionar EPIs.'); return; }
             let lotes = [];
             try {
                 const r = await axios.get(route('admin.estoque.movimentacoes.lotes'),
                     { params: { produto_id: p.id, obra_id: data.obra_id } });
                 lotes = r.data.data || [];
             } catch { /* ignore */ }
-            if (lotes.length === 0) { setAviso(`Sem lote disponível de "${truncar(p.nome, 40)}" nesta obra.`); return; }
+            if (lotes.length === 0) { setAviso(`Sem lote disponível de "${truncar(p.nome, 40)}" nesta filial.`); return; }
             const fefo = lotes[0];
             setCarrinho(cur => {
                 const idx = cur.findIndex(i => i.produto_id === p.id && i.lote_id === fefo.id);
@@ -131,7 +131,7 @@ export default function SaidaForm({ obras, obra_atual = null, is_super = false }
                     <div className="w-72">
                         {is_super || !obra_atual ? (
                             <SearchSelect sm options={opcoesObra} value={data.obra_id}
-                                          onChange={(v) => setData('obra_id', v)} placeholder="🏠 Selecionar obra…" />
+                                          onChange={(v) => setData('obra_id', v)} placeholder="🏠 Selecionar filial…" />
                         ) : (
                             <div className="border border-gray-200 bg-white rounded px-2 py-1.5 text-sm text-gray-700 flex items-center gap-2">
                                 <i className="fa-solid fa-warehouse text-gray-400 text-xs" />{obra_atual.codigo_obra} — {obra_atual.nome_fantasia}

@@ -201,7 +201,7 @@ export function FuncionarioRetiradaPicker({ selecionado, onChange, placeholder, 
             <input
                 type="text" value={q} onChange={(e) => setQ(e.target.value)}
                 onFocus={() => setAberto(true)}
-                placeholder={placeholder ?? (obraId ? 'Funcionários da obra — clique ou busque…' : 'Buscar por nome, matrícula ou CPF…')}
+                placeholder={placeholder ?? (obraId ? 'Funcionários da filial — clique ou busque…' : 'Buscar por nome, matrícula ou CPF…')}
                 className="w-full border border-gray-300 rounded px-2 py-1 text-sm"
             />
             {loading && <i className="fa-solid fa-spinner fa-spin absolute right-3 top-3 text-gray-400" />}
@@ -229,7 +229,7 @@ export function FuncionarioRetiradaPicker({ selecionado, onChange, placeholder, 
             )}
             {aberto && (q.length >= 2 || obraId) && resultados.length === 0 && !loading && (
                 <div className="absolute z-20 left-0 right-0 mt-1 bg-white border border-gray-300 rounded shadow-lg px-3 py-3 text-sm text-gray-500">
-                    {obraId ? 'Nenhum funcionário ativo nesta obra.' : 'Nenhum funcionário encontrado.'}
+                    {obraId ? 'Nenhum funcionário ativo nesta filial.' : 'Nenhum funcionário encontrado.'}
                 </div>
             )}
         </div>
@@ -409,7 +409,7 @@ export function SenhaRetiradaModal({ funcionario, modo = 'cadastrar', onClose, o
 /* ----------------------------- SaldoBadge -------------------------------- */
 // Mostra o saldo atual (consulta /movimentacoes/saldo) sempre que produto_id
 // e obra_id estão preenchidos. Usado nas telas de saída e transferência.
-export function SaldoBadge({ produto_id, obra_id, label = 'Saldo atual na obra:' }) {
+export function SaldoBadge({ produto_id, obra_id, label = 'Saldo atual na filial:' }) {
     const [saldo, setSaldo] = useState(null);
 
     useEffect(() => {
@@ -485,7 +485,7 @@ export function LoteSelector({ produto_id, obra_id, cor, tamanho, value, onChang
     }
 
     if (!produto_id || !obra_id) {
-        return <p className="text-xs text-gray-400">Selecione produto e obra para ver os lotes.</p>;
+        return <p className="text-xs text-gray-400">Selecione produto e filial para ver os lotes.</p>;
     }
 
     if (lotes.length === 0) {

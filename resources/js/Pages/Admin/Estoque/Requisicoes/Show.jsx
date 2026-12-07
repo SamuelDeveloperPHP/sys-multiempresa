@@ -68,16 +68,8 @@ export default function RequisicaoShow({ requisicao: r, saldos }) {
                     </Link>
                 </header>
 
-                {flash?.success && (
-                    <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">
-                        {flash.success}
-                    </div>
-                )}
-                {flash?.error && (
-                    <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded mb-4">
-                        {flash.error}
-                    </div>
-                )}
+
+
 
                 {/* HERO de status */}
                 <div className={`${sc.bg} ${sc.border} border-2 rounded-lg p-5 mb-6 flex items-center gap-4`}>
@@ -155,8 +147,8 @@ export default function RequisicaoShow({ requisicao: r, saldos }) {
                             <Linha label="Número" valor={r.numero} mono />
                             <Linha label="Data" valor={dataFmt(r.data_solicitacao)} />
                             <Linha label="Solicitante" valor={r.solicitante?.name} />
-                            <Linha label="Obra origem" valor={r.obra_origem?.codigo_obra} />
-                            {r.obra_destino && <Linha label="Obra destino" valor={r.obra_destino.codigo_obra} />}
+                            <Linha label="Filial origem" valor={r.obra_origem?.codigo_obra} />
+                            {r.obra_destino && <Linha label="Filial destino" valor={r.obra_destino.codigo_obra} />}
                             <Linha label="Total est." valor={moeda(r.valor_total_estimado)} bold />
                         </div>
 
@@ -190,7 +182,7 @@ export default function RequisicaoShow({ requisicao: r, saldos }) {
                     <div className="lg:col-span-2 bg-white rounded-lg shadow border overflow-hidden">
                         <div className="px-4 py-3 border-b bg-gray-50 flex items-center justify-between">
                             <h3 className="text-sm font-semibold text-gray-700">Itens ({r.itens.length})</h3>
-                            <span className="text-xs text-gray-500">Saldo: obra origem</span>
+                            <span className="text-xs text-gray-500">Saldo: filial origem</span>
                         </div>
                         <table className="w-full text-xs">
                             <thead className="bg-gray-50 text-left text-gray-700">
@@ -198,7 +190,7 @@ export default function RequisicaoShow({ requisicao: r, saldos }) {
                                     <th className="px-4 py-2">Produto</th>
                                     <th className="px-4 py-2 text-right">Solicitado</th>
                                     <th className="px-4 py-2 text-right">Atendido</th>
-                                    <th className="px-4 py-2 text-right">Saldo na obra</th>
+                                    <th className="px-4 py-2 text-right">Saldo na filial</th>
                                     <th className="px-4 py-2 text-right">Valor unit.</th>
                                     <th className="px-4 py-2 text-right">Subtotal</th>
                                 </tr>
@@ -388,7 +380,7 @@ function ModalAtender({ requisicao, saldos, onClose }) {
     return (
         <ModalShell title="Atender requisição" cor="purple" onClose={onClose} large>
             <p className="text-sm text-gray-600 mb-3">
-                Confirme a quantidade que será baixada de cada item. Saldos da obra origem são mostrados.
+                Confirme a quantidade que será baixada de cada item. Saldos da filial origem são mostrados.
                 Cada item com quantidade {'>'} 0 gera uma movimentação de SAÍDA.
             </p>
 

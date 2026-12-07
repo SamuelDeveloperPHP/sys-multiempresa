@@ -53,8 +53,8 @@ export default function PneusIndex({ pneus, filtros = {}, resumo = {} }) {
           <Link href={route('admin.frota.pneus.create')} className="bg-rise-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-rise-700">+ Novo pneu</Link>
         </header>
 
-        {flash?.success && <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">{flash.success}</div>}
-        {flash?.error && <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded mb-4">{flash.error}</div>}
+
+
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
           <Card label="Total" value={resumo.total} cls="bg-white" />

@@ -51,8 +51,8 @@ export default function DevolucaoShow({ devolucao: d, podeAprovar }) {
                     </div>
                 </header>
 
-                {flash?.success && <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">{flash.success}</div>}
-                {flash?.error && <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded mb-4">{flash.error}</div>}
+
+
 
                 <div className={`${sc.bg} ${sc.border} border-2 rounded-lg p-5 mb-6 flex items-center gap-4`}>
                     <div className={`w-14 h-14 rounded-full ${sc.text} bg-white shadow flex items-center justify-center`}>
@@ -111,7 +111,7 @@ export default function DevolucaoShow({ devolucao: d, podeAprovar }) {
                             <h3 className="text-sm font-semibold text-gray-700 mb-3">Dados da devolução</h3>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-2 text-sm">
                                 <Linha label="Funcionário" valor={d.funcionario?.name} />
-                                <Linha label="Obra destino" valor={d.obra?.codigo_obra + ' — ' + (d.obra?.nome_fantasia || '')} />
+                                <Linha label="Filial destino" valor={d.obra?.codigo_obra + ' — ' + (d.obra?.nome_fantasia || '')} />
                                 <Linha label="Quantidade" valor={`${numero(d.quantidade)} ${d.produto?.unidade}`} bold />
                                 <Linha label="Valor unit." valor={moeda(d.valor_unitario)} />
                                 <Linha label="Valor total" valor={moeda(d.quantidade * d.valor_unitario)} bold />
@@ -168,7 +168,7 @@ function ModalAprovar({ dev, onClose }) {
                 Você vai aprovar a devolução <strong>{dev.numero}</strong> de
                 <strong> {dev.quantidade} {dev.produto?.unidade}</strong> de <strong>{dev.produto?.nome}</strong>.
                 <br />
-                Ao confirmar, uma movimentação tipo <strong>DEVOLUÇÃO</strong> será gerada e o saldo da obra atualizado.
+                Ao confirmar, uma movimentação tipo <strong>DEVOLUÇÃO</strong> será gerada e o saldo da filial atualizado.
             </p>
             <label className="block text-sm font-medium text-gray-700 mb-1 mt-3">Observação (opcional)</label>
             <textarea value={obs} onChange={(e) => setObs(e.target.value)} rows={2}

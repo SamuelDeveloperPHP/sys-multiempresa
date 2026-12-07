@@ -95,16 +95,8 @@ export default function RequisicoesIndex({ requisicoes, obras, contadores, filtr
                     </Link>
                 </header>
 
-                {flash?.success && (
-                    <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">
-                        {flash.success}
-                    </div>
-                )}
-                {flash?.error && (
-                    <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded mb-4">
-                        {flash.error}
-                    </div>
-                )}
+
+
 
                 {/* Contadores por status — clicáveis para filtrar */}
                 <div className="grid grid-cols-2 md:grid-cols-6 gap-2 mb-4">
@@ -152,7 +144,7 @@ export default function RequisicoesIndex({ requisicoes, obras, contadores, filtr
                         onChange={(e) => setFiltro('obra_id', e.target.value)}
                         className="border border-gray-300 rounded px-3 py-2 text-sm"
                     >
-                        <option value="">Todas as obras</option>
+                        <option value="">Todas as filiais</option>
                         {obras.map((o) => (
                             <option key={o.id} value={o.id}>{o.codigo_obra} — {o.nome_fantasia}</option>
                         ))}
@@ -193,7 +185,7 @@ export default function RequisicoesIndex({ requisicoes, obras, contadores, filtr
                                 <th className="px-4 py-2">Número</th>
                                 <th className="px-4 py-2">Status</th>
                                 <th className="px-4 py-2">Solicitante</th>
-                                <th className="px-4 py-2">Obra origem</th>
+                                <th className="px-4 py-2">Filial origem</th>
                                 <th className="px-4 py-2">Data</th>
                                 <th className="px-4 py-2 text-center">Itens</th>
                                 <th className="px-4 py-2 text-right">Valor est.</th>

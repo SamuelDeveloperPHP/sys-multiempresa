@@ -23,19 +23,17 @@ class ObraContext
      */
     public static function current(): ?Obra
     {
-        static $cached = null;
-
         $obraId = self::id();
 
         if (! $obraId) {
             return null;
         }
 
-        if ($cached && $cached->id === $obraId) {
-            return $cached;
+        if (!self::userCanAccess($obraId)) {
+            self::clear();
+            return null;
         }
-
-        return $cached = Obra::find($obraId);
+        return Obra::where('company_id', CompanyContext::id())->find($obraId);
     }
 
     /**
@@ -68,8 +66,8 @@ class ObraContext
         $user      = Auth::user();
         $companyId = CompanyContext::id();
 
-        if (! $user || ! $companyId) {
-            return collect();
+        if (! $user || ! $companyId || !CompanyContext::userCanAccess($companyId)) {
+            return new \Illuminate\Database\Eloquent\Collection();
         }
 
         return $user->obras()
@@ -86,7 +84,7 @@ class ObraContext
         $user      = Auth::user();
         $companyId = CompanyContext::id();
 
-        if (! $user || ! $companyId) {
+        if (! $user || ! $companyId || !CompanyContext::userCanAccess($companyId)) {
             return false;
         }
 

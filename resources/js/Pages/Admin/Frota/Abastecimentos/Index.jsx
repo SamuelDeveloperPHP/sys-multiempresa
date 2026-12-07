@@ -1,10 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import AuthenticatedLayout from '@/Layouts/FleetRecordsLayout';
 import SearchableSelect from '@/Components/SearchableSelect';
 
-const fmtMoney = (v) => Number(v ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-const fmtNum   = (v, d = 0) => Number(v ?? 0).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const fmtMoney = (v) => v == null ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const fmtNum   = (v, d = 0) => v == null ? '—' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
 
 /**
  * Admin/Frota/Abastecimentos/Index — painel do gerente (layout do diário):
@@ -71,6 +71,8 @@ export default function AbastecimentosIndex({ veiculos = [], totais = {}, obras 
         </header>
         <p className="text-sm text-gray-500 mb-4"><strong>Data atual:</strong> {agora}{ano ? ` · Ano ${ano}` : ' · Todos os anos'}</p>
 
+        {totais.emissoes_pendentes > 0 && <p className="mb-4 p-3 bg-amber-50 text-amber-800">CO₂ parcial: {totais.emissoes_pendentes} abastecimento(s) sem fatores ou mistura válida para a data. Pendências não significam emissão zero.</p>}
+        <p className="mb-4 text-gray-600">Estimativa de CO₂ da queima dos combustíveis registrados nos abastecimentos. CO₂ biogênico informado à parte; não inclui CH₄, N₂O ou ciclo de vida.</p>
         {/* KPIs da frota */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
           <Kpi label="Veículos c/ abastecimento" value={fmtNum(totais.veiculos)} />
@@ -87,7 +89,7 @@ export default function AbastecimentosIndex({ veiculos = [], totais = {}, obras 
         <div className="flex flex-wrap items-center gap-2 mb-6">
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Placa / Prefixo / Modelo / Marca (busca ao digitar)"
             className="flex-1 min-w-[220px] border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-rise-500 focus:border-rise-500" />
-          <SearchableSelect value={obraId} onChange={(v) => { setObraId(v); aplicar({ obra_id: v || undefined }); }} options={optObras} placeholder="Todas as obras" className="min-w-[220px]" />
+          <SearchableSelect value={obraId} onChange={(v) => { setObraId(v); aplicar({ obra_id: v || undefined }); }} options={optObras} placeholder="Todas as filiais" className="min-w-[220px]" />
           <SearchableSelect value={ano} onChange={(v) => { setAno(v); aplicar({ ano: v || undefined }); }} options={optAnos} placeholder="Todos os anos" className="min-w-[150px]" />
           <button type="button" onClick={limpar} className="px-5 py-2 bg-rise-600 text-white rounded-lg text-sm font-medium hover:bg-rise-700">Limpar</button>
         </div>

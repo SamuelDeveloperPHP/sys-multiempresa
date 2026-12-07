@@ -80,8 +80,8 @@ export default function BiometriaFuncionariosIndex({ funcionarios, busca, totalC
                     </p>
                 </header>
 
-                {flash?.success && <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">{flash.success}</div>}
-                {flash?.error && <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded mb-4">{flash.error}</div>}
+
+
 
                 {!supported && (
                     <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 rounded p-3 mb-4 text-sm">
@@ -131,7 +131,7 @@ export default function BiometriaFuncionariosIndex({ funcionarios, busca, totalC
                         <thead className="bg-gray-50 text-left font-semibold text-gray-700">
                             <tr>
                                 <th className="px-4 py-2">Funcionário</th>
-                                <th className="px-4 py-2">Função / Obra</th>
+                                <th className="px-4 py-2">Função / Filial</th>
                                 <th className="px-4 py-2 text-center">Status</th>
                                 <th className="px-4 py-2 text-center">Digitais</th>
                                 <th className="px-4 py-2 text-right">Ação</th>

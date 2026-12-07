@@ -17,16 +17,8 @@ export default function Index({ categories, filters }) {
         <AuthenticatedLayout header="Categorias do Blog">
             <Head title="Categorias" />
 
-            {flash.success && (
-                <div className="mb-6 bg-[#eef2f9] border border-[#bccae7] text-[#3a5a8c] px-4 py-3 rounded-xl text-sm font-medium shadow-sm">
-                    {flash.success}
-                </div>
-            )}
-            {flash.message && (
-                <div className="mb-6 bg-[#eef2f9] border border-[#bccae7] text-[#3a5a8c] px-4 py-3 rounded-xl text-sm font-medium shadow-sm">
-                    {flash.message}
-                </div>
-            )}
+
+
 
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
                 <div className="p-6 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">

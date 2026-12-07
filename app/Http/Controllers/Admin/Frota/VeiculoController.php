@@ -51,6 +51,7 @@ class VeiculoController extends Controller
 {
     public function index(Request $request): InertiaResponse
     {
+        $branch = \App\Support\BranchFilter::value($request, 'obra_id');
         $query = Veiculo::query()
             ->with(['obra:id,nome_fantasia,code', 'categoria:id,nome_categoria']);
 
@@ -67,9 +68,7 @@ class VeiculoController extends Controller
             $query->where('situacao', $situacao);
         }
 
-        if ($obraId = $request->input('obra_id')) {
-            $query->where('obra_id', $obraId);
-        }
+        \App\Support\BranchFilter::apply($query, 'obra_id', $branch);
 
         if ($categoriaId = $request->input('id_categoria')) {
             $query->where('id_categoria', $categoriaId);
@@ -119,6 +118,8 @@ class VeiculoController extends Controller
             'categoria:id,nome_categoria',
             'subcategoria:id,nome_subcategoria',
             'preventiva:id,nome_preventiva',
+            'tipoVeiculo:id,nome',
+            'combustivelPadrao:id,nome',
             'imagens',
             'locacaoAtual.obraOrigem:id,nome_fantasia,code,codigo_obra',
             'locacaoAtual.obraDestino:id,nome_fantasia,code,codigo_obra',
@@ -164,8 +165,8 @@ class VeiculoController extends Controller
          * - tipo_km: maior quilometragem_nova
          * ========================================================= */
         $maiorValor = [
-            'horimetro_novo'      => (float) ($veiculo->horimetros()->max('horimetro_novo') ?? 0),
-            'quilometragem_nova'  => (float) ($veiculo->quilometragens()->max('quilometragem_nova') ?? 0),
+            'horimetro_novo'      => $veiculo->horimetros()->max('horimetro_novo'),
+            'quilometragem_nova'  => $veiculo->quilometragens()->max('quilometragem_nova'),
             'tempo_novo'          => 0,
         ];
 
@@ -214,6 +215,11 @@ class VeiculoController extends Controller
         ];
 
         return Inertia::render('Admin/Frota/Veiculos/Show', [
+            'resumo_custos' => [
+                'corretivas' => (float) $veiculo->manutencoes()->sum('valor_do_servico'),
+                'preventivas' => (float) $veiculo->preventivasRealizadas()->sum('total_valor_servico'),
+                'abastecimentos' => (float) $veiculo->abastecimentos()->sum('valor_total'),
+            ],
             'veiculo'                  => $veiculo,
             'preventivas'              => $preventivas,
             'dashboard_ciclos'         => $dashboardCiclos,
@@ -222,7 +228,7 @@ class VeiculoController extends Controller
             'funcionarios'             => $funcionarios,
             'combustiveis'             => \App\Models\Frota\Combustivel::where('ativo', true)
                 ->orderBy('ordem')->orderBy('nome')
-                ->get(['id', 'nome', 'fator_fossil', 'fator_biogenico', 'perc_biogenico']),
+                ->get(),
             // Porting `detalhes.blade.php`
             'maior_valor'              => $maiorValor,
             'meses_formatados'         => $mesesFormatados,
@@ -333,34 +339,11 @@ class VeiculoController extends Controller
         ];
     }
 
-    /** Fator GHG simplificado (kg CO2 por litro) */
-    protected function calcularEmissaoCO2(string $combustivel, float $quantidade): float
+    /** Cálculo único por combustível e data; não inventa fatores para texto livre. */
+    protected function emissaoCO2Ab(?int $idCombustivel, ?string $nome, float $qtd, $combById, $data): array
     {
-        $c = mb_strtolower(trim($combustivel));
-        $fator = match (true) {
-            str_contains($c, 'diesel') || str_contains($c, 's10') || str_contains($c, 's500') => 2.384,
-            str_contains($c, 'gasolina') => 2.212,
-            str_contains($c, 'etanol') || str_contains($c, 'alco') => 0.0,
-            default => 0.0,
-        };
-        return round($quantidade * $fator, 2);
-    }
-
-    /**
-     * CO₂ [fóssil, biogênico] de um abastecimento. Usa o combustível vinculado
-     * (fatores fóssil/biogênico + mistura da tabela combustiveis); sem vínculo
-     * (registros legados em texto livre), cai no fator antigo por string e
-     * reporta o biogênico como 0 (desconhecido).
-     *
-     * @param  \Illuminate\Support\Collection  $combById  combustiveis keyBy('id')
-     * @return array{0: float, 1: float}
-     */
-    protected function emissaoCO2Ab(?int $idCombustivel, ?string $nome, float $qtd, $combById): array
-    {
-        if ($idCombustivel && ($c = $combById->get($idCombustivel))) {
-            return [round($c->co2FossilPorLitro() * $qtd, 2), round($c->co2BiogenicoPorLitro() * $qtd, 2)];
-        }
-        return [$this->calcularEmissaoCO2($nome ?? '', $qtd), 0.0];
+        $result = app(\App\Services\Frota\CalculadorEmissoesCombustivel::class)->calcular($idCombustivel, $nome, $qtd, $data, $combById);
+        return [$result['fossil'], $result['biogenico']];
     }
 
     public function edit(Veiculo $veiculo): InertiaResponse
@@ -1894,14 +1877,14 @@ class VeiculoController extends Controller
         }
 
         // Combustíveis (com fatores) indexados por id para o cálculo de CO₂.
-        $combById = \App\Models\Frota\Combustivel::all()->keyBy('id');
+        $combById = \App\Models\Frota\Combustivel::withTrashed()->get()->keyBy('id');
 
         // CO₂ total (fóssil + biogênico) sobre o conjunto filtrado. Usa o fator
-        // do combustível vinculado; sem vínculo, cai no fator antigo por string.
-        $totalFossil = 0.0; $totalBio = 0.0;
-        foreach ((clone $base)->get(['id_combustivel', 'combustivel', 'quantidade']) as $a) {
-            [$f, $b] = $this->emissaoCO2Ab($a->id_combustivel, $a->combustivel, (float) $a->quantidade, $combById);
-            $totalFossil += $f; $totalBio += $b;
+        // do combustível vinculado e da data; desconhecidos ficam pendentes.
+        $totalFossil = 0.0; $totalBio = 0.0; $pendentes = 0;
+        foreach ((clone $base)->get(['id_combustivel', 'combustivel', 'quantidade', 'data_abastecimento']) as $a) {
+            [$f, $b] = $this->emissaoCO2Ab($a->id_combustivel, $a->combustivel, (float) $a->quantidade, $combById, $a->data_abastecimento);
+            $totalFossil += $f; $totalBio += $b; if ($f === null) $pendentes++;
         }
 
         // Resumo (KPIs) sobre TODO o conjunto filtrado — não só a página
@@ -1911,6 +1894,7 @@ class VeiculoController extends Controller
             'total'               => (clone $base)->count(),
             'total_co2_fossil'    => round($totalFossil, 2),
             'total_co2_biogenico' => round($totalBio, 2),
+            'emissoes_pendentes' => $pendentes,
         ];
 
         $pagina = $base->orderByDesc('data_abastecimento')->orderByDesc('id')->paginate(10)->withQueryString();
@@ -1920,7 +1904,7 @@ class VeiculoController extends Controller
             $final   = $tipoHr ? ($a->hr_atual ?? 0)    : ($a->km_atual ?? 0);
             $percorrido = max(0, $final - $inicial);
             $qtd = (float) $a->quantidade;
-            [$co2Fossil, $co2Bio] = $this->emissaoCO2Ab($a->id_combustivel, $a->combustivel, $qtd, $combById);
+            [$co2Fossil, $co2Bio] = $this->emissaoCO2Ab($a->id_combustivel, $a->combustivel, $qtd, $combById, $a->data_abastecimento);
             return [
                 'id'              => $a->id,
                 'data_abastecimento' => optional($a->data_abastecimento)->toDateString(),
@@ -1978,7 +1962,7 @@ class VeiculoController extends Controller
     public function storeAbastecimento(Request $request, Veiculo $veiculo): RedirectResponse
     {
         $data = $this->validarAbastecimento($request);
-        $data = $this->snapshotCombustivel($data);
+        $data = app(\App\Services\Frota\PrepararAbastecimento::class)->dados($data, $veiculo);
         $data['veiculo_id']  = $veiculo->id;
         $data['user_create'] = Auth::user()?->email;
         $data['id_local']    = (string) Str::uuid();
@@ -1990,7 +1974,7 @@ class VeiculoController extends Controller
     {
         abort_unless($abastecimento->veiculo_id === $veiculo->id, 404);
         $data = $this->validarAbastecimento($request);
-        $data = $this->snapshotCombustivel($data);
+        $data = app(\App\Services\Frota\PrepararAbastecimento::class)->dados($data, $veiculo);
         $data['user_edit'] = Auth::user()?->email;
         $abastecimento->update($data);
         return back()->with('success', 'Abastecimento atualizado.');
@@ -2012,25 +1996,15 @@ class VeiculoController extends Controller
             'fornecedor'         => 'nullable|string|max:191',
             'tipo'               => 'nullable|string|max:30',
             'km_anterior'        => 'nullable|integer|min:0',
-            'km_atual'           => 'nullable|integer|min:0',
+            'km_atual'           => 'nullable|integer|min:0|gte:km_anterior',
             'hr_anterior'        => 'nullable|integer|min:0',
-            'hr_atual'           => 'nullable|integer|min:0',
-            'quantidade'         => 'required|numeric|min:0',
+            'hr_atual'           => 'nullable|integer|min:0|gte:hr_anterior',
+            'quantidade'         => 'required|numeric|gt:0|decimal:0,2',
             'valor_do_litro'     => 'nullable|numeric|min:0',
             'valor_total'        => 'required|numeric|min:0',
             'id_obra'            => 'nullable|exists:obras,id',
             'id_funcionario'     => 'nullable|exists:funcionarios,id',
         ]);
-    }
-
-    /** Quando um combustível da lista é escolhido, grava o nome como snapshot. */
-    protected function snapshotCombustivel(array $data): array
-    {
-        if (! empty($data['id_combustivel'])) {
-            $data['combustivel'] = \App\Models\Frota\Combustivel::find($data['id_combustivel'])?->nome
-                ?? ($data['combustivel'] ?? null);
-        }
-        return $data;
     }
 
     /* =========================================================

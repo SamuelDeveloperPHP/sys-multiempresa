@@ -70,7 +70,7 @@ export default function SaidasIndex({ saidas, obras, filtros }) {
                            className="border border-gray-300 rounded px-3 py-2 text-sm md:col-span-2" />
                     <select value={f.obra_id} onChange={(e) => setFiltro('obra_id', e.target.value)}
                             className="border border-gray-300 rounded px-3 py-2 text-sm">
-                        <option value="">Todas as obras</option>
+                        <option value="">Todas as filiais</option>
                         {obras.map((o) => <option key={o.id} value={o.id}>{o.codigo_obra} — {o.nome_fantasia}</option>)}
                     </select>
                     <div className="flex gap-2 md:col-span-2">
@@ -89,7 +89,7 @@ export default function SaidasIndex({ saidas, obras, filtros }) {
                             <tr>
                                 <th className="px-4 py-3 font-semibold">Data</th>
                                 <th className="px-4 py-3 font-semibold">Produto</th>
-                                <th className="px-4 py-3 font-semibold">Obra</th>
+                                <th className="px-4 py-3 font-semibold">Filial</th>
                                 <th className="px-4 py-3 font-semibold">Retirante</th>
                                 <th className="px-4 py-3 font-semibold text-right">Qtd</th>
                                 <th className="px-4 py-3 font-semibold text-right">Valor</th>

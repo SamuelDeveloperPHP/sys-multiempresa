@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centro logístico animado</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#fff;font:14px Arial,sans-serif;color:#31516d}
+canvas{display:block;width:100%;height:100%;outline:none}
+#loading{position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:#fff}
+progress{width:220px;height:6px;accent-color:#1a915e}
+#error{max-width:34ch;line-height:1.5}
+</style>
+
+</head>
+<body>
+<canvas id="canvas" tabindex="0" aria-label="Centro logístico isométrico com manobras de ônibus, vans e caminhões">Seu navegador precisa oferecer suporte a canvas para exibir a simulação.</canvas>
+<div id="loading" role="status"><span id="message">Preparando o centro logístico…</span><progress id="progress"></progress><span id="error"></span></div>
+<script src="index.js"></script>
+<script>
+const config = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":24196,"index.wasm":39514754},"focusCanvas":false,"gdextensionLibs":[],"godotPoolSize":4};
+const engine = new Engine(config);
+window.fleetReady = false;
+function fail(error) {
+    document.querySelector('#message').textContent = 'A simulação não pôde iniciar.';
+    document.querySelector('#progress').hidden = true;
+    document.querySelector('#error').textContent = 'Verifique se o navegador oferece suporte a WebGL 2 e recarregue a página.';
+    console.error(error);
+}
+if (Engine.getMissingFeatures({ threads: false }).length) {
+    fail('WebGL 2 ou WebAssembly indisponível');
+} else {
+    engine.startGame({
+        canvas: document.querySelector('#canvas'),
+        onProgress(current, total) {
+            const bar = document.querySelector('#progress');
+            if (total > 0) { bar.max = total; bar.value = current; }
+        }
+    }).then(() => {
+        document.querySelector('#loading').remove();
+        window.fleetReady = true;
+    }).catch(fail);
+}
+</script>
+</body>
+</html>

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react';
  *   onChange — (novoValor: string) => void  ('' quando limpa)
  *   options  — [{ value, label }]
  */
-export default function SearchableSelect({ value, onChange, options = [], placeholder = '— selecione —', className = '' }) {
+export default function SearchableSelect({ value, onChange, options = [], placeholder = '— selecione —', className = '', disabled = false, clearable = true, ariaLabel }) {
   const selected = options.find((o) => String(o.value) === String(value));
   const [query, setQuery] = useState(selected?.label ?? '');
   const [open, setOpen] = useState(false);
@@ -18,10 +18,10 @@ export default function SearchableSelect({ value, onChange, options = [], placeh
   useEffect(() => { setQuery(selected?.label ?? ''); /* eslint-disable-next-line */ }, [value]);
 
   useEffect(() => {
-    const onDoc = (e) => { if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false); };
+    const onDoc = (e) => { if (boxRef.current && !boxRef.current.contains(e.target)) { setOpen(false); if (!clearable) setQuery(selected?.label ?? ''); } };
     document.addEventListener('mousedown', onDoc);
     return () => document.removeEventListener('mousedown', onDoc);
-  }, []);
+  }, [clearable, selected?.label]);
 
   const q = query.trim().toLowerCase();
   const filtered = (!q ? options : options.filter((o) => o.label.toLowerCase().includes(q))).slice(0, 60);
@@ -32,9 +32,12 @@ export default function SearchableSelect({ value, onChange, options = [], placeh
   return (
     <div className={`relative ${className}`} ref={boxRef}>
       <input
+        aria-label={ariaLabel}
+        disabled={disabled}
         value={query}
         placeholder={placeholder}
-        onFocus={() => setOpen(true)}
+        onFocus={() => { setOpen(true); if (!clearable) setQuery(''); }}
+        onBlur={() => { if (!clearable) { setQuery(selected?.label ?? ''); setOpen(false); } }}
         onChange={(e) => { setQuery(e.target.value); setOpen(true); setHi(0); if (e.target.value === '') onChange(''); }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setHi((h) => Math.min(filtered.length - 1, h + 1)); }
@@ -44,7 +47,7 @@ export default function SearchableSelect({ value, onChange, options = [], placeh
         }}
         className={`${base} pr-8`}
       />
-      {value ? (
+      {value && clearable && !disabled ? (
         <button type="button" tabIndex={-1} onClick={() => { onChange(''); setQuery(''); setOpen(false); }}
           className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">✕</button>
       ) : (

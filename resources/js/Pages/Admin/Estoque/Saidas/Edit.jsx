@@ -150,8 +150,8 @@ export default function SaidaEdit({ saida, fornecedores = [] }) {
                     <div className="bg-gray-50 border rounded-md p-4 text-sm text-gray-600 space-y-1">
                         <p><strong>Retirante:</strong> {retiranteNome ?? '—'} {rf ? '(funcionário)' : (saida.retirante ? '(usuário)' : '')}</p>
                         <p className="text-[11px] text-gray-400">
-                            Retirante, produto e obra não são editáveis aqui. Aumentar a quantidade exige saldo disponível
-                            {lote ? ' no lote.' : ' na obra.'}
+                            Retirante, produto e filial não são editáveis aqui. Aumentar a quantidade exige saldo disponível
+                            {lote ? ' no lote.' : ' na filial.'}
                         </p>
                     </div>
 

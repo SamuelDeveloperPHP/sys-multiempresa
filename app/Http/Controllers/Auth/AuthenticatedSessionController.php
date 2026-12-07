@@ -51,6 +51,7 @@ class AuthenticatedSessionController extends Controller
         }
 
         $request->session()->regenerate();
+        $request->session()->forget(['current_company_id', 'current_obra_id']);
         TwoFactorAuthentication::forget($request);
 
         /** @var User $user */

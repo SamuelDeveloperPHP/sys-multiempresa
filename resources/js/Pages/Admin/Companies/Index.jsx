@@ -8,11 +8,7 @@ export default function Index({ companies, canManage, createRoute }) {
         <AuthenticatedLayout header="Gerenciar Empresas">
             <Head title="Empresas" />
 
-            {flash.message && (
-                <div className="mb-6 bg-[#eef2f9] border border-[#bccae7] text-[#3a5a8c] px-4 py-3 rounded-xl text-sm font-medium shadow-sm">
-                    {flash.message}
-                </div>
-            )}
+
 
             <div className="bg-white rounded-xl shadow-sm border border-gray-100">
                 <div className="flex justify-between items-center p-6 border-b border-gray-100">

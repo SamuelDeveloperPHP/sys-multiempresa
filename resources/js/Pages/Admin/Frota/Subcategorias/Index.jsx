@@ -41,7 +41,7 @@ export default function SubcategoriasIndex({ subcategorias, categorias = [], fil
         </header>
         <p className="text-sm text-gray-500 mb-4"><strong>Data atual:</strong> {agora}</p>
 
-        {flash?.success && <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">{flash.success}</div>}
+
 
         <form onSubmit={salvarNovo} className="bg-white rounded-lg border p-4 mb-4">
           <h2 className="font-semibold mb-2 text-sm text-gray-700">Adicionar subcategoria</h2>

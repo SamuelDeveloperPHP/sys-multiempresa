@@ -1,24 +1,31 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import SearchableSelect from '@/Components/SearchableSelect';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import AuthenticatedLayout from '@/Layouts/FleetRecordsLayout';
+
+import MovementAddressFields from '@/Components/Frota/MovementAddressFields';
+import { MovementRoutePlanner } from '@/Components/Frota/MovementRouteMap';
+import { emptyAddress } from './movement-address';
 
 /**
- * Formulário de Locação — porta o legacy form.blade.php:
+ * Formulário de Movimentação — porta o legacy form.blade.php:
  *   - Selects pesquisáveis (estilo Select2) para veículo, obras e condutores.
- *   - Cards laterais com foto do condutor de origem, condutor de destino
- *     e do veículo, atualizados via AJAX ao trocar os selects.
+ *   - Cards laterais com foto do condutor atual e do veículo.
  *   - Campos read-only "Placa/Modelo" e "Descrição" preenchidos a partir
  *     do veículo selecionado.
  */
-export default function LocacaoForm({ locacao, veiculos, obras, funcionarios }) {
+export default function LocacaoForm({ locacao, veiculos, obras, funcionarios, mapSettings = {} }) {
   const editando = !!locacao?.id;
+  const activeBranch = usePage().props.auth?.branch?.id;
+  const [routePreview, setRoutePreview] = useState(locacao?.rota ?? null);
 
-  const { data, setData, post, put, processing, errors } = useForm({
+  const { data, setData, post, put, transform, processing, errors } = useForm({
+    origem_endereco: { ...emptyAddress(), ...locacao?.origem_endereco },
+    destino_endereco: { ...emptyAddress(), ...locacao?.destino_endereco },
     veiculo_id:             locacao?.veiculo_id ?? '',
     id_obra:                locacao?.id_obra ?? '',
-    id_obraDestino:         locacao?.id_obraDestino ?? '',
-    id_funcionario:         locacao?.id_funcionario ?? '',
-    id_funcionario_destino: locacao?.id_funcionario_destino ?? '',
+    id_obraDestino:         locacao?.id_obraDestino ?? activeBranch ?? '',
+    id_funcionario:         locacao?.id_funcionario ?? locacao?.id_funcionario_destino ?? '',
     tipo_veiculo:           locacao?.tipo_veiculo ?? '',
     data_inicio:            locacao?.data_inicio?.substring(0, 10) ?? '',
     data_prevista:          locacao?.data_prevista?.substring(0, 10) ?? '',
@@ -36,12 +43,12 @@ export default function LocacaoForm({ locacao, veiculos, obras, funcionarios }) 
     [veiculos]
   );
   const optsObras = useMemo(
-    () => obras.map((o) => ({
+    () => [{ value: '', label: 'Somente empresa · sem filial' }, ...obras.map((o) => ({
       value: o.id,
       label: o.codigo_obra ? `${o.codigo_obra} — ${o.nome_fantasia}` : o.nome_fantasia,
       sub:   '',
       raw:   o,
-    })),
+    }))],
     [obras]
   );
   const optsFuncionarios = useMemo(
@@ -56,8 +63,7 @@ export default function LocacaoForm({ locacao, veiculos, obras, funcionarios }) 
 
   /* ====== Atalhos p/ preview cards ====== */
   const veiculoSel       = useMemo(() => veiculos.find((v) => String(v.id) === String(data.veiculo_id)), [veiculos, data.veiculo_id]);
-  const condutorOrigem   = useMemo(() => funcionarios.find((f) => String(f.id) === String(data.id_funcionario)), [funcionarios, data.id_funcionario]);
-  const condutorDestino  = useMemo(() => funcionarios.find((f) => String(f.id) === String(data.id_funcionario_destino)), [funcionarios, data.id_funcionario_destino]);
+  const condutorAtual = useMemo(() => funcionarios.find((f) => String(f.id) === String(data.id_funcionario)), [funcionarios, data.id_funcionario]);
 
   /* ====== Estado dos previews (atualizado via AJAX no change) ====== */
   const [veiculoData, setVeiculoData] = useState(null);
@@ -76,9 +82,12 @@ export default function LocacaoForm({ locacao, veiculos, obras, funcionarios }) 
     return () => { abort = true; };
   }, [data.veiculo_id]);
 
+  const updateAddress = (field, value) => { setData(field, value); setRoutePreview(null); };
+
   /* ====== Submit ====== */
   const submit = (e) => {
     e.preventDefault();
+    transform(payload => ({ ...payload, rota_calculada: !!routePreview }));
     editando
       ? put(route('admin.frota.locacoes.update', locacao.id))
       : post(route('admin.frota.locacoes.store'));
@@ -99,18 +108,17 @@ export default function LocacaoForm({ locacao, veiculos, obras, funcionarios }) 
   const descricaoVeiculo = veiculoData?.veiculo ?? veiculoSel?.veiculo ?? '';
 
   const veiculoImgUrl         = data.veiculo_id             ? route('admin.frota.veiculos.imagem-principal', data.veiculo_id) : null;
-  const condutorOrigemImgUrl  = data.id_funcionario         ? route('admin.frota.locacoes.funcionario-foto', data.id_funcionario) : null;
-  const condutorDestinoImgUrl = data.id_funcionario_destino ? route('admin.frota.locacoes.funcionario-foto', data.id_funcionario_destino) : null;
+  const condutorAtualImgUrl = data.id_funcionario ? route('admin.frota.locacoes.funcionario-foto', data.id_funcionario) : null;
 
   return (
-    <AuthenticatedLayout>
-      <Head title={editando ? 'Editar locação' : 'Nova locação'} />
+    <AuthenticatedLayout header="Movimentações de veículos">
+      <Head title={editando ? 'Editar movimentação' : 'Nova movimentação'} />
 
       <div className="p-6 w-full">
         <header className="mb-6 flex items-center justify-between">
           <div>
             <h1 className="text-2xl font-bold">
-              {editando ? 'Editar locação' : 'Nova locação de veículo'}
+              {editando ? 'Editar movimentação' : 'Nova movimentação de veículo'}
             </h1>
             <Link
               href={route('admin.frota.locacoes.index')}
@@ -125,7 +133,7 @@ export default function LocacaoForm({ locacao, veiculos, obras, funcionarios }) 
           {/* ======================== formulário ======================== */}
           <form
             onSubmit={submit}
-            className="xl:col-span-6 bg-white rounded-lg shadow border p-6 space-y-4"
+            className="xl:col-span-8 bg-white rounded-lg shadow border p-6 space-y-4"
           >
             {/* Linha 1: veículo + placa/série + descrição */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -165,42 +173,39 @@ export default function LocacaoForm({ locacao, veiculos, obras, funcionarios }) 
             {/* Linha 2: obras */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
-                <FieldLabel label="Obra de Origem" name="id_obra" />
+                <FieldLabel label="Filial de origem (opcional)" name="id_obra" />
                 <SearchSelect
                   options={optsObras}
                   value={data.id_obra}
                   onChange={(v) => setData('id_obra', v)}
-                  placeholder="Buscar obra…"
+                  placeholder="Somente empresa · sem filial"
                 />
               </div>
               <div>
-                <FieldLabel label="Obra de Destino" name="id_obraDestino" />
-                <SearchSelect
+                <FieldLabel label="Filial de destino (opcional)" name="id_obraDestino" />
+                <SearchableSelect
                   options={optsObras}
                   value={data.id_obraDestino}
+                  disabled={!!activeBranch}
+                  ariaLabel="Filial de destino"
                   onChange={(v) => setData('id_obraDestino', v)}
-                  placeholder="Buscar obra…"
+                  placeholder="Somente empresa · sem filial"
                 />
+                {activeBranch && <p className="text-sm text-slate-600">O destino define a filial da movimentação e acompanha o contexto ativo.</p>}
               </div>
             </div>
 
-            {/* Linha 3: condutores */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <p className="text-base text-[#5e7594]">Vincule uma filial apenas quando fizer parte da operação. Sem filial, a movimentação pertence diretamente à empresa. Os endereços abaixo definem os locais de saída e chegada, como cliente, oficina, imóvel ou residência.</p>
+            <MovementAddressFields prefix="origem_endereco" title="A · Origem" value={data.origem_endereco} onChange={value => updateAddress('origem_endereco', value)} errors={errors} settings={mapSettings} />
+            <MovementAddressFields prefix="destino_endereco" title="B · Destino" value={data.destino_endereco} onChange={value => updateAddress('destino_endereco', value)} errors={errors} settings={mapSettings} />
+            {/* Linha 3: condutor atual */}
+            <div>
               <div>
-                <FieldLabel label="Condutor de Origem" name="id_funcionario" />
+                <FieldLabel label="Condutor atual" name="id_funcionario" />
                 <SearchSelect
                   options={optsFuncionarios}
                   value={data.id_funcionario}
                   onChange={(v) => setData('id_funcionario', v)}
-                  placeholder="Buscar motorista…"
-                />
-              </div>
-              <div>
-                <FieldLabel label="Condutor de Destino" name="id_funcionario_destino" />
-                <SearchSelect
-                  options={optsFuncionarios}
-                  value={data.id_funcionario_destino}
-                  onChange={(v) => setData('id_funcionario_destino', v)}
                   placeholder="Buscar motorista…"
                 />
               </div>
@@ -265,12 +270,11 @@ export default function LocacaoForm({ locacao, veiculos, obras, funcionarios }) 
             </div>
           </form>
 
-          {/* ======================== previews ======================== */}
-          <PreviewCard titulo="Condutor de origem"  imgUrl={condutorOrigemImgUrl}  nome={condutorOrigem?.nome} />
-          <PreviewCard titulo="Condutor de destino" imgUrl={condutorDestinoImgUrl} nome={condutorDestino?.nome} />
-          <PreviewCard titulo="Veículo"             imgUrl={veiculoImgUrl}
-            nome={veiculoSel ? `${veiculoSel.prefixo}${veiculoSel.placa ? ` (${veiculoSel.placa})` : ''}` : null}
-          />
+          <aside className="xl:col-span-4 space-y-4 min-w-0">
+            <MovementRoutePlanner origin={data.origem_endereco} destination={data.destino_endereco} routeData={routePreview} settings={mapSettings} onRoute={setRoutePreview} onPointChange={updateAddress} />
+            <PreviewCard titulo="Veículo" imgUrl={veiculoImgUrl} nome={veiculoSel ? `${veiculoSel.prefixo} (${veiculoSel.placa || 'sem placa'})` : null} />
+            <PreviewCard titulo="Condutor atual" imgUrl={condutorAtualImgUrl} nome={condutorAtual?.nome} />
+          </aside>
         </div>
       </div>
     </AuthenticatedLayout>

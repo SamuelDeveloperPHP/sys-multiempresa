@@ -248,7 +248,7 @@ class SaidaController extends Controller
         ]);
 
         abort_unless(ObraContext::userCanAccess((int) $data['obra_id']), 403,
-            'Você não tem acesso a esta obra.');
+            'Você não tem acesso a esta filial.');
 
         // Valida o retirante UMA vez (rate-limited) → auditoria comum a todos os itens.
         $audit = $this->validarRetirante($data, $validator);
@@ -350,7 +350,7 @@ class SaidaController extends Controller
                 ->first();
             if (!$lote) {
                 throw ValidationException::withMessages([
-                    'itens' => "Item {$rotuloItem}: lote inválido para este produto/obra.",
+                    'itens' => "Item {$rotuloItem}: lote inválido para este produto/filial.",
                 ]);
             }
             $varianteId = $lote->variante_id;

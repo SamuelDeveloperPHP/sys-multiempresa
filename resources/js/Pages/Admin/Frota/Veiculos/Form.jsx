@@ -1,6 +1,7 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import AuthenticatedLayout from '@/Layouts/FleetRecordsLayout';
+import SearchableSelect from '@/Components/SearchableSelect';
 
 /**
  * Admin/Frota/Veiculos/Form — criar/editar veículo.
@@ -16,9 +17,10 @@ const lbl = 'block text-xs font-semibold text-gray-600 mb-0.5';
 
 export default function VeiculoForm({ veiculo, subcategorias: subIni = [], lookups }) {
   const editando = !!veiculo?.id;
+  const activeBranch = usePage().props.auth?.branch?.id;
 
   const { data, setData, post, processing, errors } = useForm({
-    obra_id: veiculo?.obra_id ?? '',
+    obra_id: veiculo?.obra_id ?? activeBranch ?? '',
     id_categoria: veiculo?.id_categoria ?? '',
     id_subcategoria: veiculo?.id_subcategoria ?? '',
     id_preventiva: veiculo?.id_preventiva ?? '',
@@ -357,11 +359,9 @@ export default function VeiculoForm({ veiculo, subcategorias: subIni = [], looku
                 </select>
               </div>
               <div>
-                <label className={lbl}>Obra</label>
-                <select value={data.obra_id} onChange={(e) => setData('obra_id', e.target.value)} className={inp}>
-                  <option value="">— sem obra —</option>
-                  {(lookups.obras ?? []).map((o) => <option key={o.id} value={o.id}>{o.nome_fantasia} {o.code ? `(${o.code})` : ''}</option>)}
-                </select>
+                <label className={lbl}>Filial</label>
+                <SearchableSelect value={data.obra_id} onChange={value => setData('obra_id', value)} disabled={!!activeBranch} ariaLabel="Filial do veículo" placeholder="Somente empresa · sem filial" options={(lookups.obras ?? []).map(o => ({value:o.id, label:`${o.nome_fantasia}${o.code ? ` (${o.code})` : ''}`}))} />
+                {activeBranch && <p className="text-sm text-slate-600">Definida pela filial ativa. Para mudar, use o seletor Empresa / filial ativa.</p>}
               </div>
             </div>
 

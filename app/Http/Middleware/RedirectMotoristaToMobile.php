@@ -25,6 +25,7 @@ class RedirectMotoristaToMobile
                 || str_starts_with($path, 'api/mobile')
                 || str_starts_with($path, 'evidencias-frota/')
                 || str_starts_with($path, 'logout')
+                || in_array($path, ['companies/select', 'companies/set', 'obras/select', 'obras/set', 'obras/switch'], true)
                 || str_starts_with($path, 'profile')
                 || str_starts_with($path, 'sw.js')
                 || str_starts_with($path, 'manifest.webmanifest')

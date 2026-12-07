@@ -40,7 +40,7 @@ export default function ChecklistsItens({ checklist, itens }) {
           <Link href={route('admin.frota.checklists.index')} className="text-sm text-gray-600 hover:underline">← voltar</Link>
         </header>
 
-        {flash?.success && <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">{flash.success}</div>}
+
 
         {/* Form de novo item */}
         <form onSubmit={salvarNovo} className="bg-white rounded-lg shadow border p-4 mb-6">

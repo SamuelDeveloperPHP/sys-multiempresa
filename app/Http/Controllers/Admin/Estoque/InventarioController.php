@@ -130,7 +130,7 @@ class InventarioController extends Controller
         $inventario = DB::transaction(function () use ($request, $companyId, $userId, $obraId) {
             DB::table('companies')->where('id', $companyId)->lockForUpdate()->firstOrFail();
             if (Inventario::where('obra_id', $obraId)->where('status', Inventario::STATUS_ABERTO)->exists()) {
-                throw \Illuminate\Validation\ValidationException::withMessages(['obra_id' => 'Já existe inventário aberto para esta obra.']);
+                throw \Illuminate\Validation\ValidationException::withMessages(['obra_id' => 'Já existe inventário aberto para esta filial.']);
             }
             $inv = Inventario::create([
                 'company_id'      => $companyId,

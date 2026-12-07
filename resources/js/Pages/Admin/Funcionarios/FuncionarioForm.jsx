@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
-import { useForm, Link } from '@inertiajs/react';
+import { useForm, Link, usePage } from '@inertiajs/react';
+import SearchableSelect from '@/Components/SearchableSelect';
 import ImportadorDocumento from './Partials/ImportadorDocumento';
 
 export default function FuncionarioForm({
@@ -14,6 +15,7 @@ export default function FuncionarioForm({
     modulePermissions,
     isEdit = false
 }) {
+    const activeBranch = usePage().props.auth?.branch?.id;
     const initialCompanies = selectedCompanies ? selectedCompanies.map(id => id.toString()) : [];
 
     const deserializePermissions = () => {
@@ -38,10 +40,10 @@ export default function FuncionarioForm({
         cpf: funcionario?.cpf || '',
         matricula: funcionario?.matricula || '',
         status: funcionario?.status || 'Ativo',
-        id_obra: funcionario?.id_obra || '',
+        id_obra: funcionario?.id_obra ?? activeBranch ?? '',
         id_funcao: funcionario?.id_funcao || '',
         id_setor: funcionario?.id_setor || '',
-        
+
         // Dados Pessoais / Legado
         rg: funcionario?.rg || '',
         cep: funcionario?.cep || '',
@@ -130,7 +132,7 @@ export default function FuncionarioForm({
         <form onSubmit={handleSubmit} className="space-y-6">
             {/* EMPRESAS */}
             <div className="bg-white shadow-sm border border-gray-100 rounded-xl p-6">
-                <h3 className="text-lg font-bold text-gray-900 mb-4 border-b pb-2">Vínculo de Empresa (Tenant)</h3>
+                <h3 className="text-lg font-bold text-gray-900 mb-4 border-b pb-2">Empresa do funcionário</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                     {companies && companies.map((company) => {
                         const isChecked = data.companies.includes(company.id.toString());
@@ -219,18 +221,19 @@ export default function FuncionarioForm({
 
                     <div>
                         <label className="block text-sm font-semibold text-gray-700">
-                            Obra Vinculada <span className="text-gray-400 font-normal">(opcional)</span>
+                            Filial vinculada <span className="text-gray-400 font-normal">(opcional)</span>
                         </label>
-                        <select
+                        <SearchableSelect
                             value={data.id_obra}
-                            onChange={(e) => setData('id_obra', e.target.value)}
-                            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-[#557bbb] focus:ring-[#557bbb] sm:text-sm"
-                        >
-                            <option value="">— Sem obra —</option>
-                            {obras && obras.map(o => <option key={o.id} value={o.id}>{o.nome_fantasia || o.nome}</option>)}
-                        </select>
+                            onChange={value => setData('id_obra', value)}
+                            disabled={!!activeBranch}
+                            ariaLabel="Filial do funcionário"
+                            placeholder="Somente empresa · sem filial"
+                            options={(obras ?? []).map(o => ({value:o.id, label:o.nome_fantasia || o.nome}))}
+                            className="mt-1"
+                        />
                         <p className="text-xs text-gray-400 mt-1">
-                            Vínculo com obra é opcional — o funcionário é da empresa, podendo estar ou não alocado em uma obra.
+                            {activeBranch ? 'Definida pela filial ativa. Para mudar, use o seletor Empresa / filial ativa.' : 'Selecione a filial em que o funcionário está alocado. O vínculo é opcional.'}
                         </p>
                     </div>
 

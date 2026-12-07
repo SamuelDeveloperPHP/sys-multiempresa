@@ -8,8 +8,8 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 
 const RELATORIOS = [
     {
-        nome: 'Consumo por obra',
-        descricao: 'Saídas agregadas por obra e produto no período. Identifique onde o material está sendo mais consumido.',
+        nome: 'Consumo por filial',
+        descricao: 'Saídas agregadas por filial e produto no período. Identifique onde o material está sendo mais consumido.',
         icon: 'fa-building',
         cor: 'bg-blue-50 border-blue-200 text-blue-700',
         rota: 'admin.estoque.relatorios.consumo-por-obra',
@@ -23,7 +23,7 @@ const RELATORIOS = [
     },
     {
         nome: 'Valor de estoque',
-        descricao: 'Snapshot do valor parado em estoque agrupado por obra ou categoria. Base para inventário contábil.',
+        descricao: 'Snapshot do valor parado em estoque agrupado por filial ou categoria. Base para inventário contábil.',
         icon: 'fa-sack-dollar',
         cor: 'bg-emerald-50 border-emerald-200 text-emerald-700',
         rota: 'admin.estoque.relatorios.valor-estoque',
@@ -45,7 +45,7 @@ export default function RelatoriosIndex() {
                 <header className="mb-6">
                     <h1 className="text-2xl font-bold">Relatórios de Estoque</h1>
                     <p className="text-sm text-gray-500">
-                        Análises gerenciais para tomada de decisão. Dados filtráveis por obra e período.
+                        Análises gerenciais para tomada de decisão. Dados filtráveis por filial e período.
                     </p>
                 </header>
 

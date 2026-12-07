@@ -23,7 +23,7 @@ class EnsureObraSelected
             ObraContext::clear();
 
             return redirect()->route('obras.select')
-                ->with('info', 'Selecione uma obra para continuar.');
+                ->with('info', 'Selecione uma filial para continuar.');
         }
 
         return $next($request);

@@ -44,7 +44,7 @@ class DashboardController extends Controller
          * ============================================================ */
         $kpis = [
             'empresas'     => $user->companies()->count(),
-            'obras'        => Obra::count(),
+            'obras'        => \App\Support\OperationalContext::branch() ? 1 : Obra::count(),
             'funcionarios' => Funcionario::count(),
             'fornecedores' => Fornecedor::count(),
             'veiculos'     => Veiculo::count(),
@@ -62,6 +62,7 @@ class DashboardController extends Controller
         $vencimentos = collect();
 
         VeiculoIpva::with('veiculo:id,prefixo,placa,obra_id')
+            ->whereNull('data_de_pagamento')
             ->whereNotNull('data_de_vencimento')
             ->where('data_de_vencimento', '<=', $janela)
             ->get()
@@ -140,7 +141,7 @@ class DashboardController extends Controller
             ->orderByDesc('total')
             ->limit(12)
             ->get()
-            ->map(fn ($r) => ['obra' => $r->obra ?? 'Sem obra', 'total' => (int) $r->total])
+            ->map(fn ($r) => ['obra' => $r->obra ?? 'Sem filial', 'total' => (int) $r->total])
             ->all();
 
         /* ============================================================
@@ -169,13 +170,14 @@ class DashboardController extends Controller
             ->limit(10)
             ->get()
             ->map(fn ($r) => [
-                'obra'  => $r->obra ?? 'Sem obra',
+                'obra'  => $r->obra ?? 'Sem filial',
                 'qtd'   => (int) $r->qtd,
                 'custo' => round((float) $r->custo, 2),
             ])
             ->all();
 
         return Inertia::render('Admin/Dashboard', [
+            'referenceDate'   => $hoje->toDateString(),
             'companies'       => $companies,
             'currentCompany'  => $currentCompany,
             'kpis'            => $kpis,

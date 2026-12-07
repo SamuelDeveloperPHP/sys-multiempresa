@@ -88,7 +88,7 @@ class CompanyContext
      */
     public static function defaultFor(?\App\Models\User $user): ?Company
     {
-        return $user?->companies()->orderBy('name')->first();
+        return $user?->companies()->where('companies.is_active', true)->orderBy('name')->first();
     }
 
     public static function userCanAccess(Company|int $company): bool
@@ -100,7 +100,7 @@ class CompanyContext
             return false;
         }
 
-        if (!Company::query()->whereKey($companyId)->exists()) {
+        if (!Company::query()->whereKey($companyId)->where('is_active', true)->exists()) {
             return false;
         }
 

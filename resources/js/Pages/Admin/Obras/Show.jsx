@@ -3,8 +3,8 @@ import { Head, Link } from '@inertiajs/react';
 
 export default function Show({ obra }) {
     return (
-        <AuthenticatedLayout header={`Detalhes da Obra - ${obra.nome_fantasia}`}>
-            <Head title={`Detalhes da Obra - ${obra.nome_fantasia}`} />
+        <AuthenticatedLayout header={`Detalhes da Filial - ${obra.nome_fantasia}`}>
+            <Head title={`Detalhes da Filial - ${obra.nome_fantasia}`} />
 
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden max-w-4xl">
                 <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
@@ -16,7 +16,7 @@ export default function Show({ obra }) {
                         &larr; Voltar para Lista
                     </Link>
                 </div>
-                
+
                 <div className="p-6">
                     <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-6">
                         <div className="sm:col-span-1">
@@ -42,7 +42,7 @@ export default function Show({ obra }) {
                             </dd>
                         </div>
                     </dl>
-                    
+
                     <div className="mt-8 pt-6 border-t border-gray-100 flex gap-3">
                         <Link
                             href={route('admin.obras.edit', obra.id)}

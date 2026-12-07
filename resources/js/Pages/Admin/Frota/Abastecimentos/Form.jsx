@@ -1,21 +1,23 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useEffect } from 'react';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import { emissaoCombustivel, dataHoraLocal } from '../emissoes';
+import AuthenticatedLayout from '@/Layouts/FleetRecordsLayout';
 
-export default function AbastecimentoForm({ abastecimento, veiculos, obras, funcionarios }) {
+export default function AbastecimentoForm({ abastecimento, veiculos, obras, funcionarios, combustiveis = [] }) {
   const editando = !!abastecimento?.id;
 
   const { data, setData, post, put, processing, errors } = useForm({
     veiculo_id: abastecimento?.veiculo_id ?? '',
     id_obra: abastecimento?.id_obra ?? '',
     id_funcionario: abastecimento?.id_funcionario ?? '',
-    data_abastecimento: abastecimento?.data_abastecimento?.replace(' ', 'T').substring(0, 16) ?? new Date().toISOString().substring(0, 16),
+    data_abastecimento: abastecimento?.data_abastecimento?.replace(' ', 'T').substring(0, 16) ?? dataHoraLocal(),
     km_anterior: abastecimento?.km_anterior ?? '',
     km_atual: abastecimento?.km_atual ?? '',
     hr_anterior: abastecimento?.hr_anterior ?? '',
     hr_atual: abastecimento?.hr_atual ?? '',
     fornecedor: abastecimento?.fornecedor ?? '',
     combustivel: abastecimento?.combustivel ?? '',
+    id_combustivel: abastecimento?.id_combustivel ?? '',
     tipo: abastecimento?.tipo ?? '',
     quantidade: abastecimento?.quantidade ?? '',
     valor_do_litro: abastecimento?.valor_do_litro ?? '',
@@ -23,6 +25,8 @@ export default function AbastecimentoForm({ abastecimento, veiculos, obras, func
     arquivo_app: abastecimento?.arquivo_app ?? '',
   });
 
+  const selecionado = combustiveis.find(c => String(c.id) === String(data.id_combustivel));
+  const emissao = emissaoCombustivel(selecionado, data.quantidade, data.data_abastecimento);
   // Total = quantidade * valor_do_litro (auto)
   useEffect(() => {
     const q = parseFloat(data.quantidade) || 0;
@@ -35,16 +39,6 @@ export default function AbastecimentoForm({ abastecimento, veiculos, obras, func
     editando ? put(route('admin.frota.abastecimentos.update', abastecimento.id))
              : post(route('admin.frota.abastecimentos.store'));
   };
-
-  const F = ({ label, name, type = 'text', step, min }) => (
-    <div className="mb-3">
-      <label className="block text-sm font-semibold mb-1">{label}</label>
-      <input type={type} step={step} min={min}
-             value={data[name]} onChange={(e) => setData(name, e.target.value)}
-             className="w-full border border-gray-300 rounded px-3 py-2" />
-      {errors[name] && <p className="text-red-600 text-sm mt-1">{errors[name]}</p>}
-    </div>
-  );
 
   return (
     <AuthenticatedLayout>
@@ -59,7 +53,7 @@ export default function AbastecimentoForm({ abastecimento, veiculos, obras, func
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="mb-3">
               <label className="block text-sm font-semibold mb-1">Veículo *</label>
-              <select value={data.veiculo_id} onChange={(e) => setData('veiculo_id', e.target.value)}
+              <select value={data.veiculo_id} onChange={e => { const v = veiculos.find(v => String(v.id) === e.target.value); const c = combustiveis.find(c => String(c.id) === String(v?.id_combustivel_padrao)); setData(d => ({...d, veiculo_id: e.target.value, id_combustivel: c?.id ?? '', combustivel: c?.nome ?? ''})); }}
                       className="w-full border border-gray-300 rounded px-3 py-2">
                 <option value="">— selecione —</option>
                 {veiculos.map((v) => (
@@ -70,7 +64,7 @@ export default function AbastecimentoForm({ abastecimento, veiculos, obras, func
             </div>
 
             <div className="mb-3">
-              <label className="block text-sm font-semibold mb-1">Obra</label>
+              <label className="block text-sm font-semibold mb-1">Filial</label>
               <select value={data.id_obra} onChange={(e) => setData('id_obra', e.target.value)}
                       className="w-full border border-gray-300 rounded px-3 py-2">
                 <option value="">—</option>
@@ -87,25 +81,26 @@ export default function AbastecimentoForm({ abastecimento, veiculos, obras, func
               </select>
             </div>
 
-            <F label="Data e hora *" name="data_abastecimento" type="datetime-local" />
+            <AbastecimentoField data={data} setData={setData} errors={errors} label="Data e hora *" name="data_abastecimento" type="datetime-local" />
 
-            <F label="Fornecedor" name="fornecedor" />
-            <F label="Combustível" name="combustivel" />
-            <F label="Tipo" name="tipo" />
-            <F label="Quantidade (L) *" name="quantidade" type="number" step="0.01" min="0" />
-            <F label="Valor por litro (R$) *" name="valor_do_litro" type="number" step="0.0001" min="0" />
+            <AbastecimentoField data={data} setData={setData} errors={errors} label="Fornecedor" name="fornecedor" />
+            <div><label htmlFor="combustivel-ref" className="block text-sm font-semibold mb-1">Combustível abastecido</label><select id="combustivel-ref" className="w-full border rounded px-3 py-2" value={data.id_combustivel} onChange={e => { const c = combustiveis.find(c => String(c.id) === e.target.value); setData(d => ({...d, id_combustivel: e.target.value, combustivel: c?.nome ?? ''})); }}><option value="">— selecione —</option>{combustiveis.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}</select>{errors.id_combustivel && <p>{errors.id_combustivel}</p>}</div>
+            <AbastecimentoField data={data} setData={setData} errors={errors} label="Tipo" name="tipo" />
+            <AbastecimentoField data={data} setData={setData} errors={errors} label="Quantidade (L) *" name="quantidade" type="number" step="0.01" min="0" />
+            <AbastecimentoField data={data} setData={setData} errors={errors} label="Valor por litro (R$) *" name="valor_do_litro" type="number" step="0.0001" min="0" />
             <div className="mb-3">
               <label className="block text-sm font-semibold mb-1">Total (R$)</label>
               <input value={data.valor_total} readOnly
                      className="w-full border border-gray-300 rounded px-3 py-2 bg-gray-100 font-bold" />
             </div>
 
-            <F label="Km anterior" name="km_anterior" type="number" min="0" />
-            <F label="Km atual" name="km_atual" type="number" min="0" />
-            <F label="Horímetro anterior" name="hr_anterior" type="number" min="0" />
-            <F label="Horímetro atual" name="hr_atual" type="number" min="0" />
+            <AbastecimentoField data={data} setData={setData} errors={errors} label="Km anterior" name="km_anterior" type="number" min="0" />
+            <AbastecimentoField data={data} setData={setData} errors={errors} label="Km atual" name="km_atual" type="number" min="0" />
+            <AbastecimentoField data={data} setData={setData} errors={errors} label="Horímetro anterior" name="hr_anterior" type="number" min="0" />
+            <AbastecimentoField data={data} setData={setData} errors={errors} label="Horímetro atual" name="hr_atual" type="number" min="0" />
           </div>
 
+          <p className="my-4 bg-blue-50 p-4 rounded">{emissao ? `Emissão estimada: ${emissao.fossil.toLocaleString('pt-BR', {maximumFractionDigits: 3})} kg CO₂ fóssil + ${emissao.bio.toLocaleString('pt-BR', {maximumFractionDigits: 3})} kg biogênico (informado à parte).` : 'Emissão pendente: informe combustível, fatores e data válidos.'}</p>
           <div className="mt-6 flex gap-2 justify-end">
             <Link href={route('admin.frota.abastecimentos.index')} className="px-4 py-2 border rounded hover:bg-gray-50">Cancelar</Link>
             <button type="submit" disabled={processing}
@@ -117,4 +112,13 @@ export default function AbastecimentoForm({ abastecimento, veiculos, obras, func
       </div>
     </AuthenticatedLayout>
   );
+}
+
+function AbastecimentoField({ label, name, type = 'text', step, min, data, setData, errors }) {
+  return <div className="mb-3">
+    <label htmlFor={`ab-${name}`} className="block text-sm font-semibold mb-1">{label}</label>
+    <input id={`ab-${name}`} type={type} step={step} min={min} value={data[name]}
+      onChange={e => setData(name, e.target.value)} className="w-full border border-gray-300 rounded px-3 py-2" />
+    {errors[name] && <p className="text-red-600 text-sm mt-1">{errors[name]}</p>}
+  </div>;
 }

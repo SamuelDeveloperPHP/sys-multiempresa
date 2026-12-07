@@ -31,6 +31,20 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
+        \Illuminate\Support\Facades\Event::listen('eloquent.booted: *', function ($event, $models) {
+            $model = $models[0] ?? null;
+            if ($model instanceof \Illuminate\Database\Eloquent\Model && config('operational_context.'.$model->getTable())) {
+                $model::addGlobalScope(new \App\Models\Scopes\OperationalScope());
+            }
+        });
+        foreach (['saving', 'deleting'] as $operation) {
+            \Illuminate\Support\Facades\Event::listen('eloquent.'.$operation.': *', function ($event, $models) use ($operation) {
+                if (($models[0] ?? null) instanceof \Illuminate\Database\Eloquent\Model) \App\Support\OperationalContext::guard($models[0], $operation === 'deleting');
+            });
+        }
+        foreach (['created', 'updated', 'deleted'] as $event) {
+            \Illuminate\Support\Facades\Event::listen("eloquent.{$event}: *", [\App\Support\AuditRecorder::class, 'modelChanged']);
+        }
         \Carbon\Carbon::setLocale('pt_BR');
 
         Gate::policy(VeiculoAbastecimento::class, VeiculoAbastecimentoPolicy::class);

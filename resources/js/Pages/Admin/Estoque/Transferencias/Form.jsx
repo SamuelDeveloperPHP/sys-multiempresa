@@ -33,14 +33,14 @@ export default function TransferenciaForm({ obras }) {
 
     return (
         <AuthenticatedLayout>
-            <Head title="Nova transferência entre obras" />
+            <Head title="Nova transferência entre filiais" />
             <div className="p-6 w-full max-w-4xl mx-auto">
                 <header className="flex items-center justify-between mb-6">
                     <div>
                         <h1 className="text-2xl font-bold flex items-center gap-2">
                             <span className="text-orange-600">⇄</span> Nova transferência
                         </h1>
-                        <p className="text-sm text-gray-500">Move estoque entre obras (gera par OUT+IN)</p>
+                        <p className="text-sm text-gray-500">Move estoque entre filiais (gera par OUT+IN)</p>
                     </div>
                     <Link href={route('admin.estoque.transferencias.index')}
                           className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm">
@@ -68,14 +68,14 @@ export default function TransferenciaForm({ obras }) {
 
                     <div className="bg-white border rounded-lg p-4 space-y-3">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <Field label="Obra de origem *" error={errors.obra_id}>
+                            <Field label="Filial de origem *" error={errors.obra_id}>
                                 <select value={data.obra_id} onChange={(e) => setData('obra_id', e.target.value)}
                                         required className="w-full border border-gray-300 rounded px-2 py-1 text-sm">
                                     <option value="">— Selecione —</option>
                                     {obras.map((o) => <option key={o.id} value={o.id}>{o.codigo_obra} — {o.nome_fantasia}</option>)}
                                 </select>
                             </Field>
-                            <Field label="Obra de destino *" error={errors.obra_destino_id}>
+                            <Field label="Filial de destino *" error={errors.obra_destino_id}>
                                 <select value={data.obra_destino_id}
                                         onChange={(e) => setData('obra_destino_id', e.target.value)}
                                         required className="w-full border border-gray-300 rounded px-2 py-1 text-sm">
@@ -87,7 +87,7 @@ export default function TransferenciaForm({ obras }) {
                         </div>
                         {data.produto_id && data.obra_id && (
                             <SaldoBadge produto_id={data.produto_id} obra_id={data.obra_id}
-                                        label="Saldo na obra de origem:" />
+                                        label="Saldo na filial de origem:" />
                         )}
                         {controlaLote && (
                             <Field label="Lote / variante de origem *" error={errors.lote_id}>

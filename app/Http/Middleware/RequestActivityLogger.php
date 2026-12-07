@@ -2,47 +2,46 @@
 
 namespace App\Http\Middleware;
 
+use App\Helpers\CompanyContext;
+use App\Support\AuditRecorder;
 use Closure;
 use Illuminate\Http\Request;
-use App\Models\ActivityLog;
-use Illuminate\Support\Facades\Auth;
-use App\Helpers\CompanyContext;
-use Illuminate\Support\Facades\Log;
-use App\Support\activity;
+use Throwable;
 
 class RequestActivityLogger
 {
     public function handle(Request $request, Closure $next)
     {
-        $response = $next($request);
-
+        // Captura antes do logout/limpeza de sessão.
+        $userId = $request->user()?->id;
+        $companyId = CompanyContext::id();
         try {
-            $user    = Auth::user();
-            $company = CompanyContext::current();
-
-            // só usuários logados
-            if (!auth()->check()) {
-                return $response;
-            }
-
-            log_activity('request', [   
-                'module'     => null,
-                'route_name' => $request->route()?->getName(),
-                'url'        => $request->fullUrl(),
-                'method'     => $request->method(),
-                'model_type' => null,
-                'model_id'   => null,
-                'before'     => null,
-                'after'      => null,
-                'ip_address' => $request->ip(),
-                'user_agent' => substr((string)$request->userAgent(), 0, 500),
-            ]);
-        } catch (\Throwable $e) {
-            Log::warning('Falha ao registrar activity_log de requisição', [
-                'msg' => $e->getMessage(),
-            ]);
+            $response = $next($request);
+        } catch (Throwable $exception) {
+            $status = $exception instanceof \Illuminate\Validation\ValidationException ? 422
+                : ($exception instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface ? $exception->getStatusCode() : 500);
+            $this->record($request, $userId, $companyId, $status);
+            throw $exception;
         }
+        $this->record($request, $userId, $companyId, $response->getStatusCode());
 
         return $response;
+    }
+
+    private function record(Request $request, ?int $userId, ?int $companyId, int $status): void
+    {
+        if ($request->isMethodSafe() || ! ($userId ?? $request->user()?->id)) {
+            return;
+        }
+        // Erros de validação são redirecionados pelo Laravel com status 302.
+        $newFlash = $request->hasSession() ? $request->session()->get('_flash.new', []) : [];
+        $failed = $status >= 400 || array_intersect(['errors', 'error'], $newFlash) !== [];
+        AuditRecorder::record($failed ? 'request_failed' : 'request_completed', [
+            'user_id' => $userId ?? $request->user()?->id,
+            'company_id' => $companyId ?? CompanyContext::id(),
+            'module' => 'requests',
+            'description' => $request->method().' '.$request->path().' — HTTP '.$status,
+            'after' => ['method' => $request->method(), 'status' => $status],
+        ]);
     }
 }

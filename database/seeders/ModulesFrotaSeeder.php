@@ -29,7 +29,7 @@ class ModulesFrotaSeeder extends Seeder
 
             // Filhos — Frota
             ['slug' => 'frota.veiculos',      'name' => 'Veiculos',      'icon' => 'car',          'url' => 'admin.frota.veiculos.index',      'parent_slug' => 'frota'],
-            ['slug' => 'frota.locacoes',      'name' => 'Locacoes',      'icon' => 'link',         'url' => 'admin.frota.locacoes.index',      'parent_slug' => 'frota'],
+            ['slug' => 'frota.locacoes',      'name' => 'Movimentações',      'icon' => 'link',         'url' => 'admin.frota.locacoes.index',      'parent_slug' => 'frota'],
             ['slug' => 'frota.checklists',    'name' => 'Checklists',    'icon' => 'check-square', 'url' => 'admin.frota.checklists.index',    'parent_slug' => 'frota'],
             ['slug' => 'frota.abastecimentos','name' => 'Abastecimentos','icon' => 'gas-pump',     'url' => 'admin.frota.abastecimentos.index','parent_slug' => 'frota'],
             ['slug' => 'frota.diario',        'name' => 'Diario de Bordo','icon' => 'book',        'url' => 'admin.frota.diario.index',        'parent_slug' => 'frota'],

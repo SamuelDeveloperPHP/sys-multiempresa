@@ -10,6 +10,41 @@ use Tests\Feature\Frota\AdminFrotaTestCase;
 
 class UserManagementTest extends AdminFrotaTestCase
 {
+    public function test_master_uses_users_permissions_despite_inactive_legacy_action_modules(): void
+    {
+        $company = $this->criarEmpresa();
+        $actor = $this->criarUsuario($company, 'super_admin');
+        $this->concederPermissao($actor, $company, 'admin.users.index', ['list', 'view', 'create', 'edit', 'delete']);
+        foreach (['create','store','edit','update','destroy'] as $action) {
+            \App\Models\Module::create(['name' => 'Ação legada', 'slug' => 'legacy-users-'.$action, 'route_name' => 'admin.users.'.$action, 'is_active' => false]);
+        }
+        $this->comContexto($actor, $company);
+        $this->get(route('admin.users.create'))->assertOk();
+        $this->post(route('admin.users.store'), [
+            'name' => 'Usuário fictício QA', 'email' => 'qa-legacy@example.test', 'type' => 'user', 'is_active' => true,
+            'companies' => [$company->id], 'password' => 'Teste@578', 'password_confirmation' => 'Teste@578',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $target = User::whereEmail('qa-legacy@example.test')->firstOrFail();
+        $this->get(route('admin.users.edit', $target))->assertOk()->assertInertia(fn(Assert $page) => $page->component('Admin/Users/Edit'));
+        $this->put(route('admin.users.update', $target), [
+            'name' => 'Usuário fictício atualizado', 'email' => $target->email, 'type' => 'user', 'is_active' => true, 'companies' => [$company->id],
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('Usuário fictício atualizado', $target->fresh()->name);
+        $this->delete(route('admin.users.destroy', $target))->assertRedirect();
+        $this->assertDatabaseMissing('users', ['id' => $target->id]);
+    }
+
+    public function test_legacy_action_permissions_cannot_override_canonical_users_restrictions(): void
+    {
+        $company = $this->criarEmpresa();
+        $actor = $this->criarUsuario($company, 'super_admin');
+        $canonical = $this->concederPermissao($actor, $company, 'admin.users.index', ['list']);
+        $this->concederPermissao($actor, $company, 'admin.users.create', ['create']);
+        $this->comContexto($actor, $company)->get(route('admin.users.create'))->assertForbidden();
+        $canonical->module->update(['is_active' => false]);
+        $this->get(route('admin.users.index'))->assertForbidden();
+    }
+
     public function test_local_management_cannot_assign_global_roles_or_other_companies(): void
     {
         $company = $this->criarEmpresa();

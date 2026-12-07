@@ -47,7 +47,7 @@ class RecalcularSaldos extends Command
             ->groupBy('company_id', 'produto_id', 'obra_id', 'variante_id')
             ->get();
 
-        $this->info("Combinações (produto × obra × variante) a recalcular: {$combos->count()}");
+        $this->info("Combinações (produto × filial × variante) a recalcular: {$combos->count()}");
 
         $bar = $this->output->createProgressBar($combos->count());
         $bar->start();

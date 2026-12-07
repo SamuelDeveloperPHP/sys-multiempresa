@@ -53,8 +53,8 @@ export default function PreventivasIndex({ preventivas, veiculos = [], filtros =
         </header>
         <p className="text-sm text-gray-500 mb-4"><strong>Data atual:</strong> {agora}</p>
 
-        {flash?.success && <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">{flash.success}</div>}
-        {flash?.error && <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded mb-4">{flash.error}</div>}
+
+
 
         {/* Filtros (GET; busca ao digitar, veículo com pesquisa) */}
         <div className="flex flex-wrap items-center gap-2 mb-6">

@@ -32,6 +32,7 @@ const URLS_TO_WARMUP = [
     '/mobile/diario-bordo',
     '/mobile/checklists',
     '/mobile/locacoes',
+    '/mobile/romaneios',
 ];
 
 /**

@@ -124,8 +124,8 @@ class MovimentacaoRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'obra_destino_id.required' => 'Em transferências, a obra de destino é obrigatória.',
-            'obra_destino_id.different' => 'A obra de destino deve ser diferente da origem.',
+            'obra_destino_id.required' => 'Em transferências, a filial de destino é obrigatória.',
+            'obra_destino_id.different' => 'A filial de destino deve ser diferente da origem.',
             'data_movimento.before_or_equal' => 'Não é permitido lançar movimentação com data futura.',
             'retirante_user_id.required' => 'Identifique o funcionário que está retirando o material.',
             'retirante_senha.required'   => 'Senha do retirante é obrigatória para validar a saída.',

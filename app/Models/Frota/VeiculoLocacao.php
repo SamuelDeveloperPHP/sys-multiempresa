@@ -21,6 +21,7 @@ class VeiculoLocacao extends Model
         'id_funcionario', 'id_funcionario_destino', 'tipo_veiculo',
         'data_inicio', 'data_prevista', 'data_fim',
         'data_sincronizacao', 'sync_status',
+        'origem_endereco', 'destino_endereco', 'rota',
     ];
 
     protected $casts = [
@@ -28,6 +29,9 @@ class VeiculoLocacao extends Model
         'data_prevista' => 'date',
         'data_fim' => 'date',
         'data_sincronizacao' => 'datetime',
+        'origem_endereco' => 'array',
+        'destino_endereco' => 'array',
+        'rota' => 'array',
     ];
 
     /* =========================================================

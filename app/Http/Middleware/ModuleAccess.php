@@ -20,7 +20,10 @@ class ModuleAccess
      * embora usem controllers e nomes de rota dedicados.
      */
     private const ROUTE_MODULE_ALIASES = [
+        'admin.users.permissions.' => 'admin.users.permissions.index',
+        'admin.users.' => 'admin.users.index',
         'companies.setup.' => 'companies.index',
+        'admin.estoque.relatorios.' => 'admin.estoque.relatorios.hub',
         'users.toggle-status' => 'admin.users.index',
         'admin.estoque.entradas.' => 'admin.estoque.movimentacoes.index',
         'admin.estoque.saidas.' => 'admin.estoque.movimentacoes.index',
@@ -49,9 +52,10 @@ class ModuleAccess
                 ->where('route_name', 'admin.posts.index')->orderBy('id')->first()
             : null;
         abort_if($editorial && !$editorial->is_active, 403);
-        $module = $editorial ?? Module::where('route_name', $routeName)->first();
+        $module = $editorial;
 
-        // Rotas especializadas reutilizam a permissão do módulo funcional.
+        // O domínio canônico precede cadastros legados de ações individuais.
+        // Ex.: users.edit inativo não deve ocultar a habilidade edit de Usuários.
         if (!$module) {
             foreach (self::ROUTE_MODULE_ALIASES as $routePrefix => $moduleRoute) {
                 if (str_starts_with($routeName, $routePrefix)) {
@@ -61,6 +65,8 @@ class ModuleAccess
                 }
             }
         }
+
+        $module ??= Module::where('route_name', $routeName)->first();
 
         // 2) Se não achou, tenta procurar um módulo pai reduzindo a rota até achar um ".index"
         if (!$module && str_contains($routeName, '.')) {

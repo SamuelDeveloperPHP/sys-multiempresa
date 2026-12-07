@@ -3,10 +3,60 @@
 namespace Tests\Feature;
 
 use App\Models\Module;
+use App\Models\Frota\VeiculoIpva;
+use Inertia\Testing\AssertableInertia;
 use Tests\Feature\Frota\AdminFrotaTestCase;
 
 class DashboardAccessTest extends AdminFrotaTestCase
 {
+    public function test_first_dashboard_response_already_contains_the_selected_company_and_authorized_menu(): void
+    {
+        $company = $this->criarEmpresa();
+        $user = $this->criarUsuario($company, 'user');
+        $this->concederPermissao($user, $company, 'dashboard');
+        $this->concederPermissao($user, $company, 'admin.frota.veiculos.index');
+        $otherCompany = $this->criarEmpresa('Outra empresa');
+        $this->concederPermissao($user, $otherCompany, 'admin.frota.pneus.index');
+
+        $this->actingAs($user)->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('auth.company.id', $company->id)
+                ->where('auth.menuSections', fn ($sections) => collect($sections)->contains('route_name', 'admin.frota.veiculos.index')
+                    && ! collect($sections)->contains('route_name', 'admin.frota.pneus.index')));
+    }
+
+    public function test_paid_ipva_and_other_company_records_do_not_become_dashboard_alerts(): void
+    {
+        $company = $this->criarEmpresa();
+        $user = $this->criarUsuario($company, 'user');
+        $this->concederPermissao($user, $company, 'dashboard');
+        $vehicle = $this->criarVeiculo($company);
+        $otherCompany = $this->criarEmpresa('Outra empresa');
+        $otherVehicle = $this->criarVeiculo($otherCompany);
+        foreach ([
+            [$company, $vehicle, now()->toDateString()],
+            [$company, $vehicle, null],
+            [$otherCompany, $otherVehicle, null],
+        ] as [$owner, $item, $paid]) {
+            VeiculoIpva::withoutGlobalScopes()->create([
+                'company_id' => $owner->id,
+                'veiculo_id' => $item->id,
+                'referencia_ano' => now()->year,
+                'valor' => 120,
+                'data_de_vencimento' => now()->subDays(5)->toDateString(),
+                'data_de_pagamento' => $paid,
+            ]);
+        }
+
+        $this->comContexto($user, $company)->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('vencimentos', 1)
+                ->where('vencimentos.0.tipo', 'IPVA')
+                ->where('vencimentos.0.veiculo_id', $vehicle->id));
+    }
+
     public function test_master_admin_with_permission_reaches_dashboard(): void
     {
         $company = $this->criarEmpresa();

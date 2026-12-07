@@ -22,14 +22,10 @@ export default function Index({ obras, filters }) {
     };
 
     return (
-        <AuthenticatedLayout header="Obras">
-            <Head title="Obras" />
+        <AuthenticatedLayout header="Filiais">
+            <Head title="Filiais" />
 
-            {flash.message && (
-                <div className="mb-6 bg-[#eef2f9] border border-[#bccae7] text-[#3a5a8c] px-4 py-3 rounded-xl text-sm font-medium shadow-sm">
-                    {flash.message}
-                </div>
-            )}
+
 
             <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
                 <div className="p-6 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -37,7 +33,7 @@ export default function Index({ obras, filters }) {
                         <div className="relative flex-1 max-w-sm">
                             <input
                                 type="text"
-                                placeholder="Buscar obra, CNPJ, código..."
+                                placeholder="Buscar filial, CNPJ, código..."
                                 value={data.q}
                                 onChange={e => setData('q', e.target.value)}
                                 className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg text-sm focus:ring-[#557bbb] focus:border-[#557bbb] shadow-sm transition-colors"
@@ -65,7 +61,7 @@ export default function Index({ obras, filters }) {
                     </form>
                     <Link href={route('admin.obras.create')} className="px-4 py-2 bg-[#557bbb] text-white text-sm font-semibold rounded-lg hover:bg-[#009b80] transition-colors shadow-sm whitespace-nowrap flex items-center">
                         <svg className="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
-                        Nova Obra
+                        Nova Filial
                     </Link>
                 </div>
 
@@ -73,7 +69,7 @@ export default function Index({ obras, filters }) {
                     <table className="w-full text-sm text-left text-gray-600">
                         <thead className="text-xs text-gray-500 uppercase bg-gray-50/80 border-b border-gray-100">
                             <tr>
-                                <th className="px-6 py-4 font-semibold tracking-wider">Obra</th>
+                                <th className="px-6 py-4 font-semibold tracking-wider">Filial</th>
                                 <th className="px-6 py-4 font-semibold tracking-wider">CNPJ / Código</th>
                                 <th className="px-6 py-4 font-semibold tracking-wider w-32">Status</th>
                                 <th className="px-6 py-4 font-semibold tracking-wider text-right w-48">Ações</th>
@@ -114,7 +110,7 @@ export default function Index({ obras, filters }) {
                             ) : (
                                 <tr>
                                     <td colSpan="4" className="px-6 py-12 text-center text-gray-500">
-                                        Nenhuma obra encontrada.
+                                        Nenhuma filial encontrada.
                                     </td>
                                 </tr>
                             )}

@@ -20,13 +20,15 @@ class ModuleAccessAuthorizationTest extends AdminFrotaTestCase
     {
         $routes = collect(app('router')->getRoutes()->getRoutes())
             ->filter(fn (Route $route): bool => str_starts_with((string) $route->getName(), 'admin.frota.'))
+            // Consultas usam POST para não expor endereços na URL; não alteram cadastros.
+            ->reject(fn (Route $route): bool => in_array($route->getName(), ['admin.frota.locacoes.mapas.endereco', 'admin.frota.locacoes.mapas.rota'], true))
             ->filter(fn (Route $route): bool => array_intersect(
                 ['POST', 'PUT', 'PATCH', 'DELETE'],
                 $route->methods(),
             ) !== [])
             ->values();
 
-        $this->assertCount(92, $routes, 'A matriz deve acompanhar todas as rotas mutáveis de Frota.');
+        $this->assertCount(96, $routes, 'A matriz deve acompanhar todas as rotas mutáveis de Frota.');
 
         foreach ($routes as $route) {
             $ability = ModuleAccess::abilityForRoute($route);

@@ -96,6 +96,8 @@ class OperacaoFrotaEstoqueMySqlTest extends TestCase
         $veiculo = Veiculo::create(['company_id' => $empresa->id, 'prefixo' => 'QA-001', 'situacao' => 'Ativo']);
         $locacoes = route('admin.frota.locacoes.store');
         $dados = ['veiculo_id' => $veiculo->id, 'id_obra' => $obra->id, 'data_inicio' => '2026-10-01', 'data_fim' => '2026-10-10'];
+        $dados['origem_endereco'] = ['logradouro' => 'Rua de Teste', 'numero' => '1', 'cidade' => 'São Paulo', 'uf' => 'SP'];
+        $dados['destino_endereco'] = ['logradouro' => 'Rua de Teste', 'numero' => '2', 'cidade' => 'São Paulo', 'uf' => 'SP'];
         $this->assertSame([302, 422], $this->disputar($empresa, $ator, [[$locacoes, $dados], [$locacoes, $dados]]));
         $primeira = VeiculoLocacao::sole();
         $this->postJson($locacoes, array_merge($dados, ['data_inicio' => '2026-10-10', 'data_fim' => null]))->assertRedirect();

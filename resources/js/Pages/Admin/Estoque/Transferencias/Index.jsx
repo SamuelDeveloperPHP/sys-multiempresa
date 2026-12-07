@@ -28,12 +28,12 @@ export default function TransferenciasIndex({ transferencias, obras, filtros }) 
 
     return (
         <AuthenticatedLayout>
-            <Head title="Transferências entre Obras" />
+            <Head title="Transferências entre Filiais" />
             <div className="p-6 w-full">
                 <header className="flex items-center justify-between mb-6">
                     <div>
                         <h1 className="text-2xl font-bold flex items-center gap-2">
-                            <span className="text-orange-600">⇄</span> Transferências entre Obras
+                            <span className="text-orange-600">⇄</span> Transferências entre Filiais
                         </h1>
                         <p className="text-sm text-gray-500">Cada transferência gera 2 registros (OUT + IN)</p>
                     </div>

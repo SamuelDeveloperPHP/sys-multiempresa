@@ -136,16 +136,8 @@ export default function SincronizacaoLeroyIndex({ runAtivo, ultimoRun, historico
 
             <div className="w-full px-4 sm:px-6 lg:px-8 py-8">
                 {/* Flash */}
-                {flash?.success && (
-                    <div className="mb-4 p-3 rounded border border-emerald-200 bg-emerald-50 text-emerald-800 text-sm">
-                        <i className="fa-solid fa-circle-check mr-1" /> {flash.success}
-                    </div>
-                )}
-                {flash?.error && (
-                    <div className="mb-4 p-3 rounded border border-red-200 bg-red-50 text-red-800 text-sm">
-                        <i className="fa-solid fa-circle-exclamation mr-1" /> {flash.error}
-                    </div>
-                )}
+
+
 
                 {/* Cabeçalho + ação */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
