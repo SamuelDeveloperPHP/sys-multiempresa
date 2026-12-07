@@ -86,10 +86,32 @@
 3. **Câmera**: captura de foto no checklist funciona no Safari standalone.
 4. **Login offline**: T4 completo no iPhone (Web Crypto/PBKDF2 no Safari).
 
+## T9 — Defeitos 3D (apontar a peça no modelo, com e sem rede)
+
+Pré-requisitos: motorista com o módulo **Defeitos 3D** (Listar, Ver e Criar) na
+empresa; veículo com modelo 3D vinculado (Frota › Modelos 3D); gestor com o mesmo
+módulo no painel. O GPS só funciona com o sistema em **HTTPS**.
+
+1. Online, abra o veículo no app → ✅ aparece o cartão **Apontar defeito**.
+   Abrir a ficha já baixa o modelo 3D e guarda a tela para uso sem rede
+   (o botão **Sincronizar** também baixa os modelos de todos os veículos).
+2. **Modo avião**. Abra o veículo → **Apontar defeito**:
+   ✅ o modelo 3D abre do celular; toque numa peça → ela fica verde e o nome aparece.
+3. Escolha o tipo, descreva e **Salvar defeito** → ✅ "Defeito salvo no celular";
+   na lista do veículo ele aparece como **Pendente de envio**; a localização
+   aparece com a precisão (ou o motivo, se o GPS falhou).
+4. Desligue o modo avião → **Sincronizar** (ou **Enviar agora**):
+   ✅ o defeito vira **Aberto** e, no painel (Frota › Defeitos 3D), aparece com a
+   peça marcada no modelo; o **sino** do topo e o contador do menu mostram 1.
+5. Sincronize de novo → ✅ "Nada a sincronizar" e **um** defeito só no painel.
+6. No painel, entre com um gestor de **outra empresa** (ou outra filial) →
+   ✅ o defeito não aparece nem no sino.
+7. Abra o defeito no painel → ✅ o sino zera (o defeito fica lido).
+
 ---
 
 ## Registro de execução
 
 | Data | Device/OS | Testes | Resultado | Observações |
 |------|-----------|--------|-----------|-------------|
-|      |           | T1–T8  |           |             |
+|      |           | T1–T9  |           |             |

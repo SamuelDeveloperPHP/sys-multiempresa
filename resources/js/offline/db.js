@@ -71,6 +71,15 @@ function database(name) {
         romaneio_recebimentos: 'id, _local_id, client_uuid, version_id, _sync_status, created_at',
         romaneio_acoes: 'id, _local_id, client_uuid, version_id, acao, _sync_status, created_at',
     });
+    // ---------- v7: Defeitos 3D ----------
+    // modelos_3d: o GLB (ArrayBuffer) e o nome das peças, guardados para marcar
+    //             a peça sem rede. Troca quando o hash do servidor muda.
+    // defeitos_3d: defeitos do veículo (do servidor) + os registrados no aparelho
+    //             ainda não enviados (id = client_uuid enquanto pendente).
+    db.version(7).stores({
+        modelos_3d: 'id',
+        defeitos_3d: 'id, _local_id, client_uuid, veiculo_id, _sync_status, registrado_em',
+    });
     return db;
 }
 

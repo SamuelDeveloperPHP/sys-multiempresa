@@ -7,6 +7,7 @@ const tables = {
     checklist_servicos: 'frota.checklist-execucoes',
     romaneio_recebimentos: 'frota.romaneios-recebimentos',
     romaneio_acoes: 'frota.romaneios-recebimentos',
+    defeitos_3d: 'frota.defeitos-3d',
 };
 
 export function allows(grants, slug, ability) {
@@ -33,6 +34,7 @@ export function allowsPage(grants, component) {
         DiarioBordo: 'diario', Checklists: 'checklist-execucoes', ChecklistFrota: 'checklists',
         Servicos: 'checklist-execucoes', Locacoes: 'locacoes',
         Romaneios: 'romaneios-recebimentos',
+        Defeitos: 'defeitos-3d',
     }[segments.at(-2)];
     if (!action || !module || !allows(grants, 'frota.' + module, action)) return false;
     if (segments.includes('ChecklistFrota') && action === 'list' && !allows(grants, tables.checklist_servicos, 'list')) return false;

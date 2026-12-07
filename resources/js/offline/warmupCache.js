@@ -107,4 +107,34 @@ export function resetWarmupThrottle() {
     } catch (_) { /* ignore */ }
 }
 
+/**
+ * Guarda UMA página por veículo (ex.: /mobile/veiculos/12/defeitos) no cache do
+ * Service Worker nas duas formas que o app pede: o documento (abrir/recarregar)
+ * e a resposta Inertia (navegar dentro do app, que manda X-Inertia). Assim a
+ * página abre depois sem rede. Sem Service Worker ativo ou sem rede, não faz nada.
+ *
+ * @param {string} url             caminho /mobile/...
+ * @param {string|null} version    versão dos assets do Inertia (usePage().version)
+ */
+export async function aquecerPagina(url, version = null) {
+    if (typeof window === 'undefined' || !navigator.onLine) return false;
+    if (!('serviceWorker' in navigator) || !navigator.serviceWorker.controller) return false;
+    if (!url.startsWith('/mobile/')) return false;
+
+    const base = { credentials: 'same-origin', cache: 'reload' };
+    await Promise.allSettled([
+        fetch(url, base),
+        fetch(url, {
+            ...base,
+            headers: {
+                'X-Inertia': 'true',
+                'X-Inertia-Version': version ?? '',
+                'X-Requested-With': 'XMLHttpRequest',
+                Accept: 'text/html, application/xhtml+xml',
+            },
+        }),
+    ]);
+    return true;
+}
+
 export default warmupMobileCache;

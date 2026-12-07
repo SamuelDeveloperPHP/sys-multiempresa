@@ -130,6 +130,12 @@ class PagesController extends Controller
         return Inertia::render('Mobile/Veiculos/Locacoes/Index', ['veiculoId' => $veiculoId]);
     }
 
+    // ===== Defeitos 3D =====
+    public function defeitosCreate($veiculoId)
+    {
+        return Inertia::render('Mobile/Veiculos/Defeitos/Create', ['veiculoId' => $veiculoId]);
+    }
+
     // ============================================================
     // LISTAS GLOBAIS (drawer/bottom nav — cross-veículo)
     // ============================================================
