@@ -884,6 +884,8 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                     Route::post('/', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'store'])->name('store');
                     Route::get('{defeito}', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'show'])->whereNumber('defeito')->name('show');
                     Route::patch('{defeito}', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'update'])->whereNumber('defeito')->name('update');
+                    Route::post('{defeito}/manutencao', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'gerarManutencao'])
+                        ->whereNumber('defeito')->moduleAbility('edit')->name('manutencao');
                     Route::get('modelos/{modelo3d}/arquivo', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'arquivo'])
                         ->whereNumber('modelo3d')->moduleAbility('view')->name('modelos.arquivo');
                     Route::get('modelos/{modelo3d}/pecas', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'pecas'])
@@ -893,6 +895,9 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                 Route::prefix('modelos-3d')->name('modelos-3d.')->group(function () {
                     Route::get('/', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'index'])->name('index');
                     Route::post('/', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'store'])->name('store');
+                    // O mesmo arquivo da rota de Defeitos 3D, para quem só tem o módulo da biblioteca.
+                    Route::get('{modelo3d}/arquivo', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'arquivo'])
+                        ->whereNumber('modelo3d')->moduleAbility('view')->name('arquivo');
                     Route::put('{modelo3d}/pecas', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'salvarPecas'])
                         ->whereNumber('modelo3d')->moduleAbility('edit')->name('pecas.update');
                     Route::delete('{modelo3d}', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'destroy'])->whereNumber('modelo3d')->name('destroy');

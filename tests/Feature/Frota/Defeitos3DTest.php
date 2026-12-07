@@ -5,6 +5,8 @@ namespace Tests\Feature\Frota;
 use App\Models\Company;
 use App\Models\Frota\Defeito;
 use App\Models\Frota\Modelo3D;
+use App\Models\Frota\VeiculoManutencao;
+use Inertia\Testing\AssertableInertia as Assert;
 use App\Models\Module;
 use App\Models\ModulePermission;
 use App\Models\User;
@@ -249,6 +251,100 @@ class Defeitos3DTest extends IsolamentoTestCase
 
         $this->actingAs(User::factory()->create(['type' => 'super_admin']));
         $this->assertSame(3, $this->comoNoNavegador(fn () => Modelo3D::query()->count()));
+    }
+
+    public function test_tela_de_defeitos_mostra_so_os_dados_da_empresa(): void
+    {
+        Storage::fake('local');
+        [$empresaA, $usuarioA, $empresaB] = $this->duasEmpresas();
+        $this->liberar($usuarioA, $empresaA, 'admin.frota.defeitos-3d.index');
+        $padrao = $this->modelo('Caminhão padrão', null, ['Cabine', 'Para-choque_dianteiro']);
+        $this->modelo('Caminhão da A', $empresaA->id);
+        $this->modelo('Caminhão da B', $empresaB->id);
+        $veiculoA = $this->criarVeiculo($empresaA, ['modelo_3d_id' => $padrao->id]);
+        $veiculoB = $this->criarVeiculo($empresaB);
+        $defeitoA = $this->criarRegistro(Defeito::class, $empresaA, [
+            'veiculo_id' => $veiculoA->id, 'modelo_3d_id' => $padrao->id, 'parte_nome' => 'Para-choque_dianteiro',
+            'status' => 'aberto', 'lido' => false,
+        ]);
+        $this->criarRegistro(Defeito::class, $empresaB, ['veiculo_id' => $veiculoB->id, 'status' => 'aberto', 'lido' => false]);
+
+        $this->comContexto($usuarioA, $empresaA)->get('/admin/frota/defeitos-3d')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Admin/Frota/Defeitos3D/Index')
+                ->has('defeitos.data', 1)
+                ->where('defeitos.data.0.id', $defeitoA->id)
+                ->where('defeitos.data.0.peca', 'Para-choque dianteiro')
+                ->where('defeitos.data.0.modelo_3d.id', $padrao->id)
+                ->where('naoLidos', 1)
+                ->has('veiculos', 1)
+                ->where('veiculos.0.id', $veiculoA->id)
+                ->where('modelos', fn ($modelos) => collect($modelos)->pluck('nome')->sort()->values()->all() === ['Caminhão da A', 'Caminhão padrão']));
+    }
+
+    public function test_gerar_manutencao_abre_uma_corretiva_so_uma_vez(): void
+    {
+        [$empresaA, $usuarioA, $empresaB] = $this->duasEmpresas();
+        $this->liberar($usuarioA, $empresaA, 'admin.frota.defeitos-3d.index');
+        $veiculoA = $this->criarVeiculo($empresaA);
+        $veiculoB = $this->criarVeiculo($empresaB);
+        $defeitoA = $this->criarRegistro(Defeito::class, $empresaA, [
+            'veiculo_id' => $veiculoA->id, 'tipo' => 'Vazamento', 'descricao' => 'Óleo pingando no eixo', 'status' => 'aberto', 'lido' => false,
+        ]);
+        $defeitoB = $this->criarRegistro(Defeito::class, $empresaB, ['veiculo_id' => $veiculoB->id, 'status' => 'aberto', 'lido' => false]);
+
+        $this->comContexto($usuarioA, $empresaA)->post("/admin/frota/defeitos-3d/{$defeitoA->id}/manutencao")
+            ->assertRedirect()->assertSessionHas('success');
+
+        $manutencao = VeiculoManutencao::withoutGlobalScopes()->sole();
+        $this->assertSame($empresaA->id, (int) $manutencao->company_id);
+        $this->assertSame($veiculoA->id, (int) $manutencao->veiculo_id);
+        $this->assertSame('Corretiva', $manutencao->tipo);
+        $this->assertSame(1, $manutencao->situacao);
+        $this->assertStringContainsString("Defeito 3D #{$defeitoA->id}: Vazamento", $manutencao->descricao);
+        $this->assertStringContainsString('Óleo pingando no eixo', $manutencao->descricao);
+
+        $defeitoA = Defeito::withoutGlobalScopes()->find($defeitoA->id);
+        $this->assertSame($manutencao->id, (int) $defeitoA->manutencao_id);
+        $this->assertSame(Defeito::STATUS_EM_ANDAMENTO, $defeitoA->status);
+
+        // De novo: não abre outra.
+        $this->comContexto($usuarioA, $empresaA)->post("/admin/frota/defeitos-3d/{$defeitoA->id}/manutencao")
+            ->assertRedirect()->assertSessionHas('error');
+        // Defeito de outra empresa.
+        $this->comContexto($usuarioA, $empresaA)->post("/admin/frota/defeitos-3d/{$defeitoB->id}/manutencao")->assertNotFound();
+
+        $this->assertSame(1, VeiculoManutencao::withoutGlobalScopes()->count());
+        $this->assertNull(Defeito::withoutGlobalScopes()->find($defeitoB->id)->manutencao_id);
+    }
+
+    public function test_tela_da_biblioteca_abre_os_arquivos_com_a_permissao_da_biblioteca(): void
+    {
+        Storage::fake('local');
+        [$empresaA, $usuarioA, $empresaB] = $this->duasEmpresas();
+        // Só a biblioteca, sem o módulo Defeitos 3D.
+        $this->liberar($usuarioA, $empresaA, 'admin.frota.modelos-3d.index');
+        $padrao = $this->modelo('Caminhão padrão', null, ['Cabine']);
+        $daB = $this->modelo('Caminhão da B', $empresaB->id);
+
+        $url = null;
+        $this->comContexto($usuarioA, $empresaA)->get('/admin/frota/modelos-3d')
+            ->assertOk()
+            ->assertInertia(function (Assert $page) use (&$url, $padrao) {
+                $page->component('Admin/Frota/Modelos3D/Index')
+                    ->has('modelos', 1)
+                    ->where('modelos.0.id', $padrao->id)
+                    ->where('modelos.0.pecas', 1)
+                    ->where('modelos.0.nomes.Cabine.rotulo', 'Cabine')
+                    ->where('modelos.0.url', function ($u) use (&$url) { $url = $u; return str_contains($u, '/admin/frota/modelos-3d/'); })
+                    ->etc();
+            });
+
+        $this->comContexto($usuarioA, $empresaA)->get($url)->assertOk();
+        $this->comContexto($usuarioA, $empresaA)->get("/admin/frota/modelos-3d/{$daB->id}/arquivo")->assertNotFound();
+        // A rota do módulo Defeitos 3D continua fechada para este usuário.
+        $this->comContexto($usuarioA, $empresaA)->get($padrao->urlArquivo())->assertForbidden();
     }
 
     public function test_permissao_do_modulo_e_respeitada(): void

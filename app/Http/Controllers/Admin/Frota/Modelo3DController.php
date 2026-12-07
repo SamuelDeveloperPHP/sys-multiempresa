@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response as InertiaResponse;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -29,12 +31,29 @@ class Modelo3DController extends Controller
 {
     public function __construct(private BibliotecaModelos3D $biblioteca) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse|InertiaResponse
     {
-        $modelos = Modelo3D::query()->where('ativo', true)->orderBy('nome')->get()
-            ->map(fn (Modelo3D $m) => $this->resumo($m));
+        $registros = Modelo3D::query()->where('ativo', true)
+            // só as peças do próprio modelo; os nomes trocados por empresa não contam de novo
+            ->withCount(['pecas' => fn ($q) => $q->where(fn ($w) => $w->whereNull('frota_modelo_3d_pecas.company_id')
+                ->orWhereColumn('frota_modelo_3d_pecas.company_id', 'frota_modelos_3d.company_id'))])
+            ->orderBy('nome')->get();
 
-        return response()->json(['modelos' => $modelos]);
+        if ($request->wantsJson()) {
+            return response()->json(['modelos' => $registros->map(fn (Modelo3D $m) => $this->resumo($m) + ['pecas' => $m->pecas_count])]);
+        }
+
+        return Inertia::render('Admin/Frota/Modelos3D/Index', [
+            // Nesta tela o arquivo sai pela rota do próprio módulo da biblioteca.
+            'modelos'        => $registros->map(fn (Modelo3D $m) => array_merge($this->resumo($m), [
+                'pecas' => $m->pecas_count,
+                'url'   => route('admin.frota.modelos-3d.arquivo', ['modelo3d' => $m->id, 'v' => substr((string) $m->hash, 0, 12)]),
+                'nomes' => $m->nomesDasPecas(),
+            ])),
+            'veiculos'       => Veiculo::query()->orderBy('prefixo')->get(['id', 'prefixo', 'placa', 'modelo', 'modelo_3d_id'])
+                ->map(fn (Veiculo $v) => $v->only(['id', 'prefixo', 'placa', 'modelo', 'modelo_3d_id'])),
+            'tamanhoMaximo'  => BibliotecaModelos3D::TAMANHO_MAXIMO,
+        ]);
     }
 
     /** Envia um modelo próprio da empresa. */
