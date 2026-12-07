@@ -8,6 +8,7 @@
 #   .\scripts\deploy-build.ps1
 #   .\scripts\deploy-build.ps1 -SkipComposer   # se vendor ja esta atualizado
 #   .\scripts\deploy-build.ps1 -SkipNpm        # se public/build ja esta atualizado
+#   .\scripts\deploy-build.ps1 -ValidateOnly   # somente validar a selecao da release
 #
 # Saida:
 #   _release/release_YYYY-MM-DD_HHMMSS.zip
@@ -16,7 +17,8 @@
 param(
     [switch]$SkipComposer,
     [switch]$SkipNpm,
-    [switch]$SkipZip
+    [switch]$SkipZip,
+    [switch]$ValidateOnly
 )
 
 # composer/npm escrevem info no stderr — nao tratar como erro
@@ -39,7 +41,7 @@ Write-Host ""
 # ----------------------------------------------------------------------------
 # 1. Composer install (producao - sem dev deps + optimize)
 # ----------------------------------------------------------------------------
-if (-not $SkipComposer) {
+if (-not $SkipComposer -and -not $ValidateOnly) {
     Write-Host "[1/4] composer install --no-dev --optimize-autoloader..." -ForegroundColor Yellow
     cmd /c "composer install --no-dev --optimize-autoloader --no-interaction 2>&1"
     Assert-LastExitOk 'composer install'
@@ -50,7 +52,7 @@ if (-not $SkipComposer) {
 # ----------------------------------------------------------------------------
 # 2. npm ci + build
 # ----------------------------------------------------------------------------
-if (-not $SkipNpm) {
+if (-not $SkipNpm -and -not $ValidateOnly) {
     Write-Host "[2/4] npm ci..." -ForegroundColor Yellow
     cmd /c "npm ci 2>&1"
     Assert-LastExitOk 'npm ci'
@@ -65,6 +67,7 @@ if (-not $SkipNpm) {
 # ----------------------------------------------------------------------------
 # 3. Limpa caches Laravel (eles serao regerados no servidor)
 # ----------------------------------------------------------------------------
+if (-not $ValidateOnly) {
 Write-Host "[3/4] Limpando caches Laravel..." -ForegroundColor Yellow
 cmd /c "php artisan config:clear 2>&1" | Out-Null
 cmd /c "php artisan route:clear 2>&1" | Out-Null
@@ -79,11 +82,12 @@ if (Test-Path 'public/hot') {
 }
 
 Write-Host "OK" -ForegroundColor Green
+}
 
 # ----------------------------------------------------------------------------
 # 4. Empacotar ZIP de release
 # ----------------------------------------------------------------------------
-if (-not $SkipZip) {
+if (-not $SkipZip -or $ValidateOnly) {
     $releaseDir = Join-Path $ProjectRoot '_release'
     if (-not (Test-Path $releaseDir)) { New-Item -ItemType Directory -Path $releaseDir | Out-Null }
 
@@ -91,7 +95,11 @@ if (-not $SkipZip) {
     $zipName = "release_$timestamp.zip"
     $zipPath = Join-Path $releaseDir $zipName
 
-    Write-Host "[4/4] Empacotando ZIP em $zipPath..." -ForegroundColor Yellow
+    if ($ValidateOnly) {
+        Write-Host '[4/4] Validando arquivos de entrega (sem gerar ZIP)...' -ForegroundColor Yellow
+    } else {
+        Write-Host "[4/4] Empacotando ZIP em $zipPath..." -ForegroundColor Yellow
+    }
 
     # Fail-fast: vendor/ tem que existir
     if (-not (Test-Path 'vendor/autoload.php')) {
@@ -106,6 +114,7 @@ if (-not $SkipZip) {
         '\.git', '\.github', '\.idea', '\.vscode', '\.claude',
         'node_modules', '_release', 'tests',
         'public/hot',  # marker do Vite dev server — JAMAIS deve ir pra prod
+        'public/storage', 'bootstrap/cache',
         '\.env', '\.env\.production', '\.env\.staging', '\.env\.backup', '\.env\.local',
         '\.gitignore', '\.editorconfig',
         '\.phpunit\.cache', 'phpunit\.xml',
@@ -130,7 +139,14 @@ if (-not $SkipZip) {
 
     # Compila lista de tudo no projeto
     Write-Host "  Coletando arquivos..." -ForegroundColor DarkGray
-    $allFiles = Get-ChildItem -Path $ProjectRoot -Recurse -File -ErrorAction SilentlyContinue `
+    # Allowlist: nunca percorrer storage privado, credenciais ou ferramentas locais.
+    $releaseRoots = @('app','bootstrap','config','database','lang','public','resources/views','routes','vendor')
+    $releaseFiles = foreach ($root in $releaseRoots) {
+        Get-ChildItem -LiteralPath (Join-Path $ProjectRoot $root) -Recurse -File -ErrorAction Stop
+    }
+    $releaseFiles += Get-Item -LiteralPath 'artisan','composer.json','composer.lock'
+    if (Test-Path -LiteralPath '.htaccess') { $releaseFiles += Get-Item -LiteralPath '.htaccess' }
+    $allFiles = $releaseFiles `
         | Where-Object { $_.FullName -notlike '*\.git\*' -and $_.FullName -notlike '*\node_modules\*' -and $_.FullName -notlike '*\.claude\*' -and $_.FullName -notlike '*\_release\*' } `
         | Where-Object {
             $rel = $_.FullName.Substring($ProjectRoot.Length + 1) -replace '\\', '/'
@@ -154,11 +170,26 @@ if (-not $SkipZip) {
     }
     Write-Host "  - vendor/: $vendorCount arquivos" -ForegroundColor DarkGray
 
+    $paths = @($allFiles | ForEach-Object { $_.FullName.Substring($ProjectRoot.Length + 1) -replace '\\', '/' })
+    foreach ($required in @('artisan','vendor/autoload.php','public/index.php','resources/views/fleet-landing.blade.php','public/godot/patio/index.wasm')) {
+        if ($paths -notcontains $required) { throw "Release incompleta: $required" }
+    }
+    if ($paths | Where-Object { $_ -match '(^|/)(\.env(?:\..*)?|\.git|\.agents|\.aws|\.superdesign|\.editor|\.godot)(/|$)|^storage/|^public/storage/|^bootstrap/cache/|^public/hot$' }) {
+        throw 'Release contem arquivos privados ou de desenvolvimento.'
+    }
+    if ($ValidateOnly) {
+        Write-Host 'VALIDACAO APROVADA: somente arquivos de entrega, sem alterar dependencias, caches ou dados.' -ForegroundColor Green
+        return
+    }
+
     # Cria zip usando .NET (mais rapido que Compress-Archive)
     # CRITICO: paths das entries devem usar FORWARD SLASH (/) para o Linux extrair corretamente.
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [System.IO.Compression.ZipFile]::Open($zipPath, 'Create')
     try {
+        foreach ($directory in @('bootstrap/cache/','storage/app/private/','storage/app/public/','storage/framework/cache/data/','storage/framework/sessions/','storage/framework/views/','storage/logs/')) {
+            $zip.CreateEntry($directory) | Out-Null
+        }
         foreach ($f in $allFiles) {
             # Converte backslash do Windows para forward slash do Linux/zip standard
             $relPath = $f.FullName.Substring($ProjectRoot.Length + 1) -replace '\\', '/'

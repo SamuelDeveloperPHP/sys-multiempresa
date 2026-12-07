@@ -1,3 +1,15 @@
-# Bundles de referencia gerados: preservar strings de shaders sem revisar whitespace.
+* text=auto eol=lf
+
+*.blade.php diff=html
+*.css diff=css
+*.html diff=html
+*.md diff=markdown
+*.php diff=php
+
+/.github export-ignore
+CHANGELOG.md export-ignore
+.styleci.yml export-ignore
+
+# Bundles gerados: preservar strings de shaders.
 .superdesign/fleet-yard-preview.js linguist-generated=true -whitespace
 .superdesign/modelo-isometrico.js linguist-generated=true -whitespace
