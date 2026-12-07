@@ -4,6 +4,7 @@ namespace Tests\Feature\Isolamento;
 
 use App\Http\Middleware\EnsureCompanySelected;
 use App\Models\Traits\Tenantable;
+use App\Models\Traits\TenantableComPadrao;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Schema;
@@ -83,7 +84,6 @@ class MapaDeIsolamentoTest extends IsolamentoTestCase
     /** Brechas conhecidas: models com company_id que ainda não filtram. */
     private const MODELS_PENDENTES = [
         \App\Models\Frota\TipoVeiculo::class => 'tem company_id mas não filtra: decidir se é global ou por empresa',
-        \App\Models\Estoque\EpiFicha::class => 'tem company_id mas não filtra; hoje é buscada só pelo código',
     ];
 
     /** Prefixos de endereço que só existem dentro de uma empresa. */
@@ -153,13 +153,13 @@ class MapaDeIsolamentoTest extends IsolamentoTestCase
     {
         $semFiltro = $this->models()
             ->filter(fn (string $classe) => Schema::hasColumn((new $classe)->getTable(), 'company_id'))
-            ->reject(fn (string $classe) => $this->usaTenantable($classe));
+            ->reject(fn (string $classe) => $this->filtraPorEmpresa($classe));
 
         $naoRevisados = $semFiltro
             ->reject(fn (string $c) => isset(self::MODELS_GLOBAIS_POR_DECISAO[$c]) || isset(self::MODELS_PENDENTES[$c]))
             ->values()->all();
         $this->assertSame([], $naoRevisados,
-            "Models com company_id na tabela que não usam o trait Tenantable (veem dados de todas as empresas):\n- "
+            "Models com company_id na tabela que não filtram por empresa (Tenantable, TenantableComPadrao ou config/operational_context.php):\n- "
             .implode("\n- ", $naoRevisados));
 
         $this->pendente('models com company_id sem filtro por empresa', function () use ($semFiltro) {
@@ -172,12 +172,12 @@ class MapaDeIsolamentoTest extends IsolamentoTestCase
     public function test_todo_model_que_filtra_tem_company_id_na_tabela(): void
     {
         $semColuna = $this->models()
-            ->filter(fn (string $classe) => $this->usaTenantable($classe))
+            ->filter(fn (string $classe) => $this->usaTraitDeEmpresa($classe))
             ->reject(fn (string $classe) => Schema::hasColumn((new $classe)->getTable(), 'company_id'))
             ->values()->all();
 
         $this->assertSame([], $semColuna,
-            "Models com Tenantable cuja tabela não tem company_id (a consulta quebra):\n- ".implode("\n- ", $semColuna));
+            "Models com Tenantable ou TenantableComPadrao cuja tabela não tem company_id (a consulta quebra):\n- ".implode("\n- ", $semColuna));
     }
 
     public function test_telas_do_painel_e_do_app_exigem_empresa_selecionada(): void
@@ -226,7 +226,7 @@ class MapaDeIsolamentoTest extends IsolamentoTestCase
 
         foreach ($this->rotas()->filter(fn (Route $r) => $this->exigeEmpresa($r)) as $rota) {
             foreach ($this->modelsDosParametros($rota) as $parametro => $classe) {
-                if (! $this->usaTenantable($classe) && ! isset(self::PARAMETROS_SEM_FILTRO_REVISADOS[$classe])) {
+                if (! $this->filtraPorEmpresa($classe) && ! isset(self::PARAMETROS_SEM_FILTRO_REVISADOS[$classe])) {
                     $naoRevisados[] = $this->descrever($rota)." {{$parametro}}: {$classe}";
                 }
             }
@@ -247,9 +247,22 @@ class MapaDeIsolamentoTest extends IsolamentoTestCase
             ->values();
     }
 
-    private function usaTenantable(string $classe): bool
+    /** Usa um dos traits que filtram pela empresa atual. */
+    private function usaTraitDeEmpresa(string $classe): bool
     {
-        return in_array(Tenantable::class, class_uses_recursive($classe), true);
+        $traits = class_uses_recursive($classe);
+
+        return in_array(Tenantable::class, $traits, true) || in_array(TenantableComPadrao::class, $traits, true);
+    }
+
+    /**
+     * Filtra pela empresa por um dos traits ou pela regra de contexto operacional
+     * (config/operational_context.php com 'company' => true), aplicada nas telas pelo OperationalScope.
+     */
+    private function filtraPorEmpresa(string $classe): bool
+    {
+        return $this->usaTraitDeEmpresa($classe)
+            || config('operational_context.'.(new $classe)->getTable().'.company') === true;
     }
 
     /** @return \Illuminate\Support\Collection<int, Route> */
