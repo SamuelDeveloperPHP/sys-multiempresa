@@ -61,7 +61,7 @@ class EstoqueModulesSeeder extends Seeder
             // Saldos por obra — visão consolidada do catálogo × obra escolhida
             'slug'         => 'estoque.saldos',
             'parent_slug'  => 'estoque',
-            'name'         => 'Saldos por Obra',
+            'name'         => 'Saldos por Filial',
             'route_name'   => 'admin.estoque.saldos.index',
             'icon'         => 'fa-solid fa-boxes-stacked',
             'sort_order'   => 4,

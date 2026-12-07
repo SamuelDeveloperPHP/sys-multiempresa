@@ -91,7 +91,7 @@ export default function ChecklistFrotaIndex({ veiculoId }) {
                         </div>
                     ) : templates.length === 0 ? (
                         <div className="bg-white rounded-lg p-3 text-center text-xs text-gray-400 space-y-2">
-                            <p>Nenhum template disponível para esta obra.</p>
+                            <p>Nenhum template disponível para esta filial.</p>
                             {online && (
                                 <button onClick={syncNow}
                                     className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-[#557bbb]/10 text-[#557bbb] border border-[#557bbb]/40 active:bg-[#557bbb]/20">

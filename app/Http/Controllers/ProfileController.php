@@ -141,7 +141,13 @@ class ProfileController extends Controller
                 'after' => ['enabled' => true, 'recovery_codes' => $recoveryCodes->count()],
             ]);
             
-            return Redirect::route('profile.edit')->with('message', 'Autenticação em 2 fatores habilitada!');
+            // Ativação concluída: segue para o destino pendente do login (dashboard
+            // por padrão). Os códigos de recuperação vão no flash e são exibidos
+            // pelo layout autenticado na página de destino.
+            $fallback = $request->user()->type === 'motorista' ? '/mobile/veiculos' : route('dashboard');
+
+            return Redirect::to(session()->pull('auth.two_factor_intended', $fallback))
+                ->with('message', 'Autenticação em 2 fatores habilitada!');
         }
 
         return Redirect::back()->withErrors(['code' => 'O código informado é inválido. Tente novamente.']);

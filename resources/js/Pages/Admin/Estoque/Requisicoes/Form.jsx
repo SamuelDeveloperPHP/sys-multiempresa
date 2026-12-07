@@ -98,7 +98,7 @@ export default function RequisicaoForm({ requisicao, obras }) {
                         <div className="bg-white rounded-lg border p-4">
                             <h3 className="text-sm font-semibold text-gray-700 mb-3">Dados gerais</h3>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                <Field label="Obra de origem *" error={errors.obra_origem_id} hint="De onde o material será retirado">
+                                <Field label="Filial de origem *" error={errors.obra_origem_id} hint="De onde o material será retirado">
                                     <select
                                         value={data.obra_origem_id}
                                         onChange={(e) => setData('obra_origem_id', e.target.value)}
@@ -109,13 +109,13 @@ export default function RequisicaoForm({ requisicao, obras }) {
                                         {obras.map((o) => <option key={o.id} value={o.id}>{o.codigo_obra} — {o.nome_fantasia}</option>)}
                                     </select>
                                 </Field>
-                                <Field label="Obra de destino" error={errors.obra_destino_id} hint="Opcional — onde será usado">
+                                <Field label="Filial de destino" error={errors.obra_destino_id} hint="Opcional — onde será usado">
                                     <select
                                         value={data.obra_destino_id}
                                         onChange={(e) => setData('obra_destino_id', e.target.value)}
                                         className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
                                     >
-                                        <option value="">— Mesma obra —</option>
+                                        <option value="">— Mesma filial —</option>
                                         {obras.map((o) => <option key={o.id} value={o.id}>{o.codigo_obra} — {o.nome_fantasia}</option>)}
                                     </select>
                                 </Field>

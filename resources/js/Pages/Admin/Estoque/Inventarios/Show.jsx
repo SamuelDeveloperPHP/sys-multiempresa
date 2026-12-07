@@ -37,7 +37,7 @@ export default function InventarioShow({ inventario: inv, itens, resumo }) {
                     <div>
                         <h1 className="text-2xl font-bold">Inventário {inv.numero}</h1>
                         <p className="text-sm text-gray-500">
-                            Obra <strong>{inv.obra?.codigo_obra}</strong> · {inv.obra?.nome_fantasia} ·
+                            Filial <strong>{inv.obra?.codigo_obra}</strong> · {inv.obra?.nome_fantasia} ·
                             Responsável: {inv.responsavel?.name}
                         </p>
                     </div>
@@ -45,8 +45,8 @@ export default function InventarioShow({ inventario: inv, itens, resumo }) {
                         className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50 text-sm">← Voltar</Link>
                 </header>
 
-                {flash?.success && <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">{flash.success}</div>}
-                {flash?.error && <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded mb-4">{flash.error}</div>}
+
+
 
                 {/* HERO de status + resumo */}
                 <div className={`${sc.bg} ${sc.border} border-2 rounded-lg p-5 mb-6 flex items-center gap-4`}>

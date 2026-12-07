@@ -66,6 +66,11 @@ function database(name) {
     db.version(5).stores({
         sync_queue: '++id, table, op, status, local_id, created_at, [status+created_at]',
     });
+    db.version(6).stores({
+        romaneios: 'id, romaneio_id, current, status',
+        romaneio_recebimentos: 'id, _local_id, client_uuid, version_id, _sync_status, created_at',
+        romaneio_acoes: 'id, _local_id, client_uuid, version_id, acao, _sync_status, created_at',
+    });
     return db;
 }
 
@@ -76,7 +81,7 @@ export let db;
 export let activeScope;
 
 export function selectOfflineDatabase(scope) {
-    if (!/^[1-9]\d*:[1-9]\d*$/.test(scope)) throw new Error('Contexto offline inválido.');
+    if (!/^[1-9]\d*:[1-9]\d*(?::[1-9]\d*)?$/.test(scope)) throw new Error('Contexto offline inválido.');
     if (activeScope && activeScope !== scope) {
         window.location.reload();
         throw new Error('Atualizando a empresa ativa.');

@@ -8,6 +8,7 @@ use App\Helpers\CompanyContext;
 use App\Models\Scopes\CompanyScope;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
@@ -15,20 +16,17 @@ class CompanyController extends Controller
 {
     public function index(Request $request)
     {
-        $isAdmin = $this->isAdminRoute($request);
-        $companies = $isAdmin
-            ? Company::query()->orderBy('name')->get()
-            : $request->user()->companies()->orderBy('name')->get();
-
-        return Inertia::render('Admin/Companies/Index', [
-            'companies' => $companies,
-            'canManage' => $isAdmin,
-            'createRoute' => $isAdmin ? 'companies.create' : 'companies.setup.create',
+        $company = CompanyContext::current();
+        abort_unless($company && CompanyContext::userCanAccess($company), 403);
+        return Inertia::render('Admin/Companies/Show', [
+            'company' => $company,
+            'canManage' => $request->user()->type === 'super_admin',
         ]);
     }
 
     public function create(Request $request)
     {
+        abort_unless($request->user()->type === 'super_admin', 403);
         $isAdmin = $this->isAdminRoute($request);
 
         return Inertia::render('Admin/Companies/Create', [
@@ -40,6 +38,7 @@ class CompanyController extends Controller
 
     public function store(Request $request)
     {
+        abort_unless($request->user()->type === 'super_admin', 403);
         $validated = $request->validate([
             'name'          => 'required|string|max:255',
             'nome_fantasia' => 'nullable|string|max:255',
@@ -79,22 +78,35 @@ class CompanyController extends Controller
     {
         $user = $request->user();
         
-        // Carrega empresas vinculadas e APENAS as obras vinculadas a esse usuário ignorando o escopo atual
-        $companies = $user->companies()->with(['obras' => function($q) use ($user) {
-            $q->withoutGlobalScope(\App\Models\Scopes\CompanyScope::class)
-              ->whereIn('obras.id', $user->obras()->pluck('obras.id'));
-        }])->orderBy('name')->get();
+        $companies = $user->companies()->where('companies.is_active', true)
+            ->withExists(['obras as has_branches' => fn ($q) => $q->withoutGlobalScope(CompanyScope::class)])
+            ->orderBy('name')->get();
+        foreach ($companies as $company) {
+            $linked = $user->obras()->withoutGlobalScope(CompanyScope::class)->where('obras.company_id', $company->id)->pluck('obras.id');
+            // Quem já pode listar o cadastro de filiais vê também unidades sem vínculo,
+            // mas isso não concede selecioná-las ou operar seus registros.
+            $canInspect = $user->modulePermissions()->withoutGlobalScope(CompanyScope::class)
+                ->where('company_id', $company->id)->where('can_list', true)
+                ->whereHas('module', fn ($q) => $q->where('is_active', true)->where('route_name', 'admin.obras.index'))->exists();
+            $branches = Obra::withoutGlobalScope(CompanyScope::class)->where('company_id', $company->id)->orderBy('nome_fantasia')
+                ->when(!$canInspect, fn ($q) => $q->whereIn('id', $linked))->get(['id', 'company_id', 'nome_fantasia', 'codigo_obra']);
+            $company->setRelation('obras', $branches->each(fn ($branch) => $branch->setAttribute('can_select', $linked->contains($branch->id))));
+            $company->setAttribute('can_inspect_branches', $canInspect);
+        }
 
         return Inertia::render('Admin/Companies/Select', [
-            'companies' => $companies
+            'companies' => $companies,
+            'currentCompanyId' => CompanyContext::id(),
+            'currentBranchId' => session('current_obra_id'),
         ]);
     }
 
     public function set(Request $request)
     {
+        $previousContext = \App\Support\OperationalContext::key();
         $validated = $request->validate([
             'company_id' => ['required', 'integer', Rule::exists('companies', 'id')->whereNull('deleted_at')],
-            'obra_id'    => 'nullable|exists:obras,id',
+            'obra_id'    => ['nullable', 'integer', Rule::exists('obras', 'id')->where('company_id', $request->input('company_id'))->whereNull('deleted_at')],
         ]);
 
         $user = $request->user();
@@ -111,14 +123,15 @@ class CompanyController extends Controller
                 ->first();
 
             $canAccessObra = $obra && (
-                $user->obras()->whereKey($obra->id)->where('company_id', $companyId)->exists()
+                $user->obras()->withoutGlobalScope(CompanyScope::class)->whereKey($obra->id)->where('company_id', $companyId)->exists()
             );
 
             if (!$canAccessObra) {
-                abort(403, 'Você não tem acesso a esta obra.');
+                abort(403, 'Você não tem acesso a esta filial.');
             }
         }
 
+        abort_unless(Company::whereKey($companyId)->where('is_active', true)->exists(), 403);
         session(['current_company_id' => $companyId]);
         
         if ($request->filled('obra_id')) {
@@ -127,22 +140,27 @@ class CompanyController extends Controller
             session()->forget('current_obra_id');
         }
 
-        // Após escolher empresa (e obra), vai para o dashboard — não para a
-        // landing "/". Usa intended() pra respeitar uma URL pretendida que tenha
-        // sobrado do login; cai no dashboard quando não há. Mesmo padrão do
-        // ObraSelectionController@set.
-        return redirect()->intended(route('dashboard'))->with('message', 'Ambiente selecionado com sucesso!');
+        // Uma URL pretendida do ambiente anterior não deve ser reutilizada
+        // depois de escolher outra empresa/filial.
+        session()->forget('url.intended');
+        \App\Support\OperationalContext::flashChange($previousContext);
+        if ($request->header('X-Inertia')) return Inertia::location(route('dashboard'));
+        return redirect()->route('dashboard')->with('message', 'Ambiente selecionado com sucesso!');
     }
 
-    public function show(Company $company)
+    public function show(Request $request, Company $company)
     {
+        $this->authorizeCompany($company);
         return Inertia::render('Admin/Companies/Show', [
-            'company' => $company
+            'company' => $company,
+            'canManage' => $request->user()->type === 'super_admin',
         ]);
     }
 
-    public function edit(Company $company)
+    public function edit(Request $request, Company $company)
     {
+        $this->authorizeCompany($company);
+        abort_unless($request->user()->type === 'super_admin', 403);
         return Inertia::render('Admin/Companies/Edit', [
             'company' => $company
         ]);
@@ -150,7 +168,10 @@ class CompanyController extends Controller
 
     public function update(Request $request, Company $company)
     {
+        $this->authorizeCompany($company);
+        abort_unless($request->user()->type === 'super_admin', 403);
         $validated = $request->validate([
+            'logo' => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048|dimensions:max_width=4096,max_height=4096',
             'name'          => 'required|string|max:255',
             'nome_fantasia' => 'nullable|string|max:255',
             'razao_social'  => 'nullable|string|max:255',
@@ -167,8 +188,20 @@ class CompanyController extends Controller
         ]);
 
         $validated['slug'] = Str::slug($validated['name']);
-
-        $company->update($validated);
+        unset($validated['logo']);
+        $oldLogo = $company->logo_path;
+        if ($request->hasFile('logo')) {
+            $validated['logo_path'] = $request->file('logo')->store('company-logos', 'local');
+        }
+        try {
+            $company->update($validated);
+        } catch (\Throwable $exception) {
+            if (isset($validated['logo_path'])) Storage::disk('local')->delete($validated['logo_path']);
+            throw $exception;
+        }
+        if (isset($validated['logo_path']) && $oldLogo && str_starts_with($oldLogo, 'company-logos/')) {
+            Storage::disk('local')->delete($oldLogo);
+        }
 
         return redirect()
             ->route('companies.index')
@@ -177,6 +210,8 @@ class CompanyController extends Controller
 
     public function destroy(Request $request, Company $company)
     {
+        $this->authorizeCompany($company);
+        abort_unless($request->user()->type === 'super_admin', 403);
         if ((int) session('current_company_id') === (int) $company->id) {
             session()->forget('current_company_id');
         }
@@ -186,6 +221,20 @@ class CompanyController extends Controller
         return redirect()
             ->route('companies.index')
             ->with('message', 'Empresa removida com sucesso.');
+    }
+
+    public function logo(Company $company)
+    {
+        $this->authorizeCompany($company);
+        abort_unless($company->logo_path, 404);
+        $disk = str_starts_with($company->logo_path, 'company-logos/') ? 'local' : 'public';
+        abort_unless(Storage::disk($disk)->exists($company->logo_path), 404);
+        return Storage::disk($disk)->response($company->logo_path, null, ['X-Content-Type-Options' => 'nosniff', 'Cache-Control' => 'private, no-store']);
+    }
+
+    private function authorizeCompany(Company $company): void
+    {
+        abort_unless((int) CompanyContext::id() === (int) $company->id && CompanyContext::userCanAccess($company), 403);
     }
 
     private function isAdminRoute(Request $request): bool

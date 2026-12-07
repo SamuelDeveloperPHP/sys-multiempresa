@@ -62,7 +62,7 @@ export default function Create({ statuses, companies }) {
                 estado: apiData.uf || currentData.estado,
                 celular: apiData.ddd_telefone_1 ? apiData.ddd_telefone_1.replace(/\s+/g, '') : currentData.celular,
             }));
-            
+
         } catch (err) {
             setCnpjError(err.message);
         } finally {
@@ -71,21 +71,21 @@ export default function Create({ statuses, companies }) {
     };
 
     const inputClasses = "mt-2 block w-full border border-gray-300 rounded-lg shadow-sm focus:ring-[#557bbb] focus:border-[#557bbb] px-3 py-2 text-sm";
-    
+
     return (
-        <AuthenticatedLayout header="Nova Obra">
-            <Head title="Nova Obra" />
+        <AuthenticatedLayout header="Nova Filial">
+            <Head title="Nova Filial" />
 
             <div className="max-w-4xl bg-white rounded-xl shadow-sm border border-gray-100 p-6 md:p-8">
                 <form onSubmit={submit} className="space-y-8">
-                    
+
                     {/* Seção 1: Dados Principais */}
                     <div>
                         <h4 className="text-base font-semibold text-gray-800 border-b border-gray-100 pb-2 mb-4">Dados Principais</h4>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div className="md:col-span-2">
                                 <label className="block text-sm font-medium text-gray-700">Empresa Responsável</label>
-                                <select 
+                                <select
                                     className={`${inputClasses} bg-gray-50`}
                                     value={data.company_id}
                                     onChange={e => setData('company_id', e.target.value)}
@@ -95,7 +95,7 @@ export default function Create({ statuses, companies }) {
                                 </select>
                                 {errors.company_id && <div className="mt-1 text-xs text-red-600 font-medium">{errors.company_id}</div>}
                             </div>
-                            
+
                             <div>
                                 <label className="block text-sm font-medium text-gray-700 flex justify-between">
                                     <span>CNPJ (Opcional)</span>
@@ -110,7 +110,7 @@ export default function Create({ statuses, companies }) {
                                         className="flex-1 block w-full border border-gray-300 rounded-l-lg focus:ring-[#557bbb] focus:border-[#557bbb] px-3 py-2 text-sm"
                                         placeholder="00.000.000/0000-00"
                                     />
-                                    <button 
+                                    <button
                                         type="button"
                                         onClick={fetchCnpj}
                                         disabled={isSearchingCnpj}
@@ -122,7 +122,7 @@ export default function Create({ statuses, companies }) {
                                 {cnpjError && <div className="mt-1 text-xs text-red-600 font-medium">{cnpjError}</div>}
                                 {errors.cnpj && <div className="mt-1 text-xs text-red-600 font-medium">{errors.cnpj}</div>}
                             </div>
-                            
+
                             <div>
                                 <label className="block text-sm font-medium text-gray-700">Código Interno (CEI / Centro de Custo)</label>
                                 <input type="text" value={data.code} onChange={e => setData('code', e.target.value)} className={inputClasses} placeholder="Ex: OB-25" />
@@ -130,7 +130,7 @@ export default function Create({ statuses, companies }) {
                             </div>
 
                             <div className="md:col-span-1">
-                                <label className="block text-sm font-medium text-gray-700">Nome Fantasia / Apelido da Obra *</label>
+                                <label className="block text-sm font-medium text-gray-700">Nome Fantasia / Apelido da Filial *</label>
                                 <input type="text" value={data.nome_fantasia} onChange={e => setData('nome_fantasia', e.target.value)} className={inputClasses} />
                                 {errors.nome_fantasia && <div className="mt-1 text-xs text-red-600 font-medium">{errors.nome_fantasia}</div>}
                             </div>
@@ -204,7 +204,7 @@ export default function Create({ statuses, companies }) {
                                 <input type="text" value={data.endereco} onChange={e => setData('endereco', e.target.value)} className={inputClasses} />
                                 {errors.endereco && <div className="mt-1 text-xs text-red-600 font-medium">{errors.endereco}</div>}
                             </div>
-                            
+
                             <div className="md:col-span-2">
                                 <label className="block text-sm font-medium text-gray-700">Número</label>
                                 <input type="text" value={data.numero} onChange={e => setData('numero', e.target.value)} className={inputClasses} />
@@ -243,7 +243,7 @@ export default function Create({ statuses, companies }) {
                             disabled={processing}
                             className="inline-flex items-center justify-center px-6 py-2.5 text-sm font-semibold text-white bg-[#557bbb] rounded-lg hover:bg-[#009b80] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#557bbb] shadow-sm transition-colors disabled:opacity-50"
                         >
-                            {processing ? 'Salvando...' : 'Criar Obra'}
+                            {processing ? 'Salvando...' : 'Criar Filial'}
                         </button>
                     </div>
                 </form>

@@ -12,11 +12,11 @@ class MigrateObras extends Command
      * @var string
      */
     protected $signature = 'app:migrate-obras';
-    protected $description = 'Migra a tabela de obras do legado para blog_irpr';
+    protected $description = 'Migra a tabela de filiais do legado para blog_irpr';
 
     public function handle()
     {
-        $this->info('Iniciando migração da tabela de obras...');
+        $this->info('Iniciando migração da tabela de filiais...');
 
         try {
             // 1. Alterar a estrutura do banco de destino (blog_irpr.obras)

@@ -20,7 +20,7 @@
 
 import { useEffect, useState } from 'react';
 import { Head, Link, useForm } from '@inertiajs/react';
-import AuthLayout from '../../Layouts/AuthLayout';
+import FleetAuthLayout from '../../Layouts/FleetAuthLayout';
 import { isBiometriaActive } from '@/Components/Mobile/BiometriaSetup';
 import { loginBiometric, isSupported as bioApiSupported, friendlyError } from '@/offline/webauthn';
 import useOnlineStatus from '@/offline/hooks/useOnlineStatus';
@@ -182,12 +182,12 @@ export default function Login({ status, canResetPassword }) {
     let bannerIcon, bannerText, bannerSub, bannerBg;
     if (forcedOffline) {
         bannerIcon = 'fa-toggle-off text-slate-600';
-        bannerText = 'Modo OFFLINE ativado manualmente';
+        bannerText = 'Acesso sem internet ativado';
         bannerSub = 'O login vai usar dados salvos neste dispositivo.';
         bannerBg = 'bg-slate-100 border-slate-300 text-slate-800';
     } else if (deviceOffline) {
         bannerIcon = 'fa-wifi-slash text-red-600';
-        bannerText = 'Sem conexão — apenas OFFLINE disponível';
+        bannerText = 'Sem conexão com a internet';
         bannerSub = offlineSession?.user_id
             ? 'Você ainda está logado — vamos abrir o app com seus dados.'
             : canOfflineLogin
@@ -196,18 +196,18 @@ export default function Login({ status, canResetPassword }) {
         bannerBg = 'bg-red-50 border-red-200 text-red-800';
     } else if (signal === 'poor' || signal === 'fair') {
         bannerIcon = 'fa-triangle-exclamation text-amber-600';
-        bannerText = signal === 'poor' ? 'Sinal fraco — recomendado OFFLINE' : 'Conexão lenta';
+        bannerText = signal === 'poor' ? 'Conexão instável' : 'Conexão lenta';
         bannerSub = 'Marque "Acessar sem internet" para entrar mais rápido.';
         bannerBg = 'bg-amber-50 border-amber-200 text-amber-800';
     } else {
         bannerIcon = 'fa-circle-check text-emerald-600';
-        bannerText = 'Sinal bom — login ONLINE recomendado';
+        bannerText = 'Conexão disponível';
         bannerSub = null;
         bannerBg = 'bg-emerald-50 border-emerald-200 text-emerald-800';
     }
 
     // ============= Visual do botão principal =============
-    const buttonOnlineClasses  = 'bg-[#557bbb] hover:bg-[#3a5a8c] focus:ring-[#557bbb]';
+    const buttonOnlineClasses  = 'bg-[#1554be] hover:bg-[#10449b] focus:ring-[#1554be]';
     const buttonOfflineClasses = 'bg-orange-600 hover:bg-orange-700 focus:ring-orange-600';
     const buttonClasses = effectiveMode === 'online' ? buttonOnlineClasses : buttonOfflineClasses;
 
@@ -218,13 +218,13 @@ export default function Login({ status, canResetPassword }) {
         || (effectiveMode === 'offline' && !canOfflineLogin);
 
     return (
-        <AuthLayout>
-            <Head title="Acesso Administrativo" />
+        <FleetAuthLayout>
+            <Head title="Entrar | Gestão de Frotas" />
 
             <div>
-                <h2 className="text-2xl font-bold text-gray-900 tracking-tight">Bem-vindo(a) de volta</h2>
-                <p className="mt-2 text-sm text-gray-500">
-                    Insira suas credenciais para acessar os projetos.
+                <h2 id="fleet-login-title" className="fleet-login-heading">Acesse sua frota</h2>
+                <p className="fleet-login-description">
+                    Entre com seu e-mail e senha para acompanhar a operação.
                 </p>
             </div>
 
@@ -252,21 +252,26 @@ export default function Login({ status, canResetPassword }) {
                 <div className="space-y-4">
                     {/* ============= E-MAIL ============= */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700">E-mail corporativo</label>
+                        <label htmlFor="login-email" className="block text-sm font-medium text-gray-700">E-mail corporativo</label>
                         <div className="mt-1">
-                            <input type="email" required autoFocus autoComplete="username"
+                            <input id="login-email" name="email" type="email" required autoFocus autoComplete="username"
+                                aria-invalid={Boolean(errors.email)} aria-describedby={errors.email ? 'login-email-error' : undefined}
                                 value={data.email} onChange={e => setData('email', e.target.value)}
                                 className={`appearance-none block w-full px-4 py-3 rounded-xl border ${errors.email ? 'border-red-300 focus:ring-red-500' : 'border-gray-200 focus:ring-blue-500'} focus:outline-none focus:ring-2 focus:border-transparent transition-all sm:text-sm text-gray-900 shadow-sm bg-white placeholder-gray-400`}
                                 placeholder="nome@empresa.com" />
-                            {errors.email && <p className="mt-2 text-sm text-red-600 font-medium">{errors.email}</p>}
+                            {errors.email && <p id="login-email-error" role="alert" className="mt-2 text-sm text-red-600 font-medium">{errors.email}</p>}
                         </div>
                     </div>
 
                     {/* ============= SENHA com toggle de visibilidade ============= */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700">Senha</label>
+                        <label htmlFor="login-password" className="block text-sm font-medium text-gray-700">Senha</label>
                         <div className="mt-1 relative">
                             <input
+                                id="login-password"
+                                name="password"
+                                aria-invalid={Boolean(errors.password)}
+                                aria-describedby={errors.password ? 'login-password-error' : undefined}
                                 type={showPassword ? 'text' : 'password'}
                                 required
                                 autoComplete="current-password"
@@ -278,20 +283,20 @@ export default function Login({ status, canResetPassword }) {
                             <button
                                 type="button"
                                 onClick={() => setShowPassword(v => !v)}
-                                tabIndex={-1}
+                                aria-pressed={showPassword}
                                 className="absolute inset-y-0 right-0 px-3 flex items-center text-gray-500 hover:text-gray-700"
                                 title={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
                                 aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
                             >
                                 <i className={`fa-solid ${showPassword ? 'fa-eye-slash' : 'fa-eye'}`} />
                             </button>
-                            {errors.password && <p className="mt-2 text-sm text-red-600 font-medium">{errors.password}</p>}
+                            {errors.password && <p id="login-password-error" role="alert" className="mt-2 text-sm text-red-600 font-medium">{errors.password}</p>}
                         </div>
                     </div>
                 </div>
 
                 {/* ============= Banner de status de rede ============= */}
-                <div className={`flex items-start gap-3 border rounded-xl p-3 text-xs ${bannerBg}`}>
+                <div className={`login-network-status flex items-start gap-3 border rounded-xl p-3 text-xs ${bannerBg}`}>
                     <i className={`fa-solid ${bannerIcon} text-base mt-0.5 shrink-0`} />
                     <div className="flex-1 min-w-0">
                         <p className="font-semibold leading-tight">{bannerText}</p>
@@ -305,7 +310,7 @@ export default function Login({ status, canResetPassword }) {
                         <input id="remember" type="checkbox" checked={data.remember} onChange={e => setData('remember', e.target.checked)}
                             className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded text-blue-600 focus:ring-offset-0 transition-colors" />
                         <label htmlFor="remember" className="ml-2 block text-sm text-gray-600">
-                            Lembrar
+                            Lembrar meu acesso
                         </label>
                     </div>
 
@@ -350,12 +355,12 @@ export default function Login({ status, canResetPassword }) {
                             <><i className="fa-solid fa-spinner fa-spin mr-2" /> Autenticando…</>
                         ) : effectiveMode === 'offline' ? (
                             canOfflineLogin ? (
-                                <><i className="fa-solid fa-wifi-slash mr-2" /> Acessar (OFFLINE)</>
+                                <><i className="fa-solid fa-wifi-slash mr-2" /> Entrar sem internet</>
                             ) : (
                                 <><i className="fa-solid fa-wifi-slash mr-2" /> Faça o primeiro acesso online</>
                             )
                         ) : (
-                            <><i className="fa-solid fa-right-to-bracket mr-2" /> Acessar (ONLINE)</>
+                            <><i className="fa-solid fa-right-to-bracket mr-2" /> Entrar na gestão de frotas</>
                         )}
                     </button>
                 </div>
@@ -395,8 +400,8 @@ export default function Login({ status, canResetPassword }) {
             </form>
 
             {/* ============= Links LGPD ============= */}
-            <div className="mt-6 pt-4 border-t border-gray-100 text-center">
-                <div className="flex items-center justify-center gap-2 text-[11px]">
+            <div className="fleet-login-legal">
+                <div>
                     <a
                         href="/privacidade"
                         target="_blank"
@@ -415,10 +420,10 @@ export default function Login({ status, canResetPassword }) {
                         Termos e Suporte
                     </a>
                 </div>
-                <p className="text-[10px] text-gray-400 mt-2 leading-snug">
+                <p>
                     Ao entrar, você concorda com nossa Política de Privacidade e Termos de Uso.
                 </p>
             </div>
-        </AuthLayout>
+        </FleetAuthLayout>
     );
 }

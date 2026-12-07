@@ -170,7 +170,7 @@ class RelatorioController extends Controller
     public function valorEstoque(Request $request)
     {
         $companyId = CompanyContext::current()?->id;
-        $obraId    = $request->input('obra_id') ?: null;
+        $obraId    = \App\Support\OperationalContext::branch() ?? ($request->input('obra_id') ?: null);
         $categoriaId = $request->input('categoria_id') ?: null;
         $agruparPor = in_array($request->input('agrupar_por'), ['obra', 'categoria'], true)
             ? $request->input('agrupar_por')
@@ -283,6 +283,11 @@ class RelatorioController extends Controller
             ->when($companyId, fn ($q) => $q->where('company_id', $companyId))
             ->when($filtros['obra_id'], fn ($q, $id) => $q->where('obra_id', $id))
             ->groupBy('produto_id');
+
+        if (\App\Support\OperationalContext::branch()) {
+            $saidasQ->where('obra_id', \App\Support\OperationalContext::branch());
+            $saldoAtualQ->where('obra_id', \App\Support\OperationalContext::branch());
+        }
 
         $linhas = DB::table(DB::raw("({$saidasQ->toSql()}) as saidas"))
             ->mergeBindings($saidasQ)

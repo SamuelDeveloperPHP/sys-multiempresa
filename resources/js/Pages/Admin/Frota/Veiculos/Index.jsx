@@ -1,7 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { safeLabel } from '@/utils/sanitize';
 import { useState } from 'react';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import AuthenticatedLayout from '@/Layouts/FleetRecordsLayout';
 
 const situacaoCor = {
   'Ativo':       'bg-green-100 text-green-700',
@@ -16,7 +16,6 @@ export default function VeiculosIndex({ veiculos, obras, categorias, filtros }) 
   const [f, setF] = useState({
     q:            filtros?.q ?? '',
     situacao:     filtros?.situacao ?? '',
-    obra_id:      filtros?.obra_id ?? '',
     id_categoria: filtros?.id_categoria ?? '',
   });
 
@@ -28,7 +27,7 @@ export default function VeiculosIndex({ veiculos, obras, categorias, filtros }) 
   };
 
   const limpar = () => {
-    const reset = { q: '', situacao: '', obra_id: '', id_categoria: '' };
+    const reset = { q: '', situacao: '', id_categoria: '' };
     setF(reset);
     router.get(route('admin.frota.veiculos.index'), reset, {
       preserveState: true, preserveScroll: true,
@@ -77,11 +76,7 @@ export default function VeiculosIndex({ veiculos, obras, categorias, filtros }) 
           </div>
         </header>
 
-        {flash?.success && (
-          <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">
-            {flash.success}
-          </div>
-        )}
+
 
         <form onSubmit={buscar} className="bg-white rounded-lg border p-4 mb-4 grid grid-cols-1 md:grid-cols-5 gap-2">
           <input
@@ -105,11 +100,6 @@ export default function VeiculosIndex({ veiculos, obras, categorias, filtros }) 
             <option value="">Todas as categorias</option>
             {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome_categoria}</option>)}
           </select>
-          <select value={f.obra_id} onChange={(e) => setF({ ...f, obra_id: e.target.value })}
-                  className="border border-gray-300 rounded px-3 py-2">
-            <option value="">Todas as obras</option>
-            {obras.map((o) => <option key={o.id} value={o.id}>{o.nome_fantasia}</option>)}
-          </select>
           <div className="md:col-span-5 flex gap-2 justify-end">
             <button type="button" onClick={limpar} className="px-4 py-2 border border-gray-300 rounded hover:bg-gray-50">Limpar</button>
             <button className="px-4 py-2 bg-gray-800 text-white rounded">Filtrar</button>
@@ -125,7 +115,7 @@ export default function VeiculosIndex({ veiculos, obras, categorias, filtros }) 
                 <th className="px-4 py-1">Veículo</th>
                 <th className="px-4 py-1">Placa</th>
                 <th className="px-4 py-1">Categoria</th>
-                <th className="px-4 py-1">Obra</th>
+                <th className="px-4 py-1">Filial</th>
                 <th className="px-4 py-1">Tipo</th>
                 <th className="px-4 py-1">Situação</th>
                 <th className="px-4 py-1 text-right">Ações</th>

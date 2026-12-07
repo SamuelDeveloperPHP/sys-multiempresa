@@ -98,7 +98,7 @@ export default function DevolucaoForm({ obras, chaveReenvio }) {
                                 }} />
                             </Field>
                         </div>
-                        <Field label="Obra *" error={errors.obra_id}>
+                        <Field label="Filial *" error={errors.obra_id}>
                             <select value={data.obra_id} onChange={(e) => setData('obra_id', e.target.value)} required
                                 className="w-full border border-gray-300 rounded px-2 py-1 text-sm">
                                 <option value="">— Selecione —</option>
@@ -142,7 +142,7 @@ export default function DevolucaoForm({ obras, chaveReenvio }) {
                                 </select>
                             </Field>
                         </div>
-                        <Field label="Motivo" error={errors.motivo} hint="Ex.: sobra de obra, desistência, defeito">
+                        <Field label="Motivo" error={errors.motivo} hint="Ex.: material não utilizado na filial, desistência, defeito">
                             <input type="text" maxLength={500}
                                 value={data.motivo} onChange={(e) => setData('motivo', e.target.value)}
                                 className="w-full border border-gray-300 rounded px-2 py-1 text-sm"

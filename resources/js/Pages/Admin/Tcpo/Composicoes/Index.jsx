@@ -74,9 +74,7 @@ export default function ComposicoesIndex({ composicoes, arvore, caminho, bases, 
                     </div>
                 </header>
 
-                {flash?.success && (
-                    <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">{flash.success}</div>
-                )}
+
 
                 <div className="flex gap-4 items-start">
                     {/* ÁRVORE DE CATEGORIAS */}

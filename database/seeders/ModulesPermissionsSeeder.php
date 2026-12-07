@@ -466,7 +466,7 @@ class ModulesPermissionsSeeder extends Seeder
                 'slug'             => 'frota.locacoes',
                 'parent_slug'      => 'frota',
                 'id_mod_rel_slug'  => 'frota',
-                'name'             => 'Locacoes',
+                'name'             => 'Movimentações',
                 'route_name'       => 'admin.frota.locacoes.index',
                 'icon'             => 'fa-solid fa-link',
                 'url'              => 'admin/frota/locacoes',

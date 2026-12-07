@@ -9,3 +9,7 @@
 /.github export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore
+
+# Bundles gerados: preservar strings de shaders.
+.superdesign/fleet-yard-preview.js linguist-generated=true -whitespace
+.superdesign/modelo-isometrico.js linguist-generated=true -whitespace

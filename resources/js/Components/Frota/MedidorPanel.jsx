@@ -59,7 +59,7 @@ export default function MedidorPanel({
         <div className="flex flex-wrap items-center gap-2 mb-6">
           <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Placa / Prefixo / Modelo / Marca (busca ao digitar)"
             className="flex-1 min-w-[220px] border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-rise-500 focus:border-rise-500" />
-          <SearchableSelect value={obraId} onChange={(v) => { setObraId(v); aplicar({ obra_id: v || undefined }); }} options={optObras} placeholder="Todas as obras" className="min-w-[220px]" />
+          <SearchableSelect value={obraId} onChange={(v) => { setObraId(v); aplicar({ obra_id: v || undefined }); }} options={optObras} placeholder="Todas as filiais" className="min-w-[220px]" />
           <button type="button" onClick={limpar} className="px-5 py-2 bg-rise-600 text-white rounded-lg text-sm font-medium hover:bg-rise-700">Limpar</button>
         </div>
 

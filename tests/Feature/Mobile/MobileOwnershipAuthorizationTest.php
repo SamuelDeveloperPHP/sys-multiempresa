@@ -42,7 +42,9 @@ class MobileOwnershipAuthorizationTest extends MobileTestCase
         $this->assertNull($abastecimento->fresh()->deleted_at);
         $this->assertNull($diario->fresh()->deleted_at);
         $this->assertNull($checklist->fresh()->deleted_at);
-        $this->assertSame(0, AuditLog::withoutGlobalScopes()->count());
+        $this->assertSame(0, AuditLog::withoutGlobalScopes()->where('action', 'like', 'mobile_ownership_override_%')->count());
+        $this->assertSame(6, AuditLog::withoutGlobalScopes()->where('action', 'request_failed')->count());
+        $this->assertSame(0, AuditLog::withoutGlobalScopes()->whereIn('action', ['update', 'delete'])->count());
     }
 
     public function test_tipo_admin_sem_permissao_explicita_nao_ignora_autoria(): void
@@ -121,7 +123,10 @@ class MobileOwnershipAuthorizationTest extends MobileTestCase
         $this->assertNotNull($abastecimento->fresh()->deleted_at);
         $this->assertNotNull($diario->fresh()->deleted_at);
         $this->assertNotNull($checklist->fresh()->deleted_at);
-        $this->assertSame(0, AuditLog::withoutGlobalScopes()->count());
+        $this->assertSame(0, AuditLog::withoutGlobalScopes()->where('action', 'like', 'mobile_ownership_override_%')->count());
+        $this->assertSame(3, AuditLog::withoutGlobalScopes()->where('action', 'update')->count());
+        $this->assertSame(3, AuditLog::withoutGlobalScopes()->where('action', 'delete')->count());
+        $this->assertSame(6, AuditLog::withoutGlobalScopes()->where('action', 'request_completed')->count());
     }
 
     public function test_recurso_de_outra_empresa_permanece_invisivel(): void

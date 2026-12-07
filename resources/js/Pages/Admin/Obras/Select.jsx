@@ -13,15 +13,15 @@ export default function Select({ obras }) {
 
     return (
         <div className="min-h-screen bg-[#F9FAFB] flex flex-col justify-center py-4 px-4 font-sans antialiased text-gray-900">
-            <Head title="Selecione uma Obra" />
-            
+            <Head title="Selecione uma Filial" />
+
             <div className="sm:mx-auto sm:w-full sm:max-w-md">
                 <div className="w-12 h-12 mx-auto rounded-full bg-gradient-to-tr from-[#557bbb] via-teal-400 to-blue-500"></div>
                 <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 tracking-tight">
-                    Selecionar Obra
+                    Selecionar Filial
                 </h2>
                 <p className="mt-2 text-center text-sm text-gray-600">
-                    Escolha a obra em que deseja trabalhar
+                    Escolha a filial em que deseja trabalhar
                 </p>
             </div>
 
@@ -42,7 +42,7 @@ export default function Select({ obras }) {
                         <form onSubmit={submit} className="space-y-6">
                             <div>
                                 <label htmlFor="obra" className="block text-sm font-medium text-gray-700">
-                                    Obra
+                                    Filial
                                 </label>
                                 <div className="mt-2">
                                     <select
@@ -81,7 +81,7 @@ export default function Select({ obras }) {
                         </form>
                     ) : (
                         <div className="text-center space-y-4">
-                            <p className="text-sm text-gray-600">Você não possui obras vinculadas nesta empresa.</p>
+                            <p className="text-sm text-gray-600">Você não possui filiais vinculadas nesta empresa.</p>
                             <Link href={route('dashboard')} className="w-full flex justify-center py-2.5 px-4 border border-gray-300 rounded-lg shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 transition-colors">
                                 Voltar ao início
                             </Link>

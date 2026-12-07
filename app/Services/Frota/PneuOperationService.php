@@ -60,7 +60,7 @@ class PneuOperationService
                     'montado_em' => $data,
                 ]);
 
-                $pneu->update(['situacao' => 'montado', 'user_edit' => $email]);
+                $pneu->update(['situacao' => 'montado', 'obra_id' => $veiculo->obra_id, 'user_edit' => $email]);
             }, 3);
         });
     }
@@ -234,7 +234,7 @@ class PneuOperationService
                     'movimentacao_id' => $entrada->id,
                     'montado_em' => $data,
                 ]);
-                $novo->update(['situacao' => 'montado', 'user_edit' => $email]);
+                $novo->update(['situacao' => 'montado', 'obra_id' => $veiculo->obra_id, 'user_edit' => $email]);
 
                 return [$saindo->numero_fogo, $novo->numero_fogo];
             }, 3);

@@ -2,17 +2,21 @@ import React from 'react';
 import { usePage } from '@inertiajs/react';
 
 export default function VisaoGeral({ funcionario }) {
-    // Tratamento de datas (Simples formatador local)
+    // Datas civis mantêm o dia cadastrado, sem conversão de meia-noite UTC.
     const formatDate = (dateString) => {
         if (!dateString) return 'Não informado';
-        const date = new Date(dateString);
+        const calendarDate = String(dateString).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        const date = calendarDate
+            ? new Date(Number(calendarDate[1]), Number(calendarDate[2]) - 1, Number(calendarDate[3]))
+            : new Date(dateString);
+        if (Number.isNaN(date.getTime())) return 'Não informado';
         return new Intl.DateTimeFormat('pt-BR').format(date);
     };
 
     return (
         <div className="animate-fade-in-up">
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-                
+
                 {/* Coluna 1: Informações Pessoais */}
                 <div className="xl:col-span-1 space-y-6">
                     <div className="bg-white border border-gray-200 shadow-sm rounded-xl overflow-hidden">
@@ -74,7 +78,7 @@ export default function VisaoGeral({ funcionario }) {
 
                 {/* Coluna 2: Qualificações e Resumo Profissional */}
                 <div className="xl:col-span-2 space-y-6">
-                    {/* Placeholder para os Cards de Qualificações Obrigatórias 
+                    {/* Placeholder para os Cards de Qualificações Obrigatórias
                         (No futuro, quando os arrays de qualificacao_funcoes vierem do backend, iteramos aqui)
                     */}
                     <div className="border-l-4 border-amber-500 bg-white rounded-r-xl shadow-sm border border-y-gray-200 border-r-gray-200 p-5">
@@ -84,7 +88,7 @@ export default function VisaoGeral({ funcionario }) {
                             </div>
                             <h3 className="text-xl font-bold text-gray-800">Status das Qualificações Obrigatórias</h3>
                         </div>
-                        
+
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div className="p-8 text-center text-gray-500 border-2 border-dashed border-gray-200 rounded-xl bg-gray-50 md:col-span-2">
                                 <svg className="w-12 h-12 text-gray-300 mx-auto mb-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>

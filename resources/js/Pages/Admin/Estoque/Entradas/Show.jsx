@@ -65,7 +65,7 @@ export default function EntradaShow({ entrada }) {
                         <div className="bg-white border rounded-md p-4">
                             <h3 className="text-sm font-semibold text-gray-700 mb-3">Dados da entrada</h3>
                             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                                <KV label="Obra" value={entrada.obra ? `${entrada.obra.codigo_obra} — ${entrada.obra.nome_fantasia}` : '—'} />
+                                <KV label="Filial" value={entrada.obra ? `${entrada.obra.codigo_obra} — ${entrada.obra.nome_fantasia}` : '—'} />
                                 <KV label="Data" value={dataBR(entrada.data_movimento)} />
                                 <KV label="Quantidade" value={`${numero(entrada.quantidade)} ${p.unidade ?? ''}`} />
                                 <KV label="Valor unitário" value={moeda(entrada.valor_unitario)} />

@@ -148,7 +148,7 @@ class EntradaController extends Controller
         ]);
 
         abort_unless(ObraContext::userCanAccess((int) $data['obra_id']), 403,
-            'Você não tem acesso a esta obra.');
+            'Você não tem acesso a esta filial.');
 
         $lote = $movimentacao->lote;
 
@@ -250,7 +250,7 @@ class EntradaController extends Controller
 
         // Valida o vínculo com a obra de recebimento.
         abort_unless(ObraContext::userCanAccess((int) $data['obra_id']), 403,
-            'Você não tem acesso a esta obra.');
+            'Você não tem acesso a esta filial.');
 
         $header = [
             'company_id'       => $companyId,

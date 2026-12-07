@@ -129,13 +129,13 @@ export default function ProdutoShow({ produto, saldos, saldoTotal, valorTotal })
 
                         <div className="bg-white rounded-lg shadow border overflow-hidden">
                             <div className="px-5 py-3 border-b flex items-center justify-between bg-gray-50">
-                                <h3 className="text-sm font-semibold text-gray-700">Saldo por obra</h3>
-                                <span className="text-xs text-gray-500">{saldos.length} obra(s) com estoque</span>
+                                <h3 className="text-sm font-semibold text-gray-700">Saldo por filial</h3>
+                                <span className="text-xs text-gray-500">{saldos.length} filial(s) com estoque</span>
                             </div>
                             <table className="w-full text-xs">
                                 <thead className="bg-gray-50 text-left text-gray-700">
                                     <tr>
-                                        <th className="px-4 py-2">Obra</th>
+                                        <th className="px-4 py-2">Filial</th>
                                         <th className="px-4 py-2 text-right">Quantidade</th>
                                         <th className="px-4 py-2 text-right">Valor médio</th>
                                         <th className="px-4 py-2 text-right">Valor total</th>
@@ -147,7 +147,7 @@ export default function ProdutoShow({ produto, saldos, saldoTotal, valorTotal })
                                         <tr>
                                             <td colSpan={5} className="text-center text-gray-500 py-8">
                                                 <i className="fa-solid fa-cubes-stacked text-3xl text-gray-300 mb-2 block" />
-                                                Sem movimentação registrada. Saldo zerado em todas as obras.
+                                                Sem movimentação registrada. Saldo zerado em todas as filiais.
                                             </td>
                                         </tr>
                                     ) : saldos.map((s) => {

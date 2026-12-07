@@ -81,9 +81,9 @@ export default function EntradaEdit({ entrada, obras, fornecedores }) {
                     <div className="bg-white border rounded-md p-4">
                         <h3 className="text-sm font-semibold text-gray-700 mb-3">Dados da entrada</h3>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <Field label="Obra de destino *" error={errors.obra_id}>
+                            <Field label="Filial de destino *" error={errors.obra_id}>
                                 <SearchSelect sm options={opcoesObra} value={data.obra_id}
-                                              onChange={(v) => setData('obra_id', v)} placeholder="— Selecionar obra —" />
+                                              onChange={(v) => setData('obra_id', v)} placeholder="— Selecionar filial —" />
                             </Field>
                             <Field label="Data *" error={errors.data_movimento}>
                                 <input type="date" required max={new Date().toISOString().slice(0, 10)}

@@ -1,17 +1,20 @@
 import { Link, usePage } from '@inertiajs/react';
 import { useState, useEffect, useRef } from 'react';
-import BiometriaPolicyBanner from '@/Components/BiometriaPolicyBanner';
+import RecoveryCodesNotice from '@/Components/RecoveryCodesNotice';
+import ActionFeedback from '@/Components/ActionFeedback';
+import ActiveContextSelector from '@/Components/ActiveContextSelector';
 
 /**
  * Layout inspirado no Rise CRM (CodeCanyon).
  * Sidebar BRANCA com active azul claro + indicador esquerdo,
  * topbar branca fina, accent azul #557bbb.
  */
-export default function AuthenticatedLayout({ header, children }) {
+export default function AuthenticatedLayout({ header, children, theme = 'default' }) {
+    const fleetTheme = theme === 'fleet';
     const { auth } = usePage().props;
     const { user, company, menuSections } = auth || {};
     const [openSections, setOpenSections] = useState({});
-    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(() => fleetTheme && typeof window !== 'undefined' && window.innerWidth < 1024);
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
     const accountMenuRef = useRef(null);
     const accountMenuButtonRef = useRef(null);
@@ -67,7 +70,10 @@ export default function AuthenticatedLayout({ header, children }) {
     const isDashboardActive = window.location.pathname === '/dashboard';
 
     return (
-        <div className="h-screen flex font-sans antialiased bg-gray-50 text-[14px] overflow-hidden">
+        <div className={`h-screen flex font-sans antialiased bg-gray-50 text-[14px] overflow-hidden ${fleetTheme ? 'fleet-shell' : ''} ${sidebarCollapsed ? 'fleet-sidebar-collapsed' : ''}`}>
+            {fleetTheme && !sidebarCollapsed && (
+                <button type="button" className="fleet-menu-backdrop" aria-label="Fechar navegação" onClick={() => setSidebarCollapsed(true)} />
+            )}
             {/* ================= SIDEBAR (BRANCA estilo Rise) ================= */}
             <aside
                 className={`${sidebarCollapsed ? 'w-16' : 'w-60'} bg-white border-r border-gray-200 flex flex-col flex-shrink-0 h-full transition-all duration-200`}
@@ -75,9 +81,11 @@ export default function AuthenticatedLayout({ header, children }) {
                 {/* Brand */}
                 <div className="h-16 flex items-center px-4 border-b border-gray-200">
                     <Link href="/dashboard" className="flex items-center gap-2 w-full">
-                        <i className="fa-solid fa-chart-line w-8 flex-shrink-0 text-center text-[#557bbb] text-xl" aria-hidden="true" />
+                        {fleetTheme
+                            ? <span className="fleet-shell-mark" aria-hidden="true">F</span>
+                            : <i className="fa-solid fa-chart-line w-8 flex-shrink-0 text-center text-[#557bbb] text-xl" aria-hidden="true" />}
                         {!sidebarCollapsed && (
-                            <span className="text-[16px] font-bold text-gray-800">Painel</span>
+                            <span className="text-[16px] font-bold text-gray-800">{fleetTheme ? 'Gestão de Frotas' : 'Painel'}</span>
                         )}
                     </Link>
                 </div>
@@ -161,7 +169,7 @@ export default function AuthenticatedLayout({ header, children }) {
                                                         ) : (
                                                             <span className={`w-1.5 h-1.5 rounded-full ${isActive ? 'bg-[#1d4ed8]' : 'bg-gray-400'}`} />
                                                         )}
-                                                        {item.label}
+                                                        {item.route_name === 'companies.index' ? 'Dados da empresa' : item.label}
                                                     </Link>
                                                 </li>
                                             );
@@ -187,10 +195,15 @@ export default function AuthenticatedLayout({ header, children }) {
             </aside>
 
             {/* ================= MAIN ================= */}
-            <div className="flex-1 flex flex-col h-full overflow-hidden">
+            <div className="flex-1 flex flex-col h-full min-w-0 overflow-hidden">
                 {/* Topbar */}
                 <header className="h-14 bg-white border-b border-gray-200 flex items-center justify-between px-4 md:px-6 shadow-sm flex-shrink-0 z-30">
                     <div className="flex items-center gap-4 flex-1 min-w-0">
+                        {fleetTheme && (
+                            <button type="button" className="fleet-menu-toggle" aria-label={sidebarCollapsed ? 'Abrir navegação' : 'Recolher navegação'} aria-expanded={!sidebarCollapsed} onClick={() => setSidebarCollapsed(value => !value)}>
+                                <i className="fa-solid fa-bars" aria-hidden="true" />
+                            </button>
+                        )}
                         {/* Header string -> embrulha em <h2>. Se já for elemento React
                             (várias páginas passam o próprio <h2>), renderiza direto pra
                             não aninhar <h2> dentro de <h2> (hydration error). */}
@@ -202,7 +215,7 @@ export default function AuthenticatedLayout({ header, children }) {
                             </h2>
                         )}
 
-                        <div className="hidden lg:block flex-1 max-w-md">
+                        <div className={`${fleetTheme ? 'hidden' : 'hidden lg:block'} flex-1 max-w-md`}>
                             <div className="relative">
                                 <i className="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-[12px]" />
                                 <input
@@ -216,18 +229,7 @@ export default function AuthenticatedLayout({ header, children }) {
 
                     <div className="flex items-center gap-3 flex-shrink-0">
                         {company ? (
-                            <div className="hidden md:flex items-center gap-2 text-[12px]">
-                                <span className="text-gray-400">Empresa:</span>
-                                <span className="px-2.5 py-1 rounded-md bg-[#557bbb]/10 text-[#3a5a8c] font-medium border border-[#557bbb]/20">
-                                    {company.name}
-                                </span>
-                                <Link
-                                    href={route('companies.select')}
-                                    className="text-[#557bbb] text-[11px] font-semibold hover:underline"
-                                >
-                                    trocar
-                                </Link>
-                            </div>
+                            <ActiveContextSelector />
                         ) : (
                             <Link
                                 href={route('companies.select')}
@@ -296,7 +298,8 @@ export default function AuthenticatedLayout({ header, children }) {
                 </header>
 
                 <main className="flex-1 overflow-y-auto overflow-x-hidden">
-                    <BiometriaPolicyBanner />
+                    <ActionFeedback />
+                    <RecoveryCodesNotice />
                     {children}
                 </main>
 

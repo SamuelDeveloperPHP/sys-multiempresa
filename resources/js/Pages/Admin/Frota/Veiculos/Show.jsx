@@ -1,6 +1,10 @@
+import VehicleOverview, { VehicleAllocations, VehicleFacts } from './VehicleOverview';
+import { VEHICLE_AREAS, resolveVehicleSection } from './vehicle-navigation';
+import '../../../../../css/vehicle-detail.css';
+import { emissaoCombustivel, dataHoraLocal } from '../emissoes';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useMemo, useRef, useState, useEffect, useCallback, lazy, Suspense } from 'react';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import AuthenticatedLayout from '@/Layouts/FleetRecordsLayout';
 
 // Visualizador 3D (canvas) e plano 2D (SVG do OBJ) carregados sob demanda.
 const Chassis3DViewer = lazy(() => import('@/Components/Frota/Chassis3DViewer'));
@@ -51,22 +55,6 @@ const statusVencimento = (dias) => {
   if (dias < 40)  return { label: `Faltam ${dias}d`, percent, barra: 'bg-amber-500', texto: 'text-amber-700' };
   return { label: `Faltam ${dias}d`, percent, barra: 'bg-green-500', texto: 'text-green-700' };
 };
-
-const TABS = [
-  { id: 'detalhes',       label: 'Detalhes',            icon: 'fa-circle-info' },
-  { id: 'galeria',        label: 'Biblioteca',          icon: 'fa-images' },
-  { id: 'docs_tecnicos',  label: "Doc's Técnicos",      icon: 'fa-file-lines' },
-  { id: 'docs_legais',    label: "Doc's Legais",        icon: 'fa-file-contract' },
-  { id: 'corretivas',     label: 'Corretivas',          icon: 'fa-screwdriver-wrench' },
-  { id: 'preventivas',    label: 'Preventivas',         icon: 'fa-wrench' },
-  { id: 'seguros',        label: 'Seguros',             icon: 'fa-shield-halved' },
-  { id: 'ipvas',          label: "IPVA's",              icon: 'fa-file-invoice-dollar' },
-  { id: 'depreciacao',    label: 'Depreciação',         icon: 'fa-arrow-trend-down' },
-  { id: 'tacografo',      label: 'Tacógrafo',           icon: 'fa-stopwatch' },
-  { id: 'pneus',          label: 'Pneus',               icon: 'fa-life-ring' },
-  { id: 'abastecimentos', label: 'Abastecimentos',      icon: 'fa-gas-pump' },
-  { id: 'medicoes',       label: 'Hodômetro/Horímetro', icon: 'fa-gauge-high' },
-];
 
 /* ============================================================
  * Reutilizáveis das abas: lista paginada do servidor (GET) com
@@ -134,6 +122,7 @@ function Paginacao({ meta, loading, onPage }) {
 export default function VeiculoShow({
   veiculo,
   preventivas = [],
+  resumo_custos: resumoCustos = {},
   dashboard_ciclos: dashboardCiclos = null,
   fornecedores = [],
   obras = [],
@@ -147,330 +136,100 @@ export default function VeiculoShow({
   custo_mensal_ano_atual: custoMensalAnoAtual = null,
 }) {
   const { flash } = usePage().props;
-  const [tab, setTab] = useState('detalhes');
+  const [selection, setSelection] = useState(() => resolveVehicleSection(typeof window === 'undefined' ? '' : window.location.hash));
+  const rememberedSections = useRef({});
+  const { area, section } = selection;
+  const tab = section.id;
+  const areaButtons = useRef([]);
+  const cycles = dashboardCiclos?.ciclos || [];
+  const overdueCycles = cycles.filter(cycle => cycle.vencido).length;
+  const distanceCycles = cycles.filter(cycle => cycle.tem_distancia && Number.isFinite(Number(cycle.alvo)));
+  const nextTarget = distanceCycles.length ? Math.min(...distanceCycles.map(cycle => Number(cycle.alvo))) : null;
+  const nextDate = cycles.map(cycle => cycle.data_vencimento).filter(Boolean).sort()[0];
+  const reading = veiculo.tipo_hr ? maiorValor?.horimetro_novo : maiorValor?.quilometragem_nova;
+  const readingUnit = veiculo.tipo_hr ? 'h' : 'km';
+
+  useEffect(() => {
+    const onHashChange = () => setSelection(resolveVehicleSection(window.location.hash));
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+  useEffect(() => { rememberedSections.current[area.id] = tab; }, [area.id, tab]);
+
+  const navigate = sectionId => {
+    const next = resolveVehicleSection(sectionId);
+    setSelection(next);
+    window.location.hash = `${next.area.id}/${next.section.id}`;
+  };
+  const chooseArea = target => navigate(rememberedSections.current[target.id] || target.sections[0].id);
+  const handleAreaKey = (event, index) => {
+    let next;
+    if (event.key === 'ArrowRight') next = (index + 1) % VEHICLE_AREAS.length;
+    else if (event.key === 'ArrowLeft') next = (index + VEHICLE_AREAS.length - 1) % VEHICLE_AREAS.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = VEHICLE_AREAS.length - 1;
+    else return;
+    event.preventDefault();
+    chooseArea(VEHICLE_AREAS[next]);
+    areaButtons.current[next]?.focus();
+  };
 
   return (
-    <AuthenticatedLayout>
-      <Head title={`Veículo ${veiculo.prefixo}`} />
+    <AuthenticatedLayout header="Detalhes do veículo">
+      <Head title={`${veiculo.prefixo} | Detalhes do veículo`} />
+      <div className="vehicle-detail">
+        <Link href={route('admin.frota.veiculos.index')} className="vd-back"><i className="fa-solid fa-arrow-left" aria-hidden="true" /> Todos os veículos</Link>
+        <header className="vd-header">
+          <div><div className="vd-title-line"><h1>{veiculo.prefixo}</h1><span className={`vd-tag ${veiculo.situacao === 'Ativo' ? 'vd-tag-green' : ''}`}>{veiculo.situacao || 'Situação não informada'}</span></div><p>{[veiculo.marca, veiculo.modelo, veiculo.ano].filter(Boolean).join(' • ')}{veiculo.placa ? ` | Placa ${veiculo.placa}` : ''}</p></div>
+          <div className="vd-header-actions"><Link className="vd-button" href={route('admin.frota.veiculos.historico-mnt', veiculo.id)}><i className="fa-solid fa-clock-rotate-left" aria-hidden="true" /> Histórico de manutenção</Link><Link className="vd-button vd-primary" href={route('admin.frota.veiculos.edit', veiculo.id)}><i className="fa-solid fa-pen" aria-hidden="true" /> Editar veículo</Link></div>
+        </header>
 
-      <div className="p-6 w-full">
-        {/* Header */}
-        <div className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6 flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href={route('admin.frota.veiculos.index')}
-            className="px-3 py-2 bg-green-600 text-white rounded hover:bg-green-700 text-sm"
-          >
-            ← Voltar para a lista
-          </Link>
-          <h1 className="text-xl font-bold flex items-center gap-3">
-            <span>{veiculo.prefixo}</span>
-            <span className={`px-3 py-1 rounded-full text-sm ${veiculo.situacao === 'Ativo' ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-700'}`}>
-              {veiculo.situacao || '—'}
-            </span>
-          </h1>
-          <div className="flex gap-2">
-            <Link
-              href={route('admin.frota.veiculos.historico-mnt', veiculo.id)}
-              className="px-3 py-2 bg-indigo-600 text-white rounded hover:bg-indigo-700 text-sm"
-            >
-              📜 Caderno Histórico
-            </Link>
-            <Link
-              href={route('admin.frota.veiculos.edit', veiculo.id)}
-              className="px-3 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 text-sm"
-            >
-              Editar dados
-            </Link>
+        <section className="vd-summary" aria-label="Resumo do veículo">
+          <div><span><i className="fa-solid fa-building" aria-hidden="true" /> Filial base</span><strong>{veiculo.obra?.nome_fantasia || 'Não vinculada'}</strong><small>Vínculo do cadastro</small></div>
+          <button onClick={() => navigate('medicoes')}><span><i className="fa-solid fa-gauge-high" aria-hidden="true" /> {veiculo.tipo_hr ? 'Horímetro' : 'Hodômetro'}</span><strong>{reading == null ? 'Sem leitura' : `${fmtNum(reading)} ${readingUnit}`}</strong><small>Consultar medições registradas</small></button>
+          <button onClick={() => navigate('locacoes')}><span><i className="fa-solid fa-user" aria-hidden="true" /> Condutor vinculado</span><strong>{veiculo.locacao_atual?.funcionario_destino?.nome || 'Sem vínculo ativo'}</strong><small>{veiculo.locacao_atual ? 'Movimentação atual' : 'Consultar histórico de movimentações'}</small></button>
+          <button className={overdueCycles ? 'vd-summary-alert' : ''} onClick={() => navigate('preventivas')}><span><i className="fa-solid fa-calendar-check" aria-hidden="true" /> Próxima preventiva</span><strong>{overdueCycles ? `${overdueCycles} ciclo(s) vencido(s)` : nextTarget !== null ? `${fmtNum(nextTarget)} ${dashboardCiclos?.unidade || readingUnit}` : nextDate ? fmtData(nextDate) : 'Sem limite definido'}</strong><small>{overdueCycles ? 'Revisar o planejamento' : nextDate && nextTarget !== null ? `Ou em ${fmtData(nextDate)}, o que ocorrer primeiro` : 'Consultar planejamento e prazos'}</small></button>
+        </section>
+        <nav className="vd-areas" role="tablist" aria-label="Áreas do veículo">
+          {VEHICLE_AREAS.map((item, index) => <button key={item.id} ref={el => {areaButtons.current[index] = el;}} role="tab" id={`vd-area-${item.id}`} aria-selected={area.id === item.id} aria-controls="vd-area-panel" tabIndex={area.id === item.id ? 0 : -1} onKeyDown={event => handleAreaKey(event, index)} onClick={() => chooseArea(item)}><i className={`fa-solid ${item.icon}`} aria-hidden="true" /><span>{item.label}</span></button>)}
+        </nav>
+        <div className="vd-workspace" role="tabpanel" id="vd-area-panel" aria-labelledby={`vd-area-${area.id}`}>
+          <aside className="vd-section-menu"><p>{area.label}</p><nav aria-label={`Seções de ${area.label.toLowerCase()}`}>{area.sections.map(item => <button key={item.id} aria-current={tab === item.id ? 'page' : undefined} onClick={() => navigate(item.id)}><i className={`fa-solid ${item.icon}`} aria-hidden="true" /><span>{item.label}</span>{tab === item.id && <i className="fa-solid fa-chevron-right" aria-hidden="true" />}</button>)}</nav></aside>
+          <div className="vd-content"><header className="vd-content-heading"><h2>{section.label}</h2><p>{area.description}</p></header>
+            {tab === 'detalhes' && <VehicleOverview key={veiculo.id} veiculo={veiculo} onNavigate={navigate} />}
+            {tab === 'locacoes' && <VehicleAllocations key={veiculo.id} veiculo={veiculo} />}
+            {tab === 'custos_resumo' && <VehicleCostSummary veiculo={veiculo} resumo={resumoCustos} mensal={custoMensalAnoAtual} meses={mesesFormatados} onNavigate={navigate} />}
+            {tab === 'galeria' && <TabGaleria veiculo={veiculo} />}
+            {tab === 'docs_tecnicos' && <TabDocs tipo="técnicos" veiculo={veiculo} />}
+            {tab === 'docs_legais' && <TabDocs tipo="legais" veiculo={veiculo} />}
+            {tab === 'corretivas' && <TabCorretivas veiculo={veiculo} fornecedores={fornecedores} obras={obras} funcionarios={funcionarios} />}
+            {tab === 'preventivas' && <TabPreventivas registros={preventivas} dashboard={dashboardCiclos} veiculo={veiculo} fornecedores={fornecedores} obras={obras} funcionarios={funcionarios} />}
+            {tab === 'seguros' && <TabSeguros veiculo={veiculo} />}
+            {tab === 'ipvas' && <TabIpvas veiculo={veiculo} />}
+            {tab === 'depreciacao' && <TabDepreciacao veiculo={veiculo} />}
+            {tab === 'tacografo' && <TabTacografo veiculo={veiculo} />}
+            {tab === 'pneus' && <TabPneus veiculo={veiculo} />}
+            {tab === 'abastecimentos' && <TabAbastecimentos veiculo={veiculo} obras={obras} funcionarios={funcionarios} combustiveis={combustiveis} />}
+            {tab === 'medicoes' && <TabMedicoes veiculo={veiculo} obras={obras} funcionarios={funcionarios} />}
           </div>
-        </div>
-
-        {flash?.success && (
-          <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">{flash.success}</div>
-        )}
-
-        {/* Tabs nav */}
-        <div className="bg-white border rounded-t-lg overflow-x-auto">
-          <nav className="flex border-b min-w-max">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTab(t.id)}
-                className={`px-4 py-3 text-sm font-medium whitespace-nowrap border-b-2 ${
-                  tab === t.id
-                    ? 'border-rise-600 text-rise-700 bg-rise-50/50'
-                    : 'border-transparent text-gray-600 hover:text-gray-800 hover:bg-gray-50'
-                }`}
-              >
-                <i className={`fa-solid ${t.icon} mr-2 text-[13px] ${tab === t.id ? 'text-rise-600' : 'text-gray-400'}`} />
-                {t.label}
-              </button>
-            ))}
-          </nav>
-        </div>
-
-        {/* Tabs content */}
-        <div className="bg-white border border-t-0 rounded-b-lg p-6">
-          {tab === 'detalhes'       && (
-            <TabDetalhes
-              veiculo={veiculo}
-              maiorValor={maiorValor}
-              totalManutencaoVeiculo={totalManutencaoVeiculo}
-              custoAnualManutencao={custoAnualManutencao}
-              custoMensalAnoAtual={custoMensalAnoAtual}
-              mesesFormatados={mesesFormatados}
-            />
-          )}
-          {tab === 'galeria'        && <TabGaleria veiculo={veiculo} />}
-          {tab === 'docs_tecnicos'  && <TabDocs tipo="técnicos" veiculo={veiculo} />}
-          {tab === 'docs_legais'    && <TabDocs tipo="legais" veiculo={veiculo} />}
-          {tab === 'corretivas'     && <TabCorretivas veiculo={veiculo} fornecedores={fornecedores} obras={obras} funcionarios={funcionarios} />}
-          {tab === 'preventivas'    && <TabPreventivas registros={preventivas} dashboard={dashboardCiclos} veiculo={veiculo} fornecedores={fornecedores} obras={obras} funcionarios={funcionarios} />}
-          {tab === 'seguros'        && <TabSeguros veiculo={veiculo} />}
-          {tab === 'ipvas'          && <TabIpvas veiculo={veiculo} />}
-          {tab === 'depreciacao'    && <TabDepreciacao veiculo={veiculo} />}
-          {tab === 'tacografo'      && <TabTacografo veiculo={veiculo} />}
-          {tab === 'pneus'          && <TabPneus veiculo={veiculo} />}
-          {tab === 'abastecimentos' && <TabAbastecimentos veiculo={veiculo} obras={obras} funcionarios={funcionarios} combustiveis={combustiveis} />}
-          {tab === 'medicoes'       && <TabMedicoes veiculo={veiculo} obras={obras} funcionarios={funcionarios} />}
         </div>
       </div>
     </AuthenticatedLayout>
   );
 }
 
-/* ============================================================
- * TAB: Detalhes — porta do legacy `detalhes.blade.php`
- *   - Header com 3 cards (Imagem / Dados+KPI / Condutor+Locação)
- *   - Timeline horizontal das locações (com setas prev/next)
- *   - 3 gráficos SVG: custo mensal (ano atual), qtd corretivas/ano,
- *     custo anual de corretivas
- *   - Mantém as seções extras já existentes (FIPE, Operação inicial,
- *     Observação) abaixo do bloco do legacy.
- * ============================================================ */
-function TabDetalhes({
-  veiculo,
-  maiorValor,
-  totalManutencaoVeiculo,
-  custoAnualManutencao,
-  custoMensalAnoAtual,
-  mesesFormatados,
-}) {
-  const locacao = veiculo.locacao_atual ?? null;
-  const funcDest = locacao?.funcionario_destino ?? null;
-
-  // KPI Medição (legacy: $labelMedicao / $valorMedicao / $iconMedicao)
-  const labelMedicao  = veiculo.tipo_hr ? 'Horímetro' : veiculo.tipo_km ? 'Hodômetro' : veiculo.tipo_tempo ? 'Tempo' : 'Medição';
-  const valorMedicao  = veiculo.tipo_hr ? (maiorValor?.horimetro_novo ?? 0)
-                      : veiculo.tipo_km ? (maiorValor?.quilometragem_nova ?? 0)
-                      : veiculo.tipo_tempo ? (maiorValor?.tempo_novo ?? 0)
-                      : 0;
-  const iconeMedicao  = veiculo.tipo_hr ? '⏱' : veiculo.tipo_km ? '🚗' : veiculo.tipo_tempo ? '🕒' : 'ℹ';
-
-  return (
-    <div className="space-y-6">
-      {/* ============ Header: 3 cards ============ */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Foto + marca/ano */}
-        <div className="lg:col-span-4">
-          <div className="bg-white border rounded-lg h-full flex flex-col">
-            <div className="px-4 py-3 border-b flex items-center justify-between">
-              <h3 className="font-semibold text-gray-800">Imagem</h3>
-            </div>
-            <div className="p-4 flex-1 flex flex-col">
-              <div className="flex-1 flex items-center justify-center">
-                <img
-                  src={route('admin.frota.veiculos.imagem-principal', veiculo.id)}
-                  alt="Imagem do veículo"
-                  className="rounded-lg border max-h-72 object-cover w-full"
-                />
-              </div>
-              <div className="mt-3 text-center">
-                <div className="font-semibold">
-                  {veiculo.marca ?? '—'} <span className="text-gray-400">•</span> {veiculo.ano ?? '—'}
-                </div>
-                <div className="text-gray-500 text-sm">{veiculo.placa ?? veiculo.nun_serie_chassi ?? '—'}</div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Dados do veículo + KPI medição */}
-        <div className="lg:col-span-3">
-          <div className="bg-white border rounded-lg h-full flex flex-col">
-            <div className="px-4 py-3 border-b">
-              <h3 className="font-semibold text-green-700">
-                {veiculo.tipo_hr ? 'Dados da máquina' : 'Dados do veículo'}
-              </h3>
-            </div>
-            <div className="p-4 flex-1 flex flex-col">
-              <ul className="divide-y text-sm">
-                <RowKV label="Prefixo"        value={veiculo.prefixo} />
-                <RowKV label="Marca"          value={veiculo.marca} />
-                <RowKV label="Modelo"         value={veiculo.modelo} />
-                <RowKV label="Ano"            value={veiculo.ano} />
-                <RowKV label="Placa / Chassi" value={veiculo.placa ?? veiculo.nun_serie_chassi} />
-                <RowKV label="Valor FIPE"     value={fmtMoney(veiculo.valor_fipe)} />
-              </ul>
-
-              <div className="mt-4 p-3 rounded-lg bg-green-50 flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-green-600 text-white flex items-center justify-center text-lg">
-                  {iconeMedicao}
-                </div>
-                <div>
-                  <p className="text-xs text-gray-600 m-0">{labelMedicao}</p>
-                  <p className="text-xl font-bold m-0">{fmtNum(valorMedicao)}</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Condutor / Locação */}
-        <div className="lg:col-span-5">
-          <div className="bg-white border rounded-lg h-full flex flex-col">
-            <div className="px-4 py-3 border-b flex items-center justify-between">
-              <h3 className="font-semibold text-green-700">Condutor do Veículo</h3>
-              <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
-                locacao ? 'bg-blue-100 text-blue-700' : 'bg-amber-100 text-amber-700'
-              }`}>
-                {locacao ? 'Locação ativa' : 'Sem locação'}
-              </span>
-            </div>
-            <div className="p-4 flex-1">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="font-semibold">{funcDest?.nome ?? 'N/A'}</div>
-                  <div className="text-gray-500 text-sm">Responsável atual</div>
-                </div>
-                <img
-                  src={funcDest?.id
-                    ? route('admin.frota.locacoes.funcionario-foto', funcDest.id)
-                    : ''}
-                  alt="Funcionário"
-                  className="w-20 h-20 rounded-full border object-cover bg-gray-50"
-                  onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
-                />
-              </div>
-
-              <hr className="my-3" />
-
-              {!locacao ? (
-                <div className="bg-amber-50 border border-amber-200 text-amber-900 text-sm p-3 rounded">
-                  Este veículo não possui locação ativa cadastrada no momento.
-                </div>
-              ) : (
-                <ul className="divide-y text-sm">
-                  <RowKV label="Contato" value={funcDest?.celular ?? 'N/A'} />
-                  <RowKV label="Início"  value={fmtData(locacao.data_inicio)} />
-                  <RowKV label="Término" value={fmtData(locacao.data_fim)} />
-                  <li className="py-2">
-                    <div className="text-gray-500 text-xs">Obra de Origem</div>
-                    <div className="font-semibold">
-                      {locacao.obra_origem?.codigo_obra ?? locacao.obra_origem?.nome_fantasia ?? 'N/A'}
-                    </div>
-                  </li>
-                  <li className="py-2">
-                    <div className="text-gray-500 text-xs">Obra de Destino</div>
-                    <div className="font-semibold text-green-700">
-                      {locacao.obra_destino?.codigo_obra ?? locacao.obra_destino?.nome_fantasia ?? 'N/A'}
-                    </div>
-                  </li>
-                </ul>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ============ Timeline horizontal de locações ============ */}
-      <TimelineLocacoes locacoes={veiculo.locacoes ?? []} />
-
-      {/* ============ Gráficos ============ */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-stretch">
-        <div className="bg-white border rounded-lg p-4 flex flex-col">
-          <BarChart
-            title={`Custo Mensal (Corretiva) — ${custoMensalAnoAtual?.label?.split(' ').pop() ?? ''}`}
-            labels={mesesFormatados}
-            values={custoMensalAnoAtual?.data ?? []}
-            color="#fd7e14"
-            colorGradient={['#fb923c', '#ea580c']}
-            formatter={fmtMoney}
-            yFormatter={fmtMoneyShort}
-          />
-        </div>
-
-        <div className="bg-white border rounded-lg p-4 flex flex-col">
-          <DoughnutChart
-            title="Manutenções Corretivas por Ano"
-            labels={(totalManutencaoVeiculo ?? []).map((r) => r.ano)}
-            values={(totalManutencaoVeiculo ?? []).map((r) => r.total)}
-          />
-        </div>
-      </div>
-
-      <div className="bg-white border rounded-lg p-4 flex flex-col">
-        <BarChart
-          title="Custo Anual com Corretivas"
-          labels={(custoAnualManutencao ?? []).map((r) => r.mesCustoAnoManut)}
-          values={(custoAnualManutencao ?? []).map((r) => r.custoAnoManut)}
-          color="#fd7e14"
-          colorGradient={['#fb923c', '#ea580c']}
-          formatter={fmtMoney}
-          yFormatter={fmtMoneyShort}
-          rotated
-        />
-      </div>
-
-      {/* ============ Seções extras já existentes ============ */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <Card title="Identificação completa" className="lg:col-span-3">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Info label="Categoria" value={veiculo.categoria?.nome_categoria} />
-            <Info label="Subcategoria" value={veiculo.subcategoria?.nome_subcategoria} />
-            <Info label="Tipo" value={veiculo.tipo} />
-            <Info label="Renavam" value={veiculo.renavam} mono />
-            <Info label="Nº Série / Chassi" value={veiculo.nun_serie_chassi} mono />
-            <Info label="Obra base" value={veiculo.obra?.nome_fantasia} />
-            <Info label="Plano preventiva" value={veiculo.preventiva?.nome_preventiva} />
-            <Info label="Descrição livre" value={veiculo.veiculo} />
-          </div>
-        </Card>
-
-        <Card title="Valor / FIPE" className="lg:col-span-2">
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-            <Info label="Valor FIPE"      value={fmtMoney(veiculo.valor_fipe)} />
-            <Info label="Valor Aquisição" value={fmtMoney(veiculo.valor_aquisicao)} />
-            <Info label="Valor Mercado"   value={fmtMoney(veiculo.valor_mercado)} />
-            <Info label="Código FIPE"     value={veiculo.codigo_fipe} />
-            <Info label="Mês ref. FIPE"   value={veiculo.fipe_mes_referencia} />
-            <Info label="Mês aquisição"   value={veiculo.mes_aquisicao} />
-          </div>
-        </Card>
-
-        <Card title="Operação inicial">
-          <div className="grid grid-cols-1 gap-4">
-            <Info label="Horímetro inicial"     value={veiculo.horimetro_inicial} />
-            <Info label="Quilometragem inicial" value={veiculo.quilometragem_inicial} />
-            <div>
-              <p className="text-xs uppercase text-gray-500 mb-1">Medições ativas</p>
-              <div className="flex flex-wrap gap-1">
-                {veiculo.tipo_hr && <span className="bg-orange-100 text-orange-700 px-2 py-0.5 rounded text-xs">Horímetro</span>}
-                {veiculo.tipo_km && <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded text-xs">Hodômetro</span>}
-                {veiculo.tipo_tempo && <span className="bg-purple-100 text-purple-700 px-2 py-0.5 rounded text-xs">Tempo</span>}
-                {!veiculo.tipo_hr && !veiculo.tipo_km && !veiculo.tipo_tempo && <span className="text-gray-400">—</span>}
-              </div>
-            </div>
-          </div>
-        </Card>
-
-        {veiculo.observacao && (
-          <Card title="Observação" className="lg:col-span-3">
-            <p className="whitespace-pre-wrap text-gray-700">{veiculo.observacao}</p>
-          </Card>
-        )}
-      </div>
-    </div>
-  );
+function VehicleCostSummary({ veiculo, resumo, mensal, meses, onNavigate }) {
+  const rows = [
+    {label:'Corretivas', value:resumo.corretivas, section:'corretivas', icon:'fa-wrench'},
+    {label:'Preventivas', value:resumo.preventivas, section:'preventivas', icon:'fa-calendar-check'},
+    {label:'Abastecimentos', value:resumo.abastecimentos, section:'abastecimentos', icon:'fa-gas-pump'},
+  ];
+  return <div className="vd-costs"><section className="vd-box"><div className="vd-box-heading"><h3>Valores registrados por categoria</h3><span className="vd-tag">Todo o histórico</span></div><div className="vd-cost-breakdown">{rows.map(row => <button key={row.section} onClick={() => onNavigate(row.section)}><span><i className={`fa-solid ${row.icon}`} aria-hidden="true" />{row.label}</span><strong>{fmtMoney(row.value)}</strong><small>Consultar lançamentos <i className="fa-solid fa-arrow-right" aria-hidden="true" /></small></button>)}</div><p className="vd-cost-note">Valores dos lançamentos cadastrados, incluindo ordens ainda não concluídas. Seguros, impostos e depreciação são consultados em suas seções; estes valores não representam o custo total de propriedade.</p></section>
+    <section className="vd-box"><BarChart title={`Corretivas por mês — ${new Date().getFullYear()}`} labels={meses || []} values={mensal?.data || []} color="#1554be" formatter={fmtMoney} yFormatter={fmtMoneyShort} /><p className="vd-cost-note">Este gráfico apresenta somente os serviços corretivos por data de execução.</p></section>
+    <section className="vd-box"><div className="vd-box-heading"><h3>Valores patrimoniais</h3><button className="vd-text-button" onClick={() => onNavigate('depreciacao')}>Consultar depreciação</button></div><VehicleFacts items={[
+      ['Valor de aquisição', fmtMoney(veiculo.valor_aquisicao)], ['Data de aquisição', veiculo.data_aquisicao ? fmtData(String(veiculo.data_aquisicao).slice(0,10)) : 'Não informada'], ['Valor de mercado cadastrado', fmtMoney(veiculo.valor_mercado)], ['Valor FIPE cadastrado', fmtMoney(veiculo.valor_fipe)], ['Referência FIPE', veiculo.fipe_mes_referencia], ['Valor residual', fmtMoney(veiculo.valor_residual)],
+    ]} /></section>
+  </div>;
 }
 
 /* ============ Componentes auxiliares do TabDetalhes ============ */
@@ -491,7 +250,7 @@ function RowKV({ label, value }) {
   );
 }
 
-/* ----- Timeline horizontal de locações (porta `.htl-*` do legacy) ----- */
+/* ----- Timeline horizontal de movimentações (porta `.htl-*` do legacy) ----- */
 function TimelineLocacoes({ locacoes }) {
   const scrollRef = useRef(null);
   // Ordem decrescente: mais recente primeiro (esquerda → direita)
@@ -515,15 +274,15 @@ function TimelineLocacoes({ locacoes }) {
   if (lista.length === 0) {
     return (
       <div className="bg-gray-50 border rounded-xl p-6 text-center text-gray-500">
-        <h3 className="font-semibold text-gray-700 mb-1">Timeline de Locações</h3>
-        Nenhuma locação registrada para este veículo.
+        <h3 className="font-semibold text-gray-700 mb-1">Timeline de Movimentações</h3>
+        Nenhuma movimentação registrada para este veículo.
       </div>
     );
   }
 
   return (
     <div className="relative bg-gray-50 border rounded-xl p-4 md:p-5">
-      <h3 className="font-bold text-gray-800 mb-3 px-1">Timeline de Locações</h3>
+      <h3 className="font-bold text-gray-800 mb-3 px-1">Timeline de Movimentações</h3>
 
       <button
         type="button"
@@ -1680,7 +1439,7 @@ function ModalCorretiva({ veiculo, manutencao, fornecedores, obras = [], funcion
     quilometragem_nova:    manutencao?.quilometragem_nova ?? '',
     horimetro_atual:       manutencao?.horimetro_atual ?? '',
     horimetro_proximo:     manutencao?.horimetro_proximo ?? '',
-    data_de_execucao:      manutencao?.data_de_execucao?.substring(0, 10) ?? new Date().toISOString().substring(0, 10),
+    data_de_execucao:      manutencao?.data_de_execucao?.substring(0, 10) ?? dataHoraLocal().slice(0, 10),
     data_previsao_termino: manutencao?.data_previsao_termino?.substring(0, 10) ?? '',
     data_conclusao:        manutencao?.data_conclusao?.substring(0, 10) ?? '',
     data_de_vencimento:    manutencao?.data_de_vencimento?.substring(0, 10) ?? '',
@@ -1733,8 +1492,8 @@ function ModalCorretiva({ veiculo, manutencao, fornecedores, obras = [], funcion
           <F label="Fornecedor" name="fornecedor_id" errors={errors}>
             <AutocompleteSelect value={data.fornecedor_id} onChange={(v) => setData('fornecedor_id', v)} options={optFornecedores} placeholder="Buscar fornecedor…" />
           </F>
-          <F label="Obra" name="id_obra" errors={errors}>
-            <AutocompleteSelect value={data.id_obra} onChange={(v) => setData('id_obra', v)} options={optObras} placeholder="Buscar obra…" />
+          <F label="Filial" name="id_obra" errors={errors}>
+            <AutocompleteSelect value={data.id_obra} onChange={(v) => setData('id_obra', v)} options={optObras} placeholder="Buscar filial…" />
           </F>
           <F label="Responsável" name="id_usuario" errors={errors}>
             <AutocompleteSelect value={data.id_usuario} onChange={(v) => setData('id_usuario', v)} options={optFuncionarios} placeholder="Buscar responsável…" />
@@ -3132,6 +2891,7 @@ function TabAbastecimentos({ veiculo, obras = [], funcionarios = [], combustivei
       </div>
 
       {/* KPIs sobre TODO o histórico (não só a página atual) */}
+      {resumo?.emissoes_pendentes > 0 && <p className="mb-4 bg-amber-50 text-amber-800 p-3">CO₂ parcial: {resumo.emissoes_pendentes} abastecimento(s) sem fator ou mistura válida. Não representam emissão zero.</p>}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
         <Kpi label="Total de litros" value={fmtNum(resumo?.total_litros ?? 0, 2)} />
         <Kpi label="Total gasto" value={fmtMoney(resumo?.total_gasto ?? 0)} />
@@ -3180,7 +2940,7 @@ function TabAbastecimentos({ veiculo, obras = [], funcionarios = [], combustivei
                 <td className="px-3 py-2 text-right">{fmtMoney(a.custo_por_litro)}</td>
                 <td className="px-3 py-2 text-right">{fmtMoney(a.custo_por_km)}</td>
                 <td className="px-3 py-2 text-right font-semibold">{fmtMoney(a.valor_total)}</td>
-                <td className="px-3 py-2 text-right text-rise-700">{fmtNum(a.emissao_carbono, 2)} kg</td>
+                <td className="px-3 py-2 text-right text-rise-700">{a.emissao_carbono == null ? 'Pendente' : `${fmtNum(a.emissao_carbono, 2)} kg`}</td>
                 <td className="px-3 py-2 text-right space-x-2 whitespace-nowrap">
                   <button onClick={() => abrirEdit(a)} className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 transition">Editar</button>
                   <button onClick={() => excluir(a)} className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-md hover:bg-red-100 transition">Excluir</button>
@@ -3200,21 +2960,13 @@ function TabAbastecimentos({ veiculo, obras = [], funcionarios = [], combustivei
 }
 
 /* CO₂ por litro de bomba a partir dos fatores da lista (mesma fórmula do back). */
-function co2DoCombustivel(comb, litros) {
-  const q = Number(litros) || 0;
-  const perc = Number(comb?.perc_biogenico) || 0;
-  const fossil = (1 - perc) * (Number(comb?.fator_fossil) || 0) * q;
-  const bio = perc * (Number(comb?.fator_biogenico) || 0) * q;
-  return { fossil, bio };
-}
-
 function ModalAbastecimento({ veiculo, abastecimento, obras = [], funcionarios = [], combustiveis = [], onClose, onSaved }) {
   const editando = !!abastecimento?.id;
   const tipoHr = !!veiculo.tipo_hr;
   const unidade = tipoHr ? 'hr' : 'km';
 
   const { data, setData, post, processing, errors } = useForm({
-    data_abastecimento: abastecimento?.data_abastecimento?.substring(0, 10) ?? new Date().toISOString().substring(0, 10),
+    data_abastecimento: abastecimento?.data_abastecimento?.substring(0, 10) ?? dataHoraLocal().slice(0, 10),
     // Novo: combustível vem da lista. Novo abastecimento herda o padrão do veículo.
     id_combustivel: abastecimento?.id_combustivel ?? (editando ? '' : (veiculo.id_combustivel_padrao ?? '')),
     combustivel:  abastecimento?.combustivel ?? '',
@@ -3246,7 +2998,7 @@ function ModalAbastecimento({ veiculo, abastecimento, obras = [], funcionarios =
     const c = combustiveis.find((x) => String(x.id) === String(id));
     setData((d) => ({ ...d, id_combustivel: id, combustivel: c?.nome ?? d.combustivel }));
   };
-  const co2 = co2DoCombustivel(combSel, data.quantidade);
+  const co2 = emissaoCombustivel(combSel, data.quantidade, data.data_abastecimento);
 
   const submit = (e) => {
     e.preventDefault();
@@ -3281,8 +3033,8 @@ function ModalAbastecimento({ veiculo, abastecimento, obras = [], funcionarios =
         </F>
         <F label="Valor total (R$) *" name="valor_total" type="number" step="0.01" data={data} setData={setData} errors={errors} />
 
-        <F label="Obra" name="id_obra" errors={errors}>
-          <AutocompleteSelect value={data.id_obra} onChange={(v) => setData('id_obra', v)} options={optObras} placeholder="Buscar obra…" />
+        <F label="Filial" name="id_obra" errors={errors}>
+          <AutocompleteSelect value={data.id_obra} onChange={(v) => setData('id_obra', v)} options={optObras} placeholder="Buscar filial…" />
         </F>
         <F label="Responsável" name="id_funcionario" errors={errors}>
           <AutocompleteSelect value={data.id_funcionario} onChange={(v) => setData('id_funcionario', v)} options={optFuncionarios} placeholder="Buscar responsável…" />
@@ -3290,9 +3042,9 @@ function ModalAbastecimento({ veiculo, abastecimento, obras = [], funcionarios =
         <div className="flex flex-col justify-end">
           <label className="block text-xs font-semibold text-gray-700 mb-1 uppercase">CO₂ estimado</label>
           <p className="border border-gray-200 rounded px-3 py-2 bg-emerald-50 text-emerald-800 font-bold">
-            {fmtNum(co2.fossil, 2)} kg <span className="text-xs font-normal text-emerald-600">fóssil</span>
+            {co2 ? fmtNum(co2.fossil, 2) : 'Pendente'} kg <span className="text-xs font-normal text-emerald-600">fóssil</span>
           </p>
-          {co2.bio > 0 && <p className="text-[11px] text-gray-400 mt-0.5">+ {fmtNum(co2.bio, 2)} kg biogênico</p>}
+          {co2?.bio > 0 && <p className="text-[11px] text-gray-400 mt-0.5">+ {fmtNum(co2.bio, 2)} kg biogênico</p>}
         </div>
 
         <ModalFooter onClose={onClose} processing={processing} editando={editando} />
@@ -3378,7 +3130,7 @@ function ModalMedicao({ veiculo, medicao, ultimoNovo = '', obras = [], funcionar
   const unidade = veiculo.tipo_hr ? 'hr' : 'km';
 
   const { data, setData, post, processing, errors } = useForm({
-    data: medicao?.data?.substring(0, 10) ?? new Date().toISOString().substring(0, 10),
+    data: medicao?.data?.substring(0, 10) ?? dataHoraLocal().slice(0, 10),
     anterior: medicao?.anterior ?? (editando ? '' : ultimoNovo),
     novo: medicao?.novo ?? '',
     id_obra: medicao?.id_obra ?? '',
@@ -3406,8 +3158,8 @@ function ModalMedicao({ veiculo, medicao, ultimoNovo = '', obras = [], funcionar
         <F label={`${unidade} anterior`} name="anterior" type="number" data={data} setData={setData} errors={errors} />
         <F label={`${unidade} novo *`} name="novo" type="number" data={data} setData={setData} errors={errors} />
 
-        <F label="Obra" name="id_obra" errors={errors}>
-          <AutocompleteSelect value={data.id_obra} onChange={(v) => setData('id_obra', v)} options={optObras} placeholder="Buscar obra…" />
+        <F label="Filial" name="id_obra" errors={errors}>
+          <AutocompleteSelect value={data.id_obra} onChange={(v) => setData('id_obra', v)} options={optObras} placeholder="Buscar filial…" />
         </F>
         <F label="Responsável" name="id_funcionario" errors={errors}>
           <AutocompleteSelect value={data.id_funcionario} onChange={(v) => setData('id_funcionario', v)} options={optFuncionarios} placeholder="Buscar responsável…" />
@@ -3428,7 +3180,7 @@ const osInp = 'w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:o
 const osLbl = 'block text-[11px] font-semibold text-gray-600 mb-0.5 uppercase';
 
 function ModalOsPreventiva({ veiculo, mode = 'create', ciclo = null, osId = null, medicaoAtual = 0, unidade = 'km', fornecedores = [], obras = [], funcionarios = [], onClose, onSaved }) {
-  const hoje = new Date().toISOString().substring(0, 10);
+  const hoje = dataHoraLocal().slice(0, 10);
   const [carregando, setCarregando] = useState(true);
   const [grupos, setGrupos] = useState([]);          // [{periodo, itens:[{key, id_servico_preventiva, nome_servico, periodo, pendencia}]}]
   const [abertos, setAbertos] = useState({});        // {periodo: bool}
@@ -3584,8 +3336,8 @@ function ModalOsPreventiva({ veiculo, mode = 'create', ciclo = null, osId = null
             <div className="lg:col-span-2 p-5 border-r space-y-3 max-h-[75vh] overflow-y-auto">
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2">
-                  <label className={osLbl}>Obra *</label>
-                  <AutocompleteSelect value={data.id_obra} onChange={(v) => setData('id_obra', v)} options={optObras} placeholder="Buscar obra…" />
+                  <label className={osLbl}>Filial *</label>
+                  <AutocompleteSelect value={data.id_obra} onChange={(v) => setData('id_obra', v)} options={optObras} placeholder="Buscar filial…" />
                   {errors.id_obra && <p className="text-red-600 text-xs mt-0.5">{errors.id_obra}</p>}
                 </div>
                 <div className="col-span-2">
@@ -3816,7 +3568,7 @@ function ModalVerOs({ osId, unidade = 'km', tipoHr = false, onClose }) {
           <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm">
               <Info label="Situação" value={<span className={`px-2 py-0.5 rounded text-xs ${sit.cor}`}>{sit.label}</span>} />
-              <Info label="Obra" value={os.obra?.nome_fantasia ?? '—'} />
+              <Info label="Filial" value={os.obra?.nome_fantasia ?? '—'} />
               <Info label="Fornecedor" value={os.fornecedor?.nome_fantasia ?? '—'} />
               <Info label="Motorista" value={os.motorista?.nome ?? '—'} />
               <Info label="Plano" value={os.preventiva?.nome_preventiva ?? '—'} />

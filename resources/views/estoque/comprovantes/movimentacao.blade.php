@@ -38,7 +38,7 @@
     {{-- Caixas de identificação --}}
     <div class="grid-2">
         <div class="box">
-            <h3>Obra</h3>
+            <h3>Filial</h3>
             <div class="kv"><span class="l">Código</span><span class="v">{{ $mov->obra?->codigo_obra ?? '—' }}</span></div>
             <div class="kv"><span class="l">Nome fantasia</span><span class="v">{{ $mov->obra?->nome_fantasia ?? '—' }}</span></div>
         </div>
@@ -53,7 +53,7 @@
                 <div class="kv">
                     <span class="l">Tipo</span>
                     <span class="v">
-                        {{ $mov->retiranteFuncionario ? 'Funcionário de obra (sem login)' : 'Usuário do sistema' }}
+                        {{ $mov->retiranteFuncionario ? 'Funcionário da filial (sem login)' : 'Usuário do sistema' }}
                     </span>
                 </div>
             @else

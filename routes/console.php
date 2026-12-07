@@ -8,6 +8,9 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+Schedule::command('romaneios:processar-outbox')->everyMinute()->withoutOverlapping();
+Schedule::command('romaneios:alertar-pendencias')->everyThirtyMinutes()->withoutOverlapping();
+
 // Alerta diario de preventivas vencidas (8h da manha, hora de SP)
 Schedule::command('frota:alertar-preventivas')
     ->dailyAt('08:00')

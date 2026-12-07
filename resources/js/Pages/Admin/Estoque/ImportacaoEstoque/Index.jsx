@@ -113,16 +113,8 @@ export default function ImportacaoEstoqueIndex({ importacaoAtiva, ultima, histor
             <Head title="Importação de Estoque" />
 
             <div className="w-full px-4 sm:px-6 lg:px-8 py-8">
-                {flash?.success && (
-                    <div className="mb-4 p-3 rounded border border-emerald-200 bg-emerald-50 text-emerald-800 text-sm">
-                        <i className="fa-solid fa-circle-check mr-1" /> {flash.success}
-                    </div>
-                )}
-                {flash?.error && (
-                    <div className="mb-4 p-3 rounded border border-red-200 bg-red-50 text-red-800 text-sm">
-                        <i className="fa-solid fa-circle-exclamation mr-1" /> {flash.error}
-                    </div>
-                )}
+
+
 
                 {/* Cabeçalho + ação */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -339,7 +331,7 @@ export default function ImportacaoEstoqueIndex({ importacaoAtiva, ultima, histor
                 <div className="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4 text-xs text-blue-900">
                     <p className="font-semibold mb-1"><i className="fa-solid fa-circle-info mr-1" /> Como funciona</p>
                     <ul className="space-y-1 list-disc list-inside">
-                        <li>Importa <strong>categorias, famílias, produtos, marca, unidade e imagens</strong> da Leroy para o estoque <strong>global</strong> (todas as obras/empresas).</li>
+                        <li>Importa <strong>categorias, famílias, produtos, marca, unidade e imagens</strong> da Leroy para o estoque <strong>global</strong> (todas as filiais/empresas).</li>
                         <li>O <strong>preço</strong> entra como <strong>referência</strong> (somente consulta — campo travado no produto).</li>
                         <li>SKU único global (<code className="bg-white px-1 rounded">LM-&#123;id&#125;</code>) → sem duplicação por empresa; re-importar atualiza, não duplica.</li>
                         <li>Depois de importado, o produto fica <strong>movimentável</strong> (entrada/saída/requisição).</li>

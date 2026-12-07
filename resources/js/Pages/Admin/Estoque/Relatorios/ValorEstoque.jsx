@@ -30,7 +30,7 @@ export default function ValorEstoque({ linhas, totais, agruparPor, obras, catego
                         <h1 className="text-2xl font-bold">Valor de estoque</h1>
                         <p className="text-sm text-gray-500">
                             Snapshot atual: soma de (quantidade × preço médio ponderado).
-                            Agrupado por <strong>{agruparPor === 'obra' ? 'obra' : 'categoria'}</strong>.
+                            Agrupado por <strong>{agruparPor === 'obra' ? 'filial' : 'categoria'}</strong>.
                         </p>
                     </div>
                     <Link href={route('admin.estoque.relatorios.hub')}
@@ -45,12 +45,12 @@ export default function ValorEstoque({ linhas, totais, agruparPor, obras, catego
                             onChange={(e) => setF({ ...f, agrupar_por: e.target.value })}
                             className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
                         >
-                            <option value="obra">Obra</option>
+                            <option value="obra">Filial</option>
                             <option value="categoria">Categoria</option>
                         </select>
                     </div>
                     <div>
-                        <label className="block text-[11px] text-gray-500 mb-1">Obra (filtro)</label>
+                        <label className="block text-[11px] text-gray-500 mb-1">Filial (filtro)</label>
                         <select
                             value={f.obra_id} onChange={(e) => setF({ ...f, obra_id: e.target.value })}
                             className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
@@ -79,7 +79,7 @@ export default function ValorEstoque({ linhas, totais, agruparPor, obras, catego
                 {/* KPIs */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
                     <KpiCard label="Produtos com saldo" value={totais.produtos_count} />
-                    <KpiCard label="Obras com estoque" value={totais.obras_count} />
+                    <KpiCard label="Filiais com estoque" value={totais.obras_count} />
                     <KpiCard label="Qtd total" value={numero(totais.qtd_total)} />
                     <KpiCard label="Valor total em estoque" value={moeda(totais.valor_total)} destaque />
                 </div>
@@ -88,7 +88,7 @@ export default function ValorEstoque({ linhas, totais, agruparPor, obras, catego
                     <table className="w-full text-xs">
                         <thead className="bg-gray-50 text-left font-semibold text-gray-700">
                             <tr>
-                                <th className="px-4 py-2">{agruparPor === 'obra' ? 'Obra' : 'Categoria'}</th>
+                                <th className="px-4 py-2">{agruparPor === 'obra' ? 'Filial' : 'Categoria'}</th>
                                 <th className="px-4 py-2 text-right">Produtos</th>
                                 <th className="px-4 py-2 text-right">Qtd total</th>
                                 <th className="px-4 py-2 text-right">Valor</th>
@@ -109,7 +109,7 @@ export default function ValorEstoque({ linhas, totais, agruparPor, obras, catego
                                     <td className="px-4 py-2">
                                         {agruparPor === 'obra' ? (
                                             <>
-                                                <div className="font-medium text-gray-900">{l.codigo_obra || `Obra #${l.obra_id}`}</div>
+                                                <div className="font-medium text-gray-900">{l.codigo_obra || `Filial #${l.obra_id}`}</div>
                                                 <div className="text-[11px] text-gray-400 truncate max-w-[200px]">{l.nome_fantasia}</div>
                                             </>
                                         ) : (

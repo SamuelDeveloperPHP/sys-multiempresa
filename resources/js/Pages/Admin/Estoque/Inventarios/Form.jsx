@@ -16,7 +16,7 @@ export default function InventarioForm({ obras }) {
 
     const submit = (e) => {
         e.preventDefault();
-        if (!confirm('Abrir inventário e gerar snapshot do saldo atual?\nEnquanto estiver aberto, novas movimentações na obra podem causar divergências.')) return;
+        if (!confirm('Abrir inventário e gerar snapshot do saldo atual?\nEnquanto estiver aberto, novas movimentações na filial podem causar divergências.')) return;
         post(route('admin.estoque.inventarios.store'));
     };
 
@@ -37,7 +37,7 @@ export default function InventarioForm({ obras }) {
 
                 <form onSubmit={submit} className="bg-white rounded-lg border p-5 space-y-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <Field label="Obra *" error={errors.obra_id} hint="Não é permitido haver 2 inventários abertos na mesma obra">
+                        <Field label="Filial *" error={errors.obra_id} hint="Não é permitido haver 2 inventários abertos na mesma filial">
                             <select
                                 value={data.obra_id}
                                 onChange={(e) => setData('obra_id', e.target.value)}
@@ -80,7 +80,7 @@ export default function InventarioForm({ obras }) {
                             />
                             <div>
                                 <p className="text-sm font-medium text-gray-700">
-                                    Incluir apenas produtos COM saldo na obra
+                                    Incluir apenas produtos COM saldo na filial
                                 </p>
                                 <p className="text-xs text-gray-500">
                                     Recomendado para inventários rápidos. Desmarque se quiser fazer contagem

@@ -30,6 +30,7 @@ class FuncionarioController extends Controller
 {
     public function index(Request $request)
     {
+        $branch = \App\Support\BranchFilter::value($request, 'filial_id');
         try {
             $query = Funcionario::with(['obra', 'funcao', 'setor']);
 
@@ -50,6 +51,7 @@ class FuncionarioController extends Controller
             if ($companyId = $request->input('company_id')) {
                 $query->where('company_id', $companyId);
             }
+            \App\Support\BranchFilter::apply($query, 'id_obra', $branch);
 
             $perPage = (int) $request->input('per_page', 20);
             if (! in_array($perPage, [20, 25, 50, 100], true)) {
@@ -61,13 +63,14 @@ class FuncionarioController extends Controller
                 ->paginate($perPage)
                 ->withQueryString();
 
-            $companies = Company::orderBy('name')->get();
+            $companies = $request->user()->companies()->where('companies.is_active', true)->orderBy('name')->get();
 
             return Inertia::render('Admin/Funcionarios/Index', [
                 'funcionarios' => $funcionarios,
                 'companies'    => $companies,
+                'filiais'      => Obra::orderBy('nome_fantasia')->get(['id', 'nome_fantasia']),
                 'filters'      => array_merge(
-                    $request->only(['q', 'company_id', 'per_page']),
+                    $request->only(['q', 'company_id', 'per_page', 'filial_id']),
                     ['status' => $status]
                 ),
                 'can'          => $this->abilitiesForCurrentUser('funcionarios'),
@@ -493,10 +496,10 @@ class FuncionarioController extends Controller
         } catch (Throwable $e) {
             DB::rollBack();
             Log::error('Erro ao cadastrar funcionario', [
-                'dados' => $request->all(),
+                'dados' => \App\Support\AuditRecorder::sanitize($request->except(['image', 'foto', 'anexos'])),
                 'msg' => $e->getMessage(),
             ]);
-            return back()->withInput()->withErrors(['error' => 'Falha ao cadastrar funcionário: ' . $e->getMessage()]);
+            return back()->withInput($request->except(['password', 'password_confirmation', 'user_password', 'user_password_confirmation']))->withErrors(['error' => 'Não foi possível cadastrar o funcionário. Confira os dados e tente novamente.']);
         }
     }
 
@@ -639,10 +642,10 @@ class FuncionarioController extends Controller
         } catch (Throwable $e) {
             DB::rollBack();
             Log::error('Erro ao atualizar funcionario', [
-                'dados' => $request->all(),
+                'dados' => \App\Support\AuditRecorder::sanitize($request->except(['image', 'foto', 'anexos'])),
                 'msg' => $e->getMessage(),
             ]);
-            return back()->withInput()->withErrors(['error' => 'Falha ao atualizar funcionário.']);
+            return back()->withInput($request->except(['password', 'password_confirmation', 'user_password', 'user_password_confirmation']))->withErrors(['error' => 'Falha ao atualizar funcionário.']);
         }
     }
 
@@ -716,7 +719,10 @@ class FuncionarioController extends Controller
                 'funcionario_id' => $funcionario->id,
                 'msg' => $e->getMessage(),
             ]);
-            return back()->withErrors(['error' => 'Falha ao salvar foto: ' . $e->getMessage()]);
+            if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface || $e instanceof \Illuminate\Validation\ValidationException) {
+                throw $e;
+            }
+            return back()->withErrors(['error' => 'Não foi possível salvar a foto. Tente novamente em instantes.']);
         }
     }
 

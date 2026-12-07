@@ -31,7 +31,7 @@ const MAX_ITEMS_PER_SYNC = 30; // orçamento de execução do evento é limitado
 
 self.addEventListener('sync', (event) => {
     const scope = event.tag.slice(BACKGROUND_SYNC_TAG.length + 1);
-    if (event.tag.startsWith(BACKGROUND_SYNC_TAG + ':') && /^[1-9]\d*:[1-9]\d*$/.test(scope)) {
+    if (event.tag.startsWith(BACKGROUND_SYNC_TAG + ':') && /^[1-9]\d*:[1-9]\d*(?::[1-9]\d*)?$/.test(scope)) {
         event.waitUntil(processPendingQueue(scope));
     }
 });
@@ -61,7 +61,7 @@ self.mobileSessionScope = async function () {
             req.onerror = () => reject(req.error);
         });
         if (session?.user_id && session.company_id && Date.parse(session.expires_at) > Date.now()) {
-            return session.user_id + ':' + session.company_id;
+            return session.user_id + ':' + session.company_id + (session.branch_id ? ':' + session.branch_id : '');
         }
     } catch { /* Sem sessão válida, não reutilizar dados autenticados. */ }
     finally { auth?.close(); }

@@ -44,8 +44,8 @@ class ObraController extends Controller
                 'filters' => $filters,
             ]);
         } catch (\Throwable $e) {
-            Log::error('Erro ao listar obras', ['error' => $e->getMessage()]);
-            return redirect()->back()->withErrors(['error' => 'Erro ao carregar obras.']);
+            Log::error('Erro ao listar filiais', ['error' => $e->getMessage()]);
+            return redirect()->back()->withErrors(['error' => 'Erro ao carregar filiais.']);
         }
     }
 
@@ -80,7 +80,7 @@ class ObraController extends Controller
         ]);
 
         return redirect()->route('admin.obras.index')
-            ->with('message', 'Obra criada com sucesso.');
+            ->with('message', 'Filial criada com sucesso.');
     }
 
     // ----------------------------------------------------------------
@@ -126,7 +126,7 @@ class ObraController extends Controller
         $obra->update($validated);
 
         return redirect()->route('admin.obras.index')
-            ->with('message', 'Obra atualizada com sucesso.');
+            ->with('message', 'Filial atualizada com sucesso.');
     }
 
     // ----------------------------------------------------------------
@@ -139,7 +139,7 @@ class ObraController extends Controller
         $obra->delete();
 
         return redirect()->route('admin.obras.index')
-            ->with('message', 'Obra removida com sucesso.');
+            ->with('message', 'Filial removida com sucesso.');
     }
 
     // ----------------------------------------------------------------
@@ -171,7 +171,7 @@ class ObraController extends Controller
             $request->user_id => ['role' => $request->role],
         ]);
 
-        return back()->with('message', 'Usuário vinculado à obra.');
+        return back()->with('message', 'Usuário vinculado à filial.');
     }
 
     public function detachUser(Request $request, Obra $obra, User $user)
@@ -180,7 +180,7 @@ class ObraController extends Controller
 
         $obra->users()->detach($user->id);
 
-        return back()->with('message', 'Usuário removido da obra.');
+        return back()->with('message', 'Usuário removido da filial.');
     }
 
     // ----------------------------------------------------------------

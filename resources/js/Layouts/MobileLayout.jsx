@@ -10,6 +10,7 @@
 import { Link, usePage, router } from '@inertiajs/react';
 import { useContext, useState, useEffect } from 'react';
 import { GrantedModules } from '@/offline/MobileContext';
+import ActiveContextSelector from '@/Components/ActiveContextSelector';
 import { allows } from '@/offline/modulePermissions';
 import OnlineIndicator from '@/Components/Mobile/OnlineIndicator';
 import NetworkStatusBar from '@/Components/Mobile/NetworkStatusBar';
@@ -22,6 +23,7 @@ import { warmupMobileCache } from '@/offline/warmupCache';
 import { setAuthMarker } from '@/offline/authMarker';
 import { ensurePersistentStorage } from '@/offline/offlineAuth';
 import { logoutSafely } from '@/offline/logout';
+import RomaneioInboxLink from '@/Components/Mobile/RomaneioInboxLink';
 
 export default function MobileLayout({ header, backUrl, children, hideBottomNav = false }) {
     const grants = useContext(GrantedModules);
@@ -75,6 +77,7 @@ export default function MobileLayout({ header, backUrl, children, hideBottomNav 
                         <i className="fa-solid fa-bars" />
                     </button>
                 </div>
+                <div className="px-3 pb-2"><ActiveContextSelector className="w-full" /></div>
             </header>
 
             {/* ============= BANNER DE STATUS DE REDE ============= */}
@@ -88,6 +91,7 @@ export default function MobileLayout({ header, backUrl, children, hideBottomNav 
 
             {/* ============= MAIN ============= */}
             <main className="flex-1 overflow-y-auto pb-20">
+                {allows(grants, 'frota.romaneios-recebimentos', 'list') && <div className="px-4 pt-4"><RomaneioInboxLink /></div>}
                 {children}
             </main>
 

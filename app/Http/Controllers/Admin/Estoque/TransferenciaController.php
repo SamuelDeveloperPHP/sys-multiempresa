@@ -87,7 +87,7 @@ class TransferenciaController extends Controller
             'data_movimento'  => ['required', 'date', 'before_or_equal:today'],
             'observacao'      => ['nullable', 'string', 'max:1000'],
         ], [
-            'obra_destino_id.different' => 'A obra de destino deve ser diferente da origem.',
+            'obra_destino_id.different' => 'A filial de destino deve ser diferente da origem.',
         ]);
 
         $produto = Produto::findOrFail($data['produto_id']);
@@ -115,7 +115,7 @@ class TransferenciaController extends Controller
 
                 if (!$loteOrigem) {
                     throw ValidationException::withMessages([
-                        'lote_id' => 'O lote selecionado não pertence ao produto e à obra de origem.',
+                        'lote_id' => 'O lote selecionado não pertence ao produto e à filial de origem.',
                     ]);
                 }
                 if ((float) $loteOrigem->quantidade_atual < (float) $data['quantidade']) {
@@ -138,7 +138,7 @@ class TransferenciaController extends Controller
                 if ((float) $saldo < (float) $data['quantidade']) {
                     throw ValidationException::withMessages([
                         'quantidade' => sprintf(
-                            'Saldo insuficiente na obra de origem. Disponível: %s.',
+                            'Saldo insuficiente na filial de origem. Disponível: %s.',
                             number_format((float) $saldo, 3, ',', '.')
                         ),
                     ]);

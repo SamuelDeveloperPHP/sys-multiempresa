@@ -30,7 +30,7 @@
     {{-- Identificação --}}
     <div class="grid-2">
         <div class="box">
-            <h3>Obra</h3>
+            <h3>Filial</h3>
             <div class="kv"><span class="l">Código</span><span class="v">{{ $obra?->codigo_obra ?? '—' }}</span></div>
             <div class="kv"><span class="l">Nome fantasia</span><span class="v">{{ $obra?->nome_fantasia ?? '—' }}</span></div>
         </div>
@@ -41,7 +41,7 @@
                 <div class="kv"><span class="l">Nome</span><span class="v">{{ $retirante->nome }}</span></div>
                 <div class="kv"><span class="l">Matrícula</span><span class="v">{{ $retirante->matricula ?? '—' }}</span></div>
                 <div class="kv"><span class="l">CPF</span><span class="v">{{ $retirante->cpf ?? '—' }}</span></div>
-                <div class="kv"><span class="l">Tipo</span><span class="v">Funcionário de obra (sem login)</span></div>
+                <div class="kv"><span class="l">Tipo</span><span class="v">Funcionário de filial (sem login)</span></div>
             @elseif ($retiranteUser)
                 <div class="kv"><span class="l">Nome</span><span class="v">{{ $retiranteUser->name }}</span></div>
                 <div class="kv"><span class="l">E-mail</span><span class="v">{{ $retiranteUser->email }}</span></div>

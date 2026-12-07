@@ -5,6 +5,8 @@ const tables = {
     abastecimentos: 'frota.abastecimentos',
     diario_bordo: 'frota.diario',
     checklist_servicos: 'frota.checklist-execucoes',
+    romaneio_recebimentos: 'frota.romaneios-recebimentos',
+    romaneio_acoes: 'frota.romaneios-recebimentos',
 };
 
 export function allows(grants, slug, ability) {
@@ -21,7 +23,7 @@ export function allowsPage(grants, component) {
     if (!Array.isArray(grants)) return false;
     if (component.startsWith('Mobile/Perfil/')) return true;
     if (component === 'Mobile/Dashboard/Index') {
-        return Object.values(tables).every(slug => allows(grants, slug, 'list'));
+        return ['frota.abastecimentos', 'frota.diario', 'frota.checklist-execucoes'].every(slug => allows(grants, slug, 'list'));
     }
 
     const segments = component.split('/');
@@ -30,6 +32,7 @@ export function allowsPage(grants, component) {
         Veiculos: 'veiculos', Abastecimento: 'abastecimentos', Abastecimentos: 'abastecimentos',
         DiarioBordo: 'diario', Checklists: 'checklist-execucoes', ChecklistFrota: 'checklists',
         Servicos: 'checklist-execucoes', Locacoes: 'locacoes',
+        Romaneios: 'romaneios-recebimentos',
     }[segments.at(-2)];
     if (!action || !module || !allows(grants, 'frota.' + module, action)) return false;
     if (segments.includes('ChecklistFrota') && action === 'list' && !allows(grants, tables.checklist_servicos, 'list')) return false;

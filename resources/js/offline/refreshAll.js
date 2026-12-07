@@ -17,6 +17,7 @@ import { syncAllRecent as pullAbastecimentos } from './repositories/abasteciment
 import { syncAllRecent as pullDiario } from './repositories/diarioBordoRepo';
 import { syncChecklists, syncAllRecentServicos } from './repositories/checklistsRepo';
 import { syncAllRecent as pullLocacoes } from './repositories/locacoesRepo';
+import { downloadRomaneios } from './repositories/romaneiosRepo';
 
 export async function refreshAll(onProgress = null) {
     const etapas = [
@@ -26,6 +27,7 @@ export async function refreshAll(onProgress = null) {
         ['Checklists', syncChecklists],
         ['Checklists (histórico)', syncAllRecentServicos],
         ['Locações', pullLocacoes],
+        ['Romaneios', downloadRomaneios],
     ];
 
     let ok = 0;

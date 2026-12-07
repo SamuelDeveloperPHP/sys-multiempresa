@@ -68,7 +68,7 @@ class SaldoController extends Controller
     {
         $companyId = CompanyContext::current()?->id;
         $filtros   = $this->normalizarFiltros($request);
-        abort_if(!$filtros['obra_id'], 422, 'Selecione uma obra antes de exportar.');
+        abort_if(!$filtros['obra_id'], 422, 'Selecione uma filial antes de exportar.');
 
         [$itens] = $this->montarConsulta($filtros, $companyId, $paginar = false);
 
@@ -230,7 +230,7 @@ class SaldoController extends Controller
     protected function normalizarFiltros(Request $request): array
     {
         return [
-            'obra_id'         => $request->input('obra_id'),
+            'obra_id'         => \App\Support\OperationalContext::branch() ?? $request->input('obra_id'),
             'categoria_id'    => $request->input('categoria_id'),
             'q'               => trim((string) $request->input('q', '')),
             'situacao'        => $request->input('situacao', 'todos'),

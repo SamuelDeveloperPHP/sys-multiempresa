@@ -70,12 +70,12 @@ export function FiltrosCard({ rota, obras, filtros, extras = null, mostrarObra =
                 </div>
                 {mostrarObra && (
                     <div className="md:col-span-2">
-                        <label className="block text-[11px] text-gray-500 mb-1">Obra</label>
+                        <label className="block text-[11px] text-gray-500 mb-1">Filial</label>
                         <select
                             value={f.obra_id} onChange={(e) => setF({ ...f, obra_id: e.target.value })}
                             className="w-full border border-gray-300 rounded px-3 py-2 text-sm"
                         >
-                            <option value="">Todas as obras</option>
+                            <option value="">Todas as filiais</option>
                             {obras.map((o) => (
                                 <option key={o.id} value={o.id}>{o.codigo_obra} — {o.nome_fantasia}</option>
                             ))}

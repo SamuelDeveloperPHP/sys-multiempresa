@@ -74,7 +74,7 @@ class TwoFactorAuthenticationTest extends TestCase
 
         $this->post(route('profile.2fa.enable'), [
             'code' => (new Google2FA())->getCurrentOtp($secret),
-        ])->assertRedirect(route('profile.edit'));
+        ])->assertRedirect(route('dashboard'));
 
         $user->refresh();
         $this->assertTrue($user->google2fa_enabled);

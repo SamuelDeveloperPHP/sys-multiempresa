@@ -28,6 +28,8 @@ Route::get('/evidencias-frota/{tipo}/{nome}/{execucao?}', \App\Http\Controllers\
     ->where('nome', 'priv-[a-f0-9-]{36}\.(?:jpeg|png|webp)')->whereNumber('execucao')->name('frota.evidencia');
 
 Route::middleware(['auth', 'mobile.access', 'company'])->prefix('mobile')->name('mobile.')->group(function () {
+    Route::get('/romaneios', [\App\Http\Controllers\Mobile\RomaneioController::class, 'page'])->middleware(FleetModuleAccess::class.':frota.romaneios-recebimentos,list')->name('romaneios.index');
+    Route::get('/romaneios/{versao}/pdf', [\App\Http\Controllers\Mobile\RomaneioController::class, 'pdf'])->middleware(FleetModuleAccess::class.':frota.romaneios-recebimentos,view')->name('romaneios.pdf');
 
     // Dashboard
     Route::get('/dashboard', [PagesController::class, 'dashboardMobile'])->name('dashboard');
@@ -71,6 +73,10 @@ Route::middleware(['auth', 'mobile.access', 'company'])->prefix('mobile')->name(
 
 // =============== API JSON (consumida pelo Dexie) ===============
 Route::middleware(['auth', 'mobile.access', 'company', 'throttle:120,1'])->prefix('api/mobile')->name('mobile.api.')->group(function () {
+    Route::get('/romaneios', [\App\Http\Controllers\Mobile\RomaneioController::class, 'index'])->middleware(FleetModuleAccess::class.':frota.romaneios-recebimentos,list')->name('romaneios.index');
+    Route::post('/romaneios/{versao}/receber', [\App\Http\Controllers\Mobile\RomaneioController::class, 'receive'])->middleware(FleetModuleAccess::class.':frota.romaneios-recebimentos,create')->name('romaneios.receive');
+    Route::post('/romaneios/{versao}/visualizar', [\App\Http\Controllers\Mobile\RomaneioController::class, 'action'])->defaults('acao', 'visualizar')->middleware(FleetModuleAccess::class.':frota.romaneios-recebimentos,view')->name('romaneios.viewed');
+    Route::post('/romaneios/{versao}/acoes/{acao}', [\App\Http\Controllers\Mobile\RomaneioController::class, 'action'])->whereIn('acao', ['iniciar', 'conferir', 'concluir'])->middleware(FleetModuleAccess::class.':frota.romaneios-recebimentos,edit')->name('romaneios.action');
 
     Route::get('/permissions', fn () => response()->json(request()->user()->grantedModules(\App\Helpers\CompanyContext::id()))->header('Cache-Control', 'private, no-store'));
 

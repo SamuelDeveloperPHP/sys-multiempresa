@@ -1,0 +1,136 @@
+.vehicle-detail { max-width: 1520px; margin: 0 auto; padding: 24px; min-width: 0; }
+.vd-back { display: inline-flex; align-items: center; gap: 9px; color: #526d8c; font-size: 15px; margin-bottom: 16px; }
+.vd-back:hover, .vd-text-button:hover { color: #10449e; text-decoration: underline; }
+.vd-header { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-bottom: 22px; }
+.vd-title-line { display: flex; flex-wrap: wrap; align-items: center; gap: 13px; }
+.fleet-records .vehicle-detail h1 { font-size: 30px; margin: 0; letter-spacing: -.6px; }
+.vd-header p { color: #5e7594; font-size: 16px; margin: 6px 0 0; }
+.vd-header-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.vd-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 10px 14px; border: 1px solid #d4e0ef; border-radius: 7px; color: #294b72; background: #fff; font-size: 15px; font-weight: 600; }
+.vd-button:hover { background: #edf4ff; }
+.vd-button.vd-primary { color: white; background: #1554be; border-color: #1554be; }
+.vd-button.vd-primary:hover { background: #10449e; }
+.vd-tag { display: inline-flex; align-items: center; border-radius: 5px; padding: 4px 9px; background: #edf2f8; color: #526d8c; font-size: 14px; font-weight: 600; }
+.vd-tag.vd-tag-green { background: #e6f6f0; color: #007661; }
+.vd-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 24px; background: #fff; border: 1px solid #dce6f4; border-radius: 9px; }
+.vd-summary > div, .vd-summary > button { display: flex; flex-direction: column; align-items: flex-start; padding: 17px 20px; text-align: left; min-width: 0; }
+.vd-summary > * + * { border-left: 1px solid #e5ecf5; }
+.vd-summary > button:hover { background: #f7faff; }
+.vd-summary span { display: flex; align-items: center; gap: 9px; color: #5e7594; font-size: 14px; }
+.vd-summary span i { color: #7191ba; }
+.vd-summary strong { color: #17324d; font-size: 19px; font-weight: 600; margin-top: 7px; overflow-wrap: anywhere; line-height: 1.4; }
+.vd-summary small { font-size: 14px; color: #627a98; margin-top: 5px; line-height: 1.4; }
+.vd-summary .vd-summary-alert { background: #fff5ec; }
+.vd-summary-alert strong { color: #a65015; }
+.vd-areas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 5px; border: 1px solid #dce6f4; border-radius: 9px; background: #eaf0f8; margin-bottom: 22px; }
+.vd-areas button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 49px; padding: 10px; border-radius: 6px; color: #5e7594; font-size: 16px; font-weight: 600; }
+.vd-areas button[aria-selected=true] { color: #1554be; background: #fff; box-shadow: 0 1px 3px #17324d14; }
+.vd-areas button:hover { color: #1554be; }
+.vehicle-detail button:focus-visible, .vehicle-detail a:focus-visible, .vd-table-scroll:focus-visible { outline: 3px solid #4d8bda; outline-offset: 3px; }
+.vd-workspace { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; align-items: start; }
+.vd-section-menu { position: sticky; top: 16px; min-width: 0; }
+.vd-section-menu > p { font-size: 14px; color: #627a98; margin: 1px 12px 12px; }
+.vd-section-menu nav { display: grid; gap: 5px; }
+.vd-section-menu button { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; min-height: 46px; border: 1px solid transparent; padding: 11px 12px; border-radius: 6px; color: #526d8c; font-size: 15px; line-height: 1.45; }
+.vd-section-menu button > i:first-child { width: 18px; flex-shrink: 0; text-align: center; color: #7191ba; }
+.vd-section-menu button > i:last-child:not(:first-child) { font-size: 10px; margin-left: auto; }
+.vd-section-menu button[aria-current=page] { color: #1554be; background: #fff; border-color: #d4e1f5; font-weight: 600; }
+.vd-section-menu button:hover { background: #edf4ff; }
+.vd-content { min-width: 0; }
+.vehicle-detail .vd-content table { background-color: #fff; }
+.vehicle-detail .vd-content thead, .vehicle-detail .vd-content th { background-color: #f7faff; }
+.vehicle-detail .vd-content tbody { background-color: #fff; }
+.vehicle-detail .vd-content tbody > tr:hover { background-color: #edf4ff; }
+.vd-content-heading { margin-bottom: 20px; }
+.fleet-records .vehicle-detail h2 { font-size: 24px; margin: 0; }
+.vd-content-heading p { font-size: 15px; line-height: 1.6; margin-top: 5px; color: #627a98; }
+.vd-overview { display: grid; grid-template-columns: minmax(240px, .8fr) minmax(0, 1.4fr); gap: 20px; align-items: stretch; }
+.vd-box, .vd-identity { background: #fff; border: 1px solid #dce6f4; border-radius: 9px; min-width: 0; }
+.vd-box { padding: 22px; }
+.fleet-records .vehicle-detail .vd-box h3, .fleet-records .vehicle-detail .vd-identity h3 { font-size: 18px; line-height: 1.45; font-weight: 600; margin: 0 0 18px; }
+.vd-box-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.fleet-records .vehicle-detail .vd-box-heading h3 { margin-bottom: 0; }
+.vd-identity { display: flex; flex-direction: column; overflow: hidden; }
+.vd-photo { background: #f4f8fe; aspect-ratio: 16 / 10; display: grid; place-items: center; }
+.vd-photo img { width: 100%; height: 100%; max-height: 240px; object-fit: contain; }
+.vd-photo-empty { display: grid; gap: 14px; text-align: center; color: #7191ba; font-size: 14px; }
+.vd-photo-empty i { font-size: 42px; color: #9ab1ce; }
+.vd-identity-heading { padding: 18px 20px 5px; }
+.fleet-records .vehicle-detail .vd-identity-heading h3 { margin-bottom: 5px; }
+.vd-identity-heading p { color: #627a98; font-size: 14px; }
+.vd-text-button { display: inline-flex; align-items: center; gap: 10px; color: #1554be; font-size: 14px; font-weight: 600; text-align: left; }
+.vd-identity > .vd-text-button { padding: 12px 20px 20px; margin-top: auto; }
+.vd-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; margin: 0; }
+.vd-facts dt { color: #627a98; font-size: 14px; line-height: 1.45; }
+.vd-facts dd { color: #294b72; font-size: 16px; line-height: 1.5; margin: 6px 0 0; overflow-wrap: anywhere; }
+.vd-box > .vd-text-button { margin-top: 23px; }
+.vd-shortcuts { display: grid; }
+.vd-shortcuts > button, .vd-shortcuts > a { display: flex; align-items: center; gap: 12px; text-align: left; padding: 13px 0; border-bottom: 1px solid #edf2f8; }
+.vd-shortcuts > :last-child { border-bottom: 0; padding-bottom: 0; }
+.vd-shortcuts > :first-child { padding-top: 0; }
+.vd-shortcuts > * > i:first-child { color: #1554be; width: 20px; text-align: center; }
+.vd-shortcuts > * > i:last-child { font-size: 11px; color: #9ab1ce; margin-left: auto; }
+.vd-shortcuts span { color: #294b72; font-size: 15px; }
+.vd-shortcuts small { display: block; color: #627a98; font-size: 14px; margin-top: 3px; }
+.vd-shortcuts button:hover span, .vd-shortcuts a:hover span { color: #1554be; }
+.vd-full { grid-column: 1 / -1; }
+.vd-observations { font-size: 16px; color: #526d8c; white-space: pre-wrap; overflow-wrap: anywhere; }
+.vd-costs { display: grid; gap: 20px; }
+.vd-cost-breakdown { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid #e5ecf5; border-bottom: 1px solid #e5ecf5; }
+.vd-cost-breakdown button { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; text-align: left; padding: 22px 16px; min-width: 0; }
+.vd-cost-breakdown button + button { border-left: 1px solid #e5ecf5; }
+.vd-cost-breakdown span { color: #627a98; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.vd-cost-breakdown strong { color: #17324d; font-size: clamp(18px, 1.7vw, 25px); font-weight: 600; overflow-wrap: anywhere; }
+.vd-cost-breakdown small { color: #1554be; font-size: 14px; }
+.vd-cost-breakdown button:hover { background: #f7faff; }
+.vd-cost-note { font-size: 14px; color: #627a98; line-height: 1.65; margin-top: 16px; }
+.vd-table-scroll { overflow-x: auto; }
+.vd-table-scroll table { width: 100%; border-collapse: collapse; text-align: left; min-width: 650px; }
+.vd-table-scroll th, .vd-table-scroll td { padding: 13px 14px; border-bottom: 1px solid #e5ecf5; font-size: 15px; }
+.vd-pagination { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-top: 17px; color: #627a98; font-size: 14px; }
+.vd-pagination > div { display: flex; gap: 12px; align-items: center; }
+.vd-pagination button { border: 1px solid #d4e0ef; padding: 7px 12px; border-radius: 6px; }
+.vd-pagination button:disabled { opacity: .45; cursor: default; }
+@media (max-width: 1200px) {
+    .vd-header { align-items: flex-start; }
+    .vd-header-actions { justify-content: flex-end; }
+    .vd-workspace { grid-template-columns: 185px minmax(0, 1fr); gap: 18px; }
+    .vd-overview { grid-template-columns: minmax(0, 1fr); }
+    .vd-identity { display: grid; grid-template-columns: 200px minmax(0, 1fr); }
+    .vd-photo { grid-row: span 2; }
+    .vd-identity > .vd-text-button { margin-top: 0; align-self: end; }
+    .vd-summary > div, .vd-summary > button { padding: 15px; }
+}
+@media (max-width: 900px) {
+    .vd-workspace { grid-template-columns: minmax(0, 1fr); }
+    .vd-section-menu { position: static; }
+    .vd-section-menu > p { display: none; }
+    .vd-section-menu nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .vd-section-menu button { background: #f0f5fc; font-size: 14px; }
+    .vd-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .vd-summary > :nth-child(3) { border-left: 0; }
+    .vd-summary > :nth-child(n+3) { border-top: 1px solid #e5ecf5; }
+}
+@media (max-width: 600px) {
+    .vehicle-detail { padding: 18px 14px; }
+    .vd-header { display: block; }
+    .vd-header-actions { justify-content: flex-start; margin-top: 16px; }
+    .vd-header-actions > * { flex: 1; font-size: 14px; padding: 9px; }
+    .vd-areas { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .vd-summary { margin-bottom: 18px; }
+    .vd-summary > div, .vd-summary > button { padding: 13px 12px; }
+    .vd-summary strong { font-size: 17px; }
+    .vd-section-menu nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .vd-section-menu button { padding: 10px; gap: 7px; }
+    .vd-box { padding: 18px; }
+    .vd-identity { display: flex; }
+    .vd-photo { aspect-ratio: 16 / 8; }
+    .vd-facts { gap: 19px 15px; }
+    .vd-cost-breakdown { grid-template-columns: minmax(0, 1fr); }
+    .vd-cost-breakdown button { padding: 16px 0; }
+    .vd-cost-breakdown button + button { border-left: 0; border-top: 1px solid #e5ecf5; }
+    .vd-pagination > div { flex-wrap: wrap; }
+    .vd-content .flex.items-center.justify-between, .vd-content .flex.items-center.gap-2 { flex-wrap: wrap; gap: 12px; }
+    .vd-content .relative { max-width: 100%; }
+    .vd-content input[type=search] { max-width: 100%; }
+}

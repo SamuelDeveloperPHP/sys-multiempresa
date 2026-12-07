@@ -72,7 +72,7 @@ export default function Dashboard() {
                                 <tr className="hover:bg-gray-50/50 transition-colors">
                                     <td className="px-6 py-4">
                                         <div className="font-medium text-gray-900">#TK-1048</div>
-                                        <div className="text-gray-500 mt-1">Acesso negado ao escopo da Obra Centro</div>
+                                        <div className="text-gray-500 mt-1">Acesso negado ao escopo da Filial Centro</div>
                                     </td>
                                     <td className="px-6 py-4">
                                         <span className="inline-flex items-center px-2.5 py-1 text-xs font-medium bg-green-50 text-green-700 rounded-full">Resolvido</span>

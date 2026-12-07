@@ -197,6 +197,7 @@ class UserController extends Controller
             });
 
             return Inertia::render('Admin/Users/Create', [
+                ...app(\App\Services\UserBranchAccess::class)->form(auth()->user(), $companies->pluck('id')->all(), null, $this->localCompany()),
                 'assignableTypes' => $this->assignableTypes(),
                 'companies'      => $companies,
                 'groupedModules' => $groupedModules,
@@ -250,6 +251,7 @@ class UserController extends Controller
                 ->keyBy('module_id');
 
             return Inertia::render('Admin/Users/Edit', [
+                ...app(\App\Services\UserBranchAccess::class)->form(auth()->user(), $companies->pluck('id')->all(), $user, $this->localCompany()),
                 'assignableTypes' => $this->assignableTypes(),
                 'user'              => $user->makeHidden(['password_app', 'google2fa_secret', 'perfil_offline']),
                 'companies'         => $companies,
@@ -296,7 +298,9 @@ class UserController extends Controller
                     'type' => ['required', Rule::in($this->assignableTypes())],
                     'is_active' => ['boolean'],
                     'companies' => [$company ? 'required' : 'sometimes', 'array'],
-                    'companies.*' => ['integer', 'distinct', Rule::exists('companies', 'id')],
+                    'companies.*' => ['integer', 'distinct', Rule::exists('companies', 'id')->whereNull('deleted_at')],
+                    'branches' => ['sometimes', 'array'],
+                    'branches.*' => ['integer', 'distinct'],
                     'permissions' => ['array'],
                     'permissions.*' => ['array:list,view,create,edit,delete,module_id'],
                     'permissions.*.list' => ['boolean'],
@@ -322,8 +326,12 @@ class UserController extends Controller
                 }
                 $user->save();
                 if (!$company || !$target) {
-                    $user->companies()->sync(array_fill_keys($ids, ['role' => 'user']));
+                    $roles = $user->companies()->get()->keyBy('id');
+                    $memberships = [];
+                    foreach ($ids as $id) $memberships[$id] = ['role' => $roles->get($id)?->pivot->role ?? 'user'];
+                    $user->companies()->sync($memberships);
                 }
+                app(\App\Services\UserBranchAccess::class)->sync($request, $user, $company);
                 $this->syncModulePermissionsFromRequest($request, $user);
                 return [$user, $notify];
             });

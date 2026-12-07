@@ -1,6 +1,6 @@
 import React from 'react';
 import { Head, Link } from '@inertiajs/react';
-import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import AuthenticatedLayout from '@/Layouts/FleetEmployeeLayout';
 import FuncionarioForm from './FuncionarioForm';
 import DocsObrigatorios from './Partials/DocsObrigatorios';
 import DocsGerais from './Partials/DocsGerais';
@@ -24,7 +24,7 @@ export default function Edit({
         >
             <Head title={`Editar ${funcionario.nome}`} />
 
-            <div className="w-full py-8 px-4 sm:px-6 lg:px-8">
+            <div className="fleet-dashboard">
                 <div className="mb-6">
                     <Link
                         href={route('admin.funcionarios.index')}

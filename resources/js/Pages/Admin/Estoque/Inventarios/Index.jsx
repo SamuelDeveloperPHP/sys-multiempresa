@@ -42,7 +42,7 @@ export default function InventariosIndex({ inventarios, obras, contadores, alert
                     <div>
                         <h1 className="text-2xl font-bold">Inventários e Alertas</h1>
                         <p className="text-sm text-gray-500">
-                            Contagem física por obra + monitoramento de estoque mínimo.
+                            Contagem física por filial + monitoramento de estoque mínimo.
                         </p>
                     </div>
                     <Link
@@ -54,12 +54,8 @@ export default function InventariosIndex({ inventarios, obras, contadores, alert
                     </Link>
                 </header>
 
-                {flash?.success && (
-                    <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">{flash.success}</div>
-                )}
-                {flash?.error && (
-                    <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded mb-4">{flash.error}</div>
-                )}
+
+
 
                 {/* DASHBOARD ALERTAS */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
@@ -83,7 +79,7 @@ export default function InventariosIndex({ inventarios, obras, contadores, alert
                                 <thead className="bg-gray-50 text-left text-gray-700">
                                     <tr>
                                         <th className="px-4 py-2">Produto</th>
-                                        <th className="px-4 py-2">Obra</th>
+                                        <th className="px-4 py-2">Filial</th>
                                         <th className="px-4 py-2 text-right">Atual</th>
                                         <th className="px-4 py-2 text-right">Mínimo</th>
                                         <th className="px-4 py-2 text-right">Faltam</th>
@@ -148,7 +144,7 @@ export default function InventariosIndex({ inventarios, obras, contadores, alert
                     />
                     <select value={f.obra_id} onChange={(e) => setF({ ...f, obra_id: e.target.value })}
                         className="border border-gray-300 rounded px-3 py-2 text-sm">
-                        <option value="">Todas as obras</option>
+                        <option value="">Todas as filiais</option>
                         {obras.map((o) => <option key={o.id} value={o.id}>{o.codigo_obra} — {o.nome_fantasia}</option>)}
                     </select>
                     <div className="flex gap-2 justify-end">
@@ -164,7 +160,7 @@ export default function InventariosIndex({ inventarios, obras, contadores, alert
                             <tr>
                                 <th className="px-4 py-2">Número</th>
                                 <th className="px-4 py-2">Status</th>
-                                <th className="px-4 py-2">Obra</th>
+                                <th className="px-4 py-2">Filial</th>
                                 <th className="px-4 py-2">Responsável</th>
                                 <th className="px-4 py-2">Data início</th>
                                 <th className="px-4 py-2 text-right">Itens / Contados</th>

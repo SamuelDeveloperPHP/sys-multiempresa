@@ -281,9 +281,9 @@ export default function EntradaForm({ obras, fornecedores, obra_atual = null, is
                         <div className="bg-emerald-50 border-2 border-emerald-200 rounded-lg p-4 sticky top-4 space-y-3">
                             <h2 className="text-sm font-bold text-emerald-800">📋 Dados do recebimento</h2>
                             <div>
-                                <label className="block text-xs font-medium text-emerald-800 mb-1">Obra *</label>
+                                <label className="block text-xs font-medium text-emerald-800 mb-1">Filial *</label>
                                 {is_super || !obra_atual ? (
-                                    <SearchSelect sm options={opcoesObra} value={data.obra_id} onChange={(v) => setData('obra_id', v)} placeholder="— Selecionar obra —" />
+                                    <SearchSelect sm options={opcoesObra} value={data.obra_id} onChange={(v) => setData('obra_id', v)} placeholder="— Selecionar filial —" />
                                 ) : (
                                     <div className="w-full border border-gray-200 bg-white rounded px-2 py-1 text-sm text-gray-700 flex items-center gap-2">
                                         <i className="fa-solid fa-lock text-gray-400 text-xs" />{obra_atual.codigo_obra} — {obra_atual.nome_fantasia}

@@ -18,6 +18,8 @@ abstract class AdminFrotaTestCase extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Testes de regras não dependem do manifest, inclusive nas páginas de erro.
+        $this->withoutVite();
 
         $this->withoutMiddleware(UpdateLastSeen::class);
     }

@@ -478,7 +478,7 @@ class DevolucaoController extends Controller
         if ((isset($dados['produto_id']) && (int) $saida->produto_id !== (int) $dados['produto_id'])
             || (isset($dados['obra_id']) && (int) $saida->obra_id !== (int) $dados['obra_id'])
             || (isset($dados['funcionario_user_id']) && (int) $saida->retirante_user_id !== (int) $dados['funcionario_user_id'])) {
-            throw ValidationException::withMessages(['movimentacao_saida_id' => 'A saída deve corresponder ao produto, à obra e ao retirante.']);
+            throw ValidationException::withMessages(['movimentacao_saida_id' => 'A saída deve corresponder ao produto, à filial e ao retirante.']);
         }
         $devolvido = Movimentacao::where('movimentacao_origem_id', $saida->id)
             ->where('tipo', Movimentacao::TIPO_DEVOLUCAO)->lockForUpdate()->pluck('quantidade')->sum();

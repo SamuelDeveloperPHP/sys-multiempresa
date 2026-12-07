@@ -11,7 +11,8 @@ export default function MobileContext({ children }) {
     const { props: { auth }, component } = usePage();
     const user = auth?.user;
     const company = auth?.company?.id;
-    const scope = user?.id && company ? user.id + ':' + company : null;
+    const branch = auth?.branch?.id;
+    const scope = user?.id && company ? user.id + ':' + company + (branch ? ':' + branch : '') : null;
     const [verified, setVerified] = useState(null);
     const [grants, setGrants] = useState(null);
     const [failed, setFailed] = useState(false);
@@ -30,7 +31,7 @@ export default function MobileContext({ children }) {
                 });
             } catch {
                 const session = await getOfflineSession();
-                if (!session || session.user_id + ':' + session.company_id !== scope) {
+                if (!session || session.user_id + ':' + session.company_id + (session.branch_id ? ':' + session.branch_id : '') !== scope) {
                     throw new Error('Sessão offline incompatível.');
                 }
             }
@@ -45,7 +46,7 @@ export default function MobileContext({ children }) {
                 if (!mounted || id !== refreshId) return;
                 if (!Array.isArray(permissions)) throw new Error('Permissões inválidas.');
                 await setMeta(permissionKey, permissions);
-                await startOfflineSession(user, company);
+                await startOfflineSession(user, company, branch || null);
                 localStorage.setItem('sga_mobile_context', scope);
             }
             const permissions = await getMeta(permissionKey);

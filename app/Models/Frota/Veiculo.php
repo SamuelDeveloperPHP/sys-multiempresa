@@ -54,6 +54,7 @@ class Veiculo extends Model
     public function imagens()     { return $this->hasMany(VeiculoImagem::class, 'veiculo_id')->orderBy('ordem'); }
 
     public function locacoes()      { return $this->hasMany(VeiculoLocacao::class, 'veiculo_id'); }
+    public function ultimaMovimentacao() { return $this->hasOne(VeiculoLocacao::class, 'veiculo_id')->ofMany(['data_inicio' => 'max', 'id' => 'max']); }
     public function abastecimentos(){ return $this->hasMany(VeiculoAbastecimento::class, 'veiculo_id'); }
     public function horimetros()    { return $this->hasMany(VeiculoHorimetro::class, 'veiculo_id'); }
     public function quilometragens(){ return $this->hasMany(VeiculoQuilometragem::class, 'veiculo_id'); }

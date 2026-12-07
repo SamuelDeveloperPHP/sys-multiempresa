@@ -168,7 +168,7 @@
 
                 @if ($funcionario->obra)
                 <div class="item">
-                    <div class="label">Obra</div>
+                    <div class="label">Filial</div>
                     <div class="value">{{ $funcionario->obra->nome_fantasia ?? $funcionario->obra->code }}</div>
                 </div>
                 @endif

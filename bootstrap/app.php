@@ -9,8 +9,6 @@ use App\Http\Middleware\UpdateLastSeen;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\Response;
 
 // middlewares de rota
 use Illuminate\Auth\Middleware\Authenticate;
@@ -45,6 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
             VerifyCsrfToken::class,
             SubstituteBindings::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
+            RequestActivityLogger::class,
             // Exige TOTP para contas privilegiadas e para qualquer conta que o ativou.
             \App\Http\Middleware\EnsureTwoFactorAuthenticated::class,
             // Redireciona motoristas que tentam acessar URLs desktop para /mobile/veiculos
@@ -54,6 +53,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // 🔹 aliases de middlewares de rota
+        $middleware->prependToPriorityList(SubstituteBindings::class, EnsureCompanySelected::class);
+        $middleware->prependToPriorityList(EnsureCompanySelected::class, \App\Http\Middleware\EnsureTwoFactorAuthenticated::class);
         $middleware->alias([
             'auth'          => Authenticate::class,
             'verified'      => EnsureEmailIsVerified::class,
@@ -73,13 +74,9 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['user_password', 'user_password_confirmation', 'two_factor_secret', 'recovery_codes', 'image']);
         // 419 (CSRF/sessão expirada): em vez de erro cru, volta para a página
         // anterior com um aviso. O redirect renova o cookie XSRF-TOKEN, então
         // a nova tentativa passa. Padrão recomendado do Inertia.
-        $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
-            if ($response->getStatusCode() === 419) {
-                return back()->with('message', 'Sua sessão expirou. Tente novamente.');
-            }
-            return $response;
-        });
+        $exceptions->respond(new \App\Support\RenderApplicationError);
     })->create();

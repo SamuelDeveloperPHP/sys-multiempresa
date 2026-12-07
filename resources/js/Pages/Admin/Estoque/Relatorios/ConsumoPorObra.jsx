@@ -10,13 +10,13 @@ import { FiltrosCard, moeda, numero } from './_filtros';
 export default function ConsumoPorObra({ linhas, totais, obras, filtros }) {
     return (
         <AuthenticatedLayout>
-            <Head title="Consumo por obra" />
+            <Head title="Consumo por filial" />
             <div className="p-6 w-full max-w-7xl mx-auto">
                 <header className="flex items-center justify-between mb-6">
                     <div>
-                        <h1 className="text-2xl font-bold">Consumo por obra</h1>
+                        <h1 className="text-2xl font-bold">Consumo por filial</h1>
                         <p className="text-sm text-gray-500">
-                            Saídas (consumo + transferência) agrupadas por obra e produto.
+                            Saídas (consumo + transferência) agrupadas por filial e produto.
                             Período: {filtros.data_de} a {filtros.data_ate}.
                         </p>
                     </div>
@@ -34,7 +34,7 @@ export default function ConsumoPorObra({ linhas, totais, obras, filtros }) {
                     <KpiCard label="Total movimentações" value={totais.movs_total} />
                     <KpiCard label="Qtd total" value={numero(totais.qtd_total)} />
                     <KpiCard label="Valor total" value={moeda(totais.valor_total)} destaque />
-                    <KpiCard label="Obras" value={totais.obras_count} />
+                    <KpiCard label="Filiais" value={totais.obras_count} />
                     <KpiCard label="Produtos" value={totais.produtos_count} />
                 </div>
 
@@ -42,7 +42,7 @@ export default function ConsumoPorObra({ linhas, totais, obras, filtros }) {
                     <table className="w-full text-xs">
                         <thead className="bg-gray-50 text-left font-semibold text-gray-700">
                             <tr>
-                                <th className="px-4 py-2">Obra</th>
+                                <th className="px-4 py-2">Filial</th>
                                 <th className="px-4 py-2">Produto</th>
                                 <th className="px-4 py-2 text-right">Qtd consumida</th>
                                 <th className="px-4 py-2 text-right">Movimentações</th>
@@ -88,7 +88,7 @@ export default function ConsumoPorObra({ linhas, totais, obras, filtros }) {
                     </table>
                     {linhas.length === 500 && (
                         <p className="text-center text-xs text-amber-600 bg-amber-50 py-2 border-t">
-                            Mostrando top 500 linhas. Use filtros (período menor ou obra específica) para resultados completos.
+                            Mostrando top 500 linhas. Use filtros (período menor ou filial específica) para resultados completos.
                         </p>
                     )}
                 </div>

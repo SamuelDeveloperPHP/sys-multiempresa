@@ -214,15 +214,17 @@ export async function verifyOfflinePassword(email, password) {
 // -----------------------------------------------------------------------------
 // Sessão offline (marcador com TTL em db.meta)
 // -----------------------------------------------------------------------------
-export async function startOfflineSession(user, companyId = null) {
+export async function startOfflineSession(user, companyId = null, branchId = null) {
     if (!user?.id) return;
     if (!(await hasValidOfflineSecondFactor(user))) return false;
     const now = Date.now();
     const last = await getMeta('verified_mobile_context');
     const company = companyId ?? (String(last?.user) === String(user.id) ? last.company : null);
-    if (companyId) await setMeta('verified_mobile_context', { user: user.id, company: companyId });
+    const branch = companyId ? branchId : last?.branch || null;
+    if (companyId) await setMeta('verified_mobile_context', { user: user.id, company: companyId, branch });
     await setMeta(SESSION_META_KEY, {
         company_id: company,
+        branch_id: branch,
         user_id: user.id,
         name: user.name || '',
         email: user.email || '',

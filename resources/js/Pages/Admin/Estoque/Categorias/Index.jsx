@@ -109,16 +109,8 @@ export default function CategoriasIndex({ arvore, todasFlat }) {
                     </button>
                 </header>
 
-                {flash?.success && (
-                    <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">
-                        {flash.success}
-                    </div>
-                )}
-                {flash?.error && (
-                    <div className="bg-red-50 border border-red-200 text-red-800 p-3 rounded mb-4">
-                        {flash.error}
-                    </div>
-                )}
+
+
 
                 {/* Zona de drop para RAIZ — só aparece durante o arraste */}
                 {dragId != null && (

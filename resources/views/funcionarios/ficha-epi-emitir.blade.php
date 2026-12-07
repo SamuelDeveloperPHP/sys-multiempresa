@@ -39,7 +39,7 @@
             <div class="kv"><span class="l">Matrícula</span><span class="v">{{ $funcionario->matricula ?? '—' }}</span></div>
             <div class="kv"><span class="l">CPF</span><span class="v">{{ $funcionario->cpf ?? '—' }}</span></div>
             <div class="kv"><span class="l">Função</span><span class="v">{{ $funcionario->funcao?->funcao ?? '—' }}</span></div>
-            <div class="kv"><span class="l">Obra</span><span class="v">{{ $funcionario->obra ? ($funcionario->obra->codigo_obra.' — '.$funcionario->obra->nome_fantasia) : '—' }}</span></div>
+            <div class="kv"><span class="l">Filial</span><span class="v">{{ $funcionario->obra ? ($funcionario->obra->codigo_obra.' — '.$funcionario->obra->nome_fantasia) : '—' }}</span></div>
         </div>
     </div>
 

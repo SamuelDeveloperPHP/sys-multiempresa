@@ -76,7 +76,7 @@ export default function MovimentacaoShow({ movimentacao: m }) {
                         <p className="text-xs text-gray-500">
                             {m.tipo.startsWith('TRANSF') && m.obra_contraparte
                                 ? `${m.obra?.codigo_obra || m.obra?.nome_fantasia}  ${m.tipo === 'TRANSF_OUT' ? '→' : '←'}  ${m.obra_contraparte?.codigo_obra || m.obra_contraparte?.nome_fantasia}`
-                                : `Obra: ${m.obra?.codigo_obra || m.obra?.nome_fantasia}`}
+                                : `Filial: ${m.obra?.codigo_obra || m.obra?.nome_fantasia}`}
                         </p>
                     </div>
                     <div className="text-right">
@@ -118,10 +118,10 @@ export default function MovimentacaoShow({ movimentacao: m }) {
                                 <Linha label="Quantidade" valor={`${numero(m.quantidade)} ${m.produto?.unidade}`} bold />
                                 <Linha label="Valor unitário" valor={moeda(m.valor_unitario)} />
                                 <Linha label="Valor total" valor={moeda(m.valor_total)} bold />
-                                <Linha label="Obra" valor={m.obra?.codigo_obra ? `${m.obra.codigo_obra} — ${m.obra?.nome_fantasia_fantasia}` : m.obra?.nome_fantasia || '—'} />
+                                <Linha label="Filial" valor={m.obra?.codigo_obra ? `${m.obra.codigo_obra} — ${m.obra?.nome_fantasia_fantasia}` : m.obra?.nome_fantasia || '—'} />
                                 {m.tipo.startsWith('TRANSF') && m.obra_contraparte && (
                                     <Linha
-                                        label={m.tipo === 'TRANSF_OUT' ? 'Obra destino' : 'Obra origem'}
+                                        label={m.tipo === 'TRANSF_OUT' ? 'Filial destino' : 'Filial origem'}
                                         valor={m.obra_contraparte.codigo_obra ? `${m.obra_contraparte.codigo_obra} — ${m.obra_contraparte?.nome_fantasia_fantasia}` : m.obra_contraparte?.nome_fantasia_fantasia || '—'}
                                     />
                                 )}
@@ -163,7 +163,7 @@ export default function MovimentacaoShow({ movimentacao: m }) {
                                             {m.retirante_funcionario.cpf && (
                                                 <p><strong>CPF:</strong> {m.retirante_funcionario.cpf}</p>
                                             )}
-                                            <p><strong>Tipo:</strong> Funcionário de obra (sem login)</p>
+                                            <p><strong>Tipo:</strong> Funcionário de filial (sem login)</p>
                                         </>
                                     ) : (
                                         <p><strong>Retirante:</strong> {m.retirante.name} ({m.retirante.email}) — Usuário do sistema</p>

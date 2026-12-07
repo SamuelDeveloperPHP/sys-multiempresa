@@ -13,7 +13,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 const TIPOS = [
     { value: 'ENTRADA',    label: 'Entrada',         cor: 'emerald', icon: 'fa-arrow-down',  desc: 'Compra / recebimento / devolução de fornecedor' },
     { value: 'SAIDA',      label: 'Saída',           cor: 'red',     icon: 'fa-arrow-up',    desc: 'Consumo / baixa avulsa' },
-    { value: 'TRANSF_OUT', label: 'Transferência',   cor: 'orange',  icon: 'fa-right-left',  desc: 'Movimentação entre obras (gera par OUT+IN)' },
+    { value: 'TRANSF_OUT', label: 'Transferência',   cor: 'orange',  icon: 'fa-right-left',  desc: 'Movimentação entre filiais (gera par OUT+IN)' },
     { value: 'DEVOLUCAO',  label: 'Devolução',       cor: 'purple',  icon: 'fa-rotate-left', desc: 'Retorno ao estoque (entrada)' },
 ];
 
@@ -146,10 +146,10 @@ export default function MovimentacaoForm({ tipoInicial, obras, fornecedores }) {
                         {/* OBRA / TRANSFERÊNCIA */}
                         <div className="bg-white rounded-lg border p-4">
                             <h3 className="text-sm font-semibold text-gray-700 mb-3">
-                                {isTransf ? 'Origem e destino' : 'Obra'}
+                                {isTransf ? 'Origem e destino' : 'Filial'}
                             </h3>
                             <div className={`grid ${isTransf ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'} gap-3`}>
-                                <Field label={isTransf ? 'Obra de origem *' : 'Obra *'} error={errors.obra_id}>
+                                <Field label={isTransf ? 'Filial de origem *' : 'Filial *'} error={errors.obra_id}>
                                     <select
                                         value={data.obra_id}
                                         onChange={(e) => setData('obra_id', e.target.value)}
@@ -161,7 +161,7 @@ export default function MovimentacaoForm({ tipoInicial, obras, fornecedores }) {
                                     </select>
                                 </Field>
                                 {isTransf && (
-                                    <Field label="Obra de destino *" error={errors.obra_destino_id}>
+                                    <Field label="Filial de destino *" error={errors.obra_destino_id}>
                                         <select
                                             value={data.obra_destino_id}
                                             onChange={(e) => setData('obra_destino_id', e.target.value)}
@@ -182,7 +182,7 @@ export default function MovimentacaoForm({ tipoInicial, obras, fornecedores }) {
                                     saldoAtual.quantidade > 0 ? 'bg-blue-50 text-blue-800' : 'bg-amber-50 text-amber-800'
                                 }`}>
                                     <i className="fa-solid fa-circle-info mr-1" />
-                                    Saldo atual na obra origem:{' '}
+                                    Saldo atual na filial origem:{' '}
                                     <strong>{Number(saldoAtual.quantidade).toLocaleString('pt-BR', { maximumFractionDigits: 3 })}</strong>
                                     {' '}({moeda(saldoAtual.valor_medio)} PMP)
                                 </div>
@@ -447,7 +447,7 @@ export default function MovimentacaoForm({ tipoInicial, obras, fornecedores }) {
                             <ul className="list-disc list-inside space-y-1 leading-relaxed">
                                 {isEntrada && (
                                     <>
-                                        <li>O saldo do produto na obra é atualizado automaticamente.</li>
+                                        <li>O saldo do produto na filial é atualizado automaticamente.</li>
                                         <li>O PMP (preço médio ponderado) recalcula com o valor unitário desta entrada.</li>
                                         <li>NF e fornecedor são opcionais mas recomendados para auditoria.</li>
                                     </>
@@ -461,7 +461,7 @@ export default function MovimentacaoForm({ tipoInicial, obras, fornecedores }) {
                                 {isTransf && (
                                     <>
                                         <li>Cria DUAS movimentações vinculadas: OUT na origem e IN no destino.</li>
-                                        <li>Origem e destino devem ser obras da mesma empresa.</li>
+                                        <li>Origem e destino devem ser filiais da mesma empresa.</li>
                                         <li>Excluir uma remove a outra automaticamente.</li>
                                     </>
                                 )}

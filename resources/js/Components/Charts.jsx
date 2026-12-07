@@ -27,7 +27,7 @@ import { useMemo } from 'react';
 export function BarChart({
   title, labels, values, datasets,
   color = '#6366f1', colorGradient,
-  formatter, yFormatter, rotated = false, legend = false,
+  formatter, yFormatter, rotated = false, legend = false, showDataLabels = true,
 }) {
   const series = datasets ?? [{ label: '', values: values ?? [], color, gradient: colorGradient }];
   const hasData = series.some((s) => (s.values ?? []).some((v) => Number(v) !== 0));
@@ -121,7 +121,7 @@ export function BarChart({
                           <rect x={x + barW * 0.05} y={y} width={barW * 0.9} height={h}
                                 fill={`url(#bar-${id}-${si})`} rx="3" ry="3" />
                         )}
-                        {v > 0 && seriesCount === 1 && (
+                        {v > 0 && seriesCount === 1 && showDataLabels && (
                           <text x={x + barW / 2} y={y - 8} textAnchor="middle"
                                 fill="#3f4654" fontFamily="Arial, sans-serif"
                                 fontSize="11" fontWeight="700">

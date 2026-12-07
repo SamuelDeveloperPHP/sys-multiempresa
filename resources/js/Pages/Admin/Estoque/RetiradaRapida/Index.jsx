@@ -201,15 +201,13 @@ export default function RetiradaRapidaIndex({ obras }) {
                     </div>
                 </header>
 
-                {flash?.success && (
-                    <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded mb-4">{flash.success}</div>
-                )}
+
 
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     {/* ============ Coluna esquerda: setup + scanner ============ */}
                     <div className="lg:col-span-1 space-y-4">
                         <div className="bg-white border rounded-lg p-4 space-y-3">
-                            <Field label="Obra de saída *">
+                            <Field label="Filial de saída *">
                                 <select value={obraId} onChange={(e) => setObraId(e.target.value)}
                                         className="w-full border border-gray-300 rounded px-3 py-2 text-sm">
                                     <option value="">— Selecione —</option>
@@ -411,7 +409,7 @@ export default function RetiradaRapidaIndex({ obras }) {
                             </button>
                             {!podeConfirmar && !processing && (
                                 <p className="text-xs text-red-700">
-                                    Preencha obra, retirante (com senha), pelo menos 1 item e digite a senha.
+                                    Preencha filial, retirante (com senha), pelo menos 1 item e digite a senha.
                                 </p>
                             )}
                         </form>

@@ -17,14 +17,10 @@ export default function Users({ obra, companyUsers }) {
     };
 
     return (
-        <AuthenticatedLayout header={`Equipe da Obra - ${obra.nome_fantasia}`}>
-            <Head title={`Equipe da Obra - ${obra.nome_fantasia}`} />
+        <AuthenticatedLayout header={`Equipe da Filial - ${obra.nome_fantasia}`}>
+            <Head title={`Equipe da Filial - ${obra.nome_fantasia}`} />
 
-            {flash.message && (
-                <div className="mb-6 bg-[#eef2f9] border border-[#bccae7] text-[#3a5a8c] px-4 py-3 rounded-xl text-sm font-medium shadow-sm">
-                    {flash.message}
-                </div>
-            )}
+
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="md:col-span-1">
@@ -33,7 +29,7 @@ export default function Users({ obra, companyUsers }) {
                         <form onSubmit={submit} className="space-y-4">
                             <div>
                                 <label className="block text-sm font-medium text-gray-700">Selecione o Usuário</label>
-                                <select 
+                                <select
                                     className="mt-2 block w-full border border-gray-300 rounded-lg shadow-sm focus:ring-[#557bbb] focus:border-[#557bbb] px-3 py-2 text-sm"
                                     value={data.user_id}
                                     onChange={e => setData('user_id', e.target.value)}
@@ -46,13 +42,13 @@ export default function Users({ obra, companyUsers }) {
                                 {errors.user_id && <div className="mt-1 text-xs text-red-600 font-medium">{errors.user_id}</div>}
                             </div>
                             <div>
-                                <label className="block text-sm font-medium text-gray-700">Nível de Acesso (Cargo na Obra)</label>
-                                <select 
+                                <label className="block text-sm font-medium text-gray-700">Nível de Acesso (Cargo na Filial)</label>
+                                <select
                                     className="mt-2 block w-full border border-gray-300 rounded-lg shadow-sm focus:ring-[#557bbb] focus:border-[#557bbb] px-3 py-2 text-sm"
                                     value={data.role}
                                     onChange={e => setData('role', e.target.value)}
                                 >
-                                    <option value="admin">Administrador da Obra (Acesso Total)</option>
+                                    <option value="admin">Administrador da Filial (Acesso Total)</option>
                                     <option value="member">Membro (Pode editar tickets e lançamentos)</option>
                                     <option value="viewer">Visualizador (Apenas Leitura)</option>
                                 </select>
@@ -63,7 +59,7 @@ export default function Users({ obra, companyUsers }) {
                                 disabled={processing || !data.user_id}
                                 className="w-full justify-center px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-semibold text-white bg-[#557bbb] hover:bg-[#009b80] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#557bbb] transition-colors disabled:opacity-50 mt-4"
                             >
-                                {processing ? 'Adicionando...' : 'Adicionar à Obra'}
+                                {processing ? 'Adicionando...' : 'Adicionar à Filial'}
                             </button>
                         </form>
                     </div>
@@ -74,7 +70,7 @@ export default function Users({ obra, companyUsers }) {
                         <div className="p-6 border-b border-gray-100 flex justify-between items-center">
                             <h3 className="text-lg font-semibold text-gray-800">Membros Atuais e Permissões</h3>
                             <Link href={route('admin.obras.index')} className="text-sm font-semibold text-blue-600 hover:underline">
-                                &larr; Voltar para Obras
+                                &larr; Voltar para Filiais
                             </Link>
                         </div>
                         <div className="overflow-x-auto">
@@ -100,10 +96,10 @@ export default function Users({ obra, companyUsers }) {
                                                     </span>
                                                 </td>
                                                 <td className="px-6 py-4 text-right">
-                                                    <Link 
-                                                        href={route('admin.obras.users.detach', { obra: obra.id, user: user.id })} 
-                                                        method="delete" 
-                                                        as="button" 
+                                                    <Link
+                                                        href={route('admin.obras.users.detach', { obra: obra.id, user: user.id })}
+                                                        method="delete"
+                                                        as="button"
                                                         className="text-red-500 hover:text-red-700 font-medium hover:underline text-sm"
                                                     >
                                                         Remover
@@ -114,7 +110,7 @@ export default function Users({ obra, companyUsers }) {
                                     ) : (
                                         <tr>
                                             <td colSpan="3" className="px-6 py-12 text-center text-gray-500">
-                                                Nenhum usuário vinculado a esta obra ainda.
+                                                Nenhum usuário vinculado a esta filial ainda.
                                             </td>
                                         </tr>
                                     )}

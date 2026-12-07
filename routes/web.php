@@ -22,9 +22,26 @@ use App\Http\Controllers\Admin\TagController as AdminTagController;
 */
 
 Route::get('/', function () {
-    return \Inertia\Inertia::render('Portal/Welcome', [
-        'canLogin' => Route::has('login'),
-        'canRegister' => Route::has('register'),
+    if (request()->header('X-Inertia')) {
+        return \Inertia\Inertia::location(route('fleet.home'));
+    }
+
+    return view('fleet-landing');
+})->name('fleet.home');
+
+Route::get('/demonstracao-frota', function () {
+    return \Inertia\Inertia::render('Portal/Welcome', ['compact' => request()->boolean('compact')])
+        ->toResponse(request())
+        ->header('X-Robots-Tag', 'noindex');
+})->name('fleet.demo');
+
+Route::get('/sitemap.xml', function () {
+    return response()->view('fleet-sitemap', [], 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
+})->name('fleet.sitemap');
+
+Route::get('/robots.txt', function () {
+    return response("User-agent: *\nAllow: /\n\nSitemap: ".route('fleet.sitemap')."\n", 200, [
+        'Content-Type' => 'text/plain; charset=UTF-8',
     ]);
 });
 
@@ -449,6 +466,7 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
             | (companies.index casa com módulo "Empresas")
             */
 
+            Route::get('companies/{company}/logo', [CompanyController::class, 'logo'])->moduleAbility('view')->name('companies.logo');
             Route::resource('companies', CompanyController::class);
 
             /*
@@ -788,6 +806,11 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                 Route::resource('veiculos', \App\Http\Controllers\Admin\Frota\VeiculoController::class);
 
                 // Locacoes — vinculo veiculo<->funcionario por obra
+                require __DIR__.'/romaneios.php';
+                Route::post('locacoes/mapas/endereco', [\App\Http\Controllers\Admin\Frota\MovementMapController::class, 'geocode'])
+                    ->moduleAbility('view')->middleware('throttle:20,1')->name('locacoes.mapas.endereco');
+                Route::post('locacoes/mapas/rota', [\App\Http\Controllers\Admin\Frota\MovementMapController::class, 'route'])
+                    ->moduleAbility('view')->middleware('throttle:20,1')->name('locacoes.mapas.rota');
                 // show() recebe o {veiculo} (não a locação) e devolve o histórico
                 Route::get('locacoes/veiculo/{veiculo}',                   [\App\Http\Controllers\Admin\Frota\VeiculoLocacaoController::class, 'show'])
                     ->name('locacoes.show');

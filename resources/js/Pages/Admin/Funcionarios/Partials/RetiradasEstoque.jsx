@@ -50,7 +50,7 @@ export default function RetiradasEstoque({ funcionario }) {
                                         <th className="px-3 py-2 font-semibold">Variação</th>
                                         <th className="px-3 py-2 font-semibold">C.A. / Lote</th>
                                         <th className="px-3 py-2 font-semibold">Validade</th>
-                                        <th className="px-3 py-2 font-semibold">Obra</th>
+                                        <th className="px-3 py-2 font-semibold">Filial</th>
                                         <th className="px-3 py-2 font-semibold text-right">Em posse</th>
                                     </tr>
                                 </thead>

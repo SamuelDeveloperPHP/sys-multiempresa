@@ -29,7 +29,7 @@ export default defineConfig({
     },
     plugins: [
         laravel({
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/app.jsx'],
+            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/app.jsx', 'resources/js/fleet-yard-entry.js'],
             refresh: true,
         }),
         react(),
@@ -72,6 +72,7 @@ export default defineConfig({
                 globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
                 // NÃO pré-cachear libs grandes de uso eventual (carregam sob demanda).
                 globIgnores: [
+                    '**/fleet-yard-*.js',
                     '**/pdf-*.js',
                     '**/pdf.worker*.mjs',
                     '**/ort*.{js,mjs}',

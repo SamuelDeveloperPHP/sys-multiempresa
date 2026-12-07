@@ -239,6 +239,7 @@ class MovimentacaoController extends Controller
 
     public function destroy(Request $request, Movimentacao $movimentacao)
     {
+        abort_if(\App\Support\OperationalContext::branch() && $movimentacao->movimentacao_par_id, 422, 'Para estornar uma transferência entre filiais, use a visão geral da empresa.');
         $companyId = CompanyContext::current()?->id;
         abort_if($companyId && $movimentacao->company_id !== $companyId, 403);
 
