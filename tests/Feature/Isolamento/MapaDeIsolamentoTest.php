@@ -103,7 +103,6 @@ class MapaDeIsolamentoTest extends IsolamentoTestCase
 
     /** Rotas públicas com brecha conhecida. */
     private const ROTAS_PUBLICAS_PENDENTES = [
-        'public.funcionario.show' => 'crachá público por id sequencial: dá para listar os funcionários de todas as empresas trocando o número',
         'admin.env.deletebackup' => 'editor do .env (brotzka/laravel-dotenv-editor) registrado sem login; hoje só falha porque o middleware "admin" não existe',
         'admin.env.download' => 'editor do .env (brotzka/laravel-dotenv-editor) registrado sem login; hoje só falha porque o middleware "admin" não existe',
         'admin.env.getdetails' => 'editor do .env (brotzka/laravel-dotenv-editor) registrado sem login; hoje só falha porque o middleware "admin" não existe',

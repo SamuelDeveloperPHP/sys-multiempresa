@@ -189,6 +189,18 @@ class PontosSensiveisEntreEmpresasTest extends IsolamentoTestCase
         );
     }
 
+    public function test_pagina_publica_do_cracha_esta_desativada(): void
+    {
+        // Desativada em routes/web.php: o id sequencial deixava qualquer pessoa, sem login,
+        // listar os funcionários de todas as empresas. Só reativar com código não sequencial.
+        [, , $empresaB] = $this->duasEmpresas();
+        $funcionario = $this->criarRegistro(Funcionario::class, $empresaB, ['status' => 'Ativo', 'nome' => 'Funcionário da B']);
+
+        $this->get("/detalhes/funcionario/{$funcionario->id}")
+            ->assertNotFound()
+            ->assertDontSee('Funcionário da B');
+    }
+
     // ---------------------------------------------------------------------
 
     private function anexoDeVeiculo(string $classe, $empresa, Veiculo $veiculo, string $colunaVeiculo, string $colunaArquivo)

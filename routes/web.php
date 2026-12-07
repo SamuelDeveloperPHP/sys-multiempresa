@@ -305,12 +305,17 @@ require __DIR__ . '/mobile.php';
 
 /*
 |--------------------------------------------------------------------------
-| Página pública do funcionário (QR Code do crachá)
+| Página pública do funcionário (QR Code do crachá) — DESATIVADA
 |--------------------------------------------------------------------------
+| Desativada porque o id é sequencial e a página não pede login: trocando o
+| número, qualquer pessoa via nome, foto, matrícula, admissão, função, setor,
+| filial e empresa de funcionários de todas as empresas (LGPD).
+| Antes de reativar, trocar o {id} por um código não sequencial (como a ficha
+| de EPI). O QR Code dos crachás continua apontando para cá e hoje dá 404.
 */
-Route::get('/detalhes/funcionario/{id}', [\App\Http\Controllers\PublicFuncionarioController::class, 'show'])
-    ->whereNumber('id')
-    ->name('public.funcionario.show');
+// Route::get('/detalhes/funcionario/{id}', [\App\Http\Controllers\PublicFuncionarioController::class, 'show'])
+//     ->whereNumber('id')
+//     ->name('public.funcionario.show');
 
 
 /*
