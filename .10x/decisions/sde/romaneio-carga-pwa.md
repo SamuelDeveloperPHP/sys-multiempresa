@@ -1,0 +1,11 @@
+# Romaneios — implementação em 29/11/2026
+
+Autorização: usuário aprovou o backlog e pediu seguir a implementação. Entregues cadastro/lista paginada/filtros, versões e snapshots imutáveis, aprovação segregada, cancelamento/revisão, histórico e PDF autenticado com hash. Comandos de outbox/SLA, agendamento e configuração em `config/romaneios.php`. Controllers desktop/mobile separados; permissões exatas para gestão, aprovação e motorista. Não há bypass master nem grants automáticos.
+
+PWA: Dexie v6 com catálogo, recibos e ações; download autenticado particionado; escrita local+fila atômicas; manual sync e reconciliação existentes. Recibo usa identidade da sessão, UUID/hash e confirmação explícita. Somente evidência do servidor libera execução. Controle por revisão do servidor ordena respostas no mesmo segundo; timestamps do dispositivo não são evidência. Pendências não saem da fila ao atualizar o catálogo. Conferência e conclusão separadas da ciência do documento.
+
+Encontrado em homologação MySQL: ordenação de chaves do JSON torna hash ingênuo instável. `RomaneioSnapshot` ordena recursivamente objetos, preservando ordem de listas. Quantidades/pesos como strings decimais normalizadas e soma por inteiros. Alteração de vínculo/endereço/veículo impede entrega/recibo da versão antiga.
+
+Evidências: regressão SQLite 163 testes/1.381 asserções; módulo com teste adicional de falha de outbox 13 testes/149 asserções; MySQL isolado 13 testes/161 asserções (12 funcionais + concorrência real de aprovação/recibo/cancelamento); frontend 10 testes; build aprovado. O teste adicional de falha foi executado após a suíte completa, sem nova alteração de código de produção. Browser verificou 403 para master sem grants, retornando à página original; não houve concessão para forçar QA visual.
+
+Migration aditiva aplicada localmente. Sem reset/commit/push/merge. Comando antigo de reset ajustado para ignorar FKs externas sem registros; dependências obrigatórias com dados continuam bloqueadas, preservando evidências. Documentação de operação e homologação em `docs/romaneios-operacao.md`. Ainda configurar perfis, scheduler e validar dispositivos físicos/standalone/WebView e UX visual com usuários autorizados. Não há push, comunicação externa, assinatura obrigatória ou integração fiscal.
