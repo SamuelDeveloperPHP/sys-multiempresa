@@ -13,6 +13,13 @@
 
 import { Link, usePage, router } from '@inertiajs/react';
 import { useContext, useState, useEffect } from 'react';
+// Fonte do visual "Pátio", só no app de campo. Subconjunto latino (cobre o
+// português) e só os pesos usados, para o cache offline continuar pequeno.
+import '@fontsource/barlow/latin-400.css';
+import '@fontsource/barlow/latin-500.css';
+import '@fontsource/barlow/latin-600.css';
+import '@fontsource/barlow/latin-700.css';
+import '@fontsource/barlow-condensed/latin-700.css';
 import { GrantedModules } from '@/offline/MobileContext';
 import ActiveContextSelector from '@/Components/ActiveContextSelector';
 import { allows } from '@/offline/modulePermissions';
