@@ -204,6 +204,19 @@ class RomaneioWorkflowTest extends AdminFrotaTestCase
         $this->comContexto($this->approver, $this->company)->get(route('admin.frota.romaneios-aprovacoes.show', $root))->assertOk();
         $this->get(route('admin.frota.romaneios.create'))->assertForbidden();
     }
+    public function test_manager_sees_who_accepted_and_when_with_timezone(): void
+    {
+        $version = $this->delivered();
+        $this->comContexto($this->driver, $this->company)->postJson(route('mobile.api.romaneios.viewed', $version), ['client_uuid' => (string)Str::uuid()])->assertOk();
+        $this->postJson(route('mobile.api.romaneios.receive', $version), ['client_uuid' => (string)Str::uuid(), 'hash' => $version->hash, 'acknowledged' => true])->assertOk();
+        $comFuso = fn ($valor) => (bool) preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/', (string) $valor);
+        $this->comContexto($this->creator, $this->company)->get(route('admin.frota.romaneios.show', $version->romaneio_id))->assertOk()
+            ->assertInertia(fn(Assert $page) => $page->component('Admin/Frota/Romaneios/Show')
+                ->where('pessoas.'.$this->driver->id, $this->driver->name)
+                ->where('delivery.0.disponibilizado_em', $comFuso)
+                ->where('delivery.0.visualizado_em', $comFuso)
+                ->where('record.status', 'recebido'));
+    }
     public function test_receipt_actions_are_idempotent_and_cancelled_document_cannot_be_executed(): void
     {
         $version = $this->delivered();
