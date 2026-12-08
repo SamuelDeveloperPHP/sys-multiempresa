@@ -1,6 +1,7 @@
 // resources/js/Pages/Mobile/Veiculos/DiarioBordo/Close.jsx
 // -----------------------------------------------------------------------------
-// FECHAMENTO de Diário de Bordo — registra km/hr final + observação + foto.
+// FECHAMENTO de Diário de Bordo — registra km/hr final + observação + foto,
+// no visual "Pátio".
 //
 // REGRAS:
 //   - Só funciona para diários com ciclo_status: 'ABERTO'
@@ -16,13 +17,18 @@ import repo from '@/offline/repositories/diarioBordoRepo';
 import veiculosRepo from '@/offline/repositories/veiculosRepo';
 import IntegerInput from '@/Components/Mobile/IntegerInput';
 import CameraCapture from '@/Components/Mobile/CameraCapture';
+import { patio, Campo, Aviso, FaixaVeiculo, RodapeDeAcoes, Destaque, FotoDoFormulario } from '@/Components/Mobile/Patio';
+import { resumoDoDiario, minutosEntre } from '@/offline/resumoDiario';
 import { integerNumberValue } from '@/utils/numberInput';
-import { nowLocalDMYHM, nowLocalTimestamp, diffMinutos, formatMinutos } from '@/utils/datetime';
+import { nowLocalDMYHM, nowLocalTimestamp, diffMinutos, formatMinutos, formatWallClock } from '@/utils/datetime';
+
+const br = (n) => Number(n || 0).toLocaleString('pt-BR');
 
 export default function DiarioBordoClose({ veiculoId, diarioId }) {
     const segments = window.location.pathname.split('/');
     const id = Number(veiculoId || segments[3]);
     const dId = diarioId || segments[5];
+    const voltar = `/mobile/veiculos/${id}/diario-bordo`;
 
     const { auth } = usePage().props;
 
@@ -117,7 +123,7 @@ export default function DiarioBordoClose({ veiculoId, diarioId }) {
                 arquivo_fechamento_data_url: form.arquivo_fechamento?.dataUrl || null,
             };
             await repo.update(diario.id, payload);
-            router.visit(`/mobile/veiculos/${id}/diario-bordo`);
+            router.visit(voltar);
         } catch (e) {
             setError(e.message || 'Erro ao fechar.');
             setSaving(false);
@@ -126,9 +132,9 @@ export default function DiarioBordoClose({ veiculoId, diarioId }) {
 
     if (loading) {
         return (
-            <MobileLayout header="Fechar Diário" backUrl={`/mobile/veiculos/${id}/diario-bordo`} hideBottomNav>
-                <div className="p-8 text-center text-gray-400">
-                    <i className="fa-solid fa-spinner fa-spin text-2xl mb-2" />
+            <MobileLayout header="Fechar diário" backUrl={voltar} hideBottomNav>
+                <div className="p-10 text-center text-patio-cinza">
+                    <i className="fa-solid fa-spinner fa-spin text-3xl" aria-hidden="true" />
                 </div>
             </MobileLayout>
         );
@@ -136,108 +142,97 @@ export default function DiarioBordoClose({ veiculoId, diarioId }) {
 
     if (!diario || diario.ciclo_status === 'FECHADO') {
         return (
-            <MobileLayout header="Fechar Diário" backUrl={`/mobile/veiculos/${id}/diario-bordo`} hideBottomNav>
+            <MobileLayout header="Fechar diário" backUrl={voltar} hideBottomNav>
                 <div className="p-4 space-y-3">
-                    <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-lg p-3 text-sm">
-                        {error || 'Este diário não pode ser fechado.'}
-                    </div>
-                    <Link href={`/mobile/veiculos/${id}/diario-bordo`}
-                        className="block w-full py-2.5 bg-gray-100 text-gray-700 rounded-lg font-medium text-sm text-center">
-                        Voltar
-                    </Link>
+                    <Aviso tipo="atencao">{error || 'Este diário não pode ser fechado.'}</Aviso>
+                    <Link href={voltar} className={`${patio.botaoSecundario} w-full`}>Voltar</Link>
                 </div>
             </MobileLayout>
         );
     }
 
     const isMaquina = veiculo?.tipo == 4 || veiculo?.tipo_hr == 1;
+    const unidade = isMaquina ? 'h' : 'km';
+    const r = resumoDoDiario(diario, { porHora: isMaquina });
+    const inicial = integerNumberValue(isMaquina ? diario.hr_inicial : diario.km_inicial);
+    const final = integerNumberValue(isMaquina ? form.hr_final : form.km_final);
+    const abertoHa = minutosEntre(r.inicio, nowLocalTimestamp());
+    // Leitura final abaixo da inicial: o salvar recusa; o campo já mostra enquanto digita.
+    const erroDaLeitura = final > 0 && inicial > 0 && final < inicial
+        ? `Menor que ${isMaquina ? 'o horímetro' : 'o KM'} inicial (${br(inicial)} ${unidade}).`
+        : null;
 
     return (
-        <MobileLayout header="Fechar Diário de Bordo" backUrl={`/mobile/veiculos/${id}/diario-bordo`} hideBottomNav>
+        <MobileLayout header="Fechar diário" backUrl={voltar} hideBottomNav>
             <Head title="Fechar diário" />
 
-            <div className="p-3 space-y-4">
-                {veiculo && (
-                    <div className="bg-[#557bbb]/10 border border-[#557bbb]/20 rounded-lg px-3 py-2 text-xs text-gray-700">
-                        Veículo: <strong>{veiculo.prefixo}</strong>
-                    </div>
+            <FaixaVeiculo veiculo={veiculo}>
+                <p className="text-[14px] text-patio-claro">
+                    Aberto em <strong className="text-white">{r.inicio ? formatWallClock(r.inicio).replace(',', '').slice(0, 16) : '—'}</strong>
+                    {' '}· Fim: <strong className="text-white">{nowLocalDMYHM()}</strong>
+                </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                    <Destaque rotulo={isMaquina ? 'Horímetro inicial' : 'KM inicial'} valor={inicial ? `${br(inicial)} ${unidade}` : '—'} />
+                    <Destaque rotulo="Aberto há" valor={abertoHa !== null ? formatMinutos(abertoHa) : '—'} amarelo />
+                </div>
+            </FaixaVeiculo>
+
+            <div className="p-4 pb-16 space-y-5">
+                {r.descricao && (
+                    <section className={`${patio.cartao} px-4 py-3`}>
+                        <p className={patio.rotulo}>Atividade</p>
+                        <p className="text-[16px] whitespace-pre-line">{r.descricao}</p>
+                    </section>
                 )}
 
-                {/* Resumo da abertura */}
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 text-xs text-blue-800 space-y-1">
-                    <p className="font-semibold mb-1">📓 Abertura</p>
-                    {diario.horario_inicial && <p>Iniciado: <strong>{diario.horario_inicial}</strong></p>}
-                    {isMaquina && diario.hr_inicial && <p>Horímetro inicial: <strong>{diario.hr_inicial}h</strong></p>}
-                    {!isMaquina && diario.km_inicial && <p>Hodômetro inicial: <strong>{diario.km_inicial} km</strong></p>}
-                    {diario.descricao_atividade && <p className="mt-1">Atividade: {diario.descricao_atividade}</p>}
-                </div>
-
-                {error && (
-                    <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-2 text-xs">
-                        <i className="fa-solid fa-circle-exclamation mr-1" /> {error}
-                    </div>
-                )}
-
-                <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Data e horário final</label>
-                    <input type="text" readOnly value={nowLocalDMYHM()}
-                        className="w-full px-3 py-2.5 rounded-lg border border-gray-200 bg-gray-50 text-gray-600 text-sm cursor-not-allowed" />
-                </div>
-
-                {isMaquina ? (
-                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
-                        <IntegerInput label="Horímetro Final" required
-                            value={form.hr_final} onChange={(v) => handleField('hr_final', v)}
-                            suffix="h" placeholder={String(diario.hr_inicial || 0)} />
-                    </div>
-                ) : (
-                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                        <IntegerInput label="Quilometragem Final" required
-                            value={form.km_final} onChange={(v) => handleField('km_final', v)}
-                            suffix="km" placeholder={String(diario.km_inicial || 0)} />
-                    </div>
-                )}
-
-                <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Observações do fechamento</label>
-                    <textarea rows={4} value={form.observacao_fechamento}
-                        onChange={(e) => handleField('observacao_fechamento', e.target.value)}
-                        placeholder="Observações sobre a operação realizada (opcional)…"
-                        className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#557bbb] focus:ring-1 focus:ring-[#557bbb] resize-none" />
-                </div>
-
-                <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Foto do fechamento (opcional)</label>
-                    {form.arquivo_fechamento?.dataUrl ? (
-                        <div className="relative">
-                            <img src={form.arquivo_fechamento.dataUrl} alt="Foto" className="w-full h-48 object-cover rounded-lg border border-gray-200" />
-                            <button type="button"
-                                onClick={() => setForm((f) => ({ ...f, arquivo_fechamento: null }))}
-                                className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center rounded-full bg-red-600 text-white shadow-lg">
-                                <i className="fa-solid fa-trash text-xs" />
-                            </button>
-                        </div>
-                    ) : (
-                        <button type="button" onClick={() => setCameraOpen(true)}
-                            className="w-full py-3 border-2 border-dashed border-[#e67e22] text-[#e67e22] rounded-lg font-semibold text-sm flex items-center justify-center gap-2">
-                            <i className="fa-solid fa-camera text-lg" />
-                            Tirar Foto
-                        </button>
+                <div className="space-y-2">
+                    <IntegerInput
+                        variant="patio"
+                        label={isMaquina ? 'Horímetro final' : 'KM final'}
+                        required
+                        value={isMaquina ? form.hr_final : form.km_final}
+                        onChange={(v) => handleField(isMaquina ? 'hr_final' : 'km_final', v)}
+                        suffix={unidade}
+                        placeholder={inicial ? String(inicial) : '0'}
+                        error={erroDaLeitura}
+                    />
+                    {!erroDaLeitura && final > 0 && final >= inicial && (
+                        <p className="text-[14px] text-[#45453F]">
+                            {isMaquina ? 'Trabalhou' : 'Rodou'} <strong>{br(final - inicial)} {unidade}</strong> neste diário
+                        </p>
                     )}
                 </div>
 
-                <div className="flex gap-2 pt-2">
-                    <button type="button" onClick={() => router.visit(`/mobile/veiculos/${id}/diario-bordo`)}
-                        className="flex-1 py-2.5 bg-gray-100 text-gray-700 rounded-lg font-medium text-sm">
-                        Cancelar
-                    </button>
-                    <button type="button" onClick={handleClose} disabled={saving}
-                        className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold text-sm disabled:opacity-60">
-                        {saving ? <><i className="fa-solid fa-spinner fa-spin mr-1" /> Fechando…</>
-                                : <><i className="fa-solid fa-flag-checkered mr-1" /> Fechar Diário</>}
-                    </button>
-                </div>
+                <Campo rotulo="Observações do fechamento" htmlFor="diario-observacao">
+                    <textarea
+                        id="diario-observacao"
+                        rows={3}
+                        value={form.observacao_fechamento}
+                        onChange={(e) => handleField('observacao_fechamento', e.target.value)}
+                        placeholder="Opcional"
+                        className={patio.textoLongo}
+                    />
+                </Campo>
+
+                <FotoDoFormulario
+                    rotulo="Foto do fechamento (opcional)"
+                    textoDoBotao="Tirar foto"
+                    foto={form.arquivo_fechamento?.dataUrl}
+                    onTirar={() => setCameraOpen(true)}
+                    onRemover={() => setForm((f) => ({ ...f, arquivo_fechamento: null }))}
+                />
             </div>
+
+            <RodapeDeAcoes erro={error}>
+                <button type="button" onClick={() => router.visit(voltar)} className={`${patio.botaoSecundario} flex-1`}>
+                    Cancelar
+                </button>
+                <button type="button" onClick={handleClose} disabled={saving} className={`${patio.botaoPrincipal} flex-[2]`}>
+                    {saving
+                        ? <><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> Fechando…</>
+                        : <><i className="fa-solid fa-flag-checkered" aria-hidden="true" /> Fechar diário</>}
+                </button>
+            </RodapeDeAcoes>
 
             <CameraCapture isOpen={cameraOpen} onClose={() => setCameraOpen(false)}
                 onCapture={handleCapture} title="Foto do fechamento" quality={0.7} maxDimension={1920} />

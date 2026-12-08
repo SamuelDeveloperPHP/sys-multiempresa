@@ -1,17 +1,29 @@
 // resources/js/Pages/Mobile/Veiculos/DiarioBordo/Index.jsx
-import { useEffect, useState, useCallback } from 'react';
-import { Link, Head } from '@inertiajs/react';
+// Diários de bordo de um veículo guardados no aparelho, no visual "Pátio".
+// Com um diário seu aberto neste veículo, a ação principal é fechá-lo.
+import { useContext, useEffect, useState, useCallback } from 'react';
+import { Link, Head, usePage } from '@inertiajs/react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import MobileLayout from '@/Layouts/MobileLayout';
-import { formatWallClock } from '@/utils/datetime';
 import repo from '@/offline/repositories/diarioBordoRepo';
 import veiculosRepo from '@/offline/repositories/veiculosRepo';
 import useOnlineStatus from '@/offline/hooks/useOnlineStatus';
+import useOpenCycles from '@/offline/hooks/useOpenCycles';
 import ClearCacheButton from '@/Components/Mobile/ClearCacheButton';
+import { patio, FaixaVeiculo } from '@/Components/Mobile/Patio';
+import LinhaDiario from '@/Components/Mobile/LinhaDiario';
+import { diaEHora } from '@/Components/Mobile/LinhaAbastecimento';
+import { GrantedModules } from '@/offline/MobileContext';
+import { allows } from '@/offline/modulePermissions';
 
 export default function DiarioBordoIndex({ veiculoId }) {
     const id = veiculoId || window.location.pathname.split('/').reverse()[1];
     const { online } = useOnlineStatus();
+    const { auth } = usePage().props;
+    const grants = useContext(GrantedModules);
+    const podeAbrir = allows(grants, 'frota.diario', 'create');
+    const podeFechar = allows(grants, 'frota.diario', 'edit');
+    const { openDiario } = useOpenCycles(auth?.user?.id);
     const [veiculo, setVeiculo] = useState(null);
     const [syncing, setSyncing] = useState(false);
 
@@ -36,61 +48,76 @@ export default function DiarioBordoIndex({ veiculoId }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
 
+    const total = (items || []).length;
+    const abertoAqui = openDiario && Number(openDiario.veiculo_id) === Number(id) ? openDiario : null;
+    const aberturaAqui = diaEHora(abertoAqui?.horario_inicial || abertoAqui?.data);
+    const base = `/mobile/veiculos/${id}/diario-bordo`;
+
     return (
-        <MobileLayout header={`Diário ${veiculo?.prefixo || ''}`} backUrl={`/mobile/veiculos/${id}`}>
-            <Head title="Diário de Bordo" />
-            <div className="p-3 space-y-3">
-                {/* Ações na mesma linha, CENTRALIZADAS; contagem logo abaixo */}
-                <div className="space-y-1.5">
-                    <div className="flex items-center justify-center gap-4 flex-wrap">
-                        {online && !syncing && (
-                            <button onClick={syncNow}
-                                className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-[#557bbb]/10 text-[#557bbb] border border-[#557bbb]/40 active:bg-[#557bbb]/20">
-                                <i className="fa-solid fa-rotate mr-1" /> Atualizar
-                            </button>
-                        )}
-                        {/* Limpa SÓ o cache deste módulo (lista é reativa — atualiza sozinha) */}
-                        <ClearCacheButton clearFn={() => repo.clearSyncedByVeiculo(id)} />
-                        <Link
-                            href={`/mobile/veiculos/${id}/diario-bordo/criar`}
-                            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-[#2ecc71] text-white active:bg-[#27ae60]"
-                        >
-                            <i className="fa-solid fa-plus mr-1" /> Novo
-                        </Link>
-                    </div>
-                    <h2 className="text-sm font-semibold text-gray-700">{(items || []).length} registro(s) em cache</h2>
+        // A faixa global de "diário aberto" repetiria o aviso desta tela quando o aberto é deste veículo.
+        <MobileLayout header="Diário de bordo" backUrl={`/mobile/veiculos/${id}`} hideCyclesBanner={!!abertoAqui}>
+            <Head title="Diário de bordo" />
+
+            <FaixaVeiculo veiculo={veiculo}>
+                <p className="text-[14px] text-patio-claro">
+                    {loading ? 'Carregando…' : `${total} ${total === 1 ? 'registro guardado' : 'registros guardados'} no aparelho`}
+                    {syncing && <i className="fa-solid fa-rotate fa-spin ml-2 text-xs" aria-label="Atualizando" />}
+                </p>
+            </FaixaVeiculo>
+
+            <div className="p-4 space-y-3">
+                {abertoAqui && podeFechar ? (
+                    <Link
+                        href={`${base}/${abertoAqui.id}/close`}
+                        className="flex flex-col items-center justify-center w-full min-h-[64px] px-4 py-2 rounded-md border-2 border-patio-ink bg-patio-amarelo text-patio-ink active:translate-y-px"
+                    >
+                        <span className="flex items-center gap-2 font-patio-cond text-[22px] font-bold uppercase tracking-wide">
+                            <i className="fa-solid fa-flag-checkered" aria-hidden="true" /> Fechar diário
+                        </span>
+                        <span className="text-[13px] font-semibold">Aberto desde {aberturaAqui.hora} de {aberturaAqui.dia}</span>
+                    </Link>
+                ) : abertoAqui ? (
+                    // Sem permissão de fechar: explica por que não há "Abrir diário".
+                    <Link href={`${base}/${abertoAqui.id}`} className="flex items-center gap-3 bg-patio-amarelo border-2 border-patio-ink rounded-lg px-3.5 py-3">
+                        <span className="w-3 h-3 rounded-full bg-patio-ink flex-shrink-0" aria-hidden="true" />
+                        <span className="flex-1 text-[15px] font-semibold leading-snug">
+                            Seu diário está aberto desde {aberturaAqui.hora} de {aberturaAqui.dia}. Seu usuário não pode fechá-lo pelo app.
+                        </span>
+                        <i className="fa-solid fa-chevron-right" aria-hidden="true" />
+                    </Link>
+                ) : podeAbrir ? (
+                    <Link href={`${base}/criar`} className={`${patio.botaoPrincipal} w-full h-16 text-[22px]`}>
+                        <i className="fa-solid fa-play" aria-hidden="true" /> Abrir diário
+                    </Link>
+                ) : null}
+
+                <div className="flex gap-2">
+                    {online && (
+                        <button type="button" onClick={syncNow} disabled={syncing} className={`${patio.botaoSecundario} flex-1 h-12 text-[17px]`}>
+                            <i className={`fa-solid fa-rotate ${syncing ? 'fa-spin' : ''}`} aria-hidden="true" /> Atualizar
+                        </button>
+                    )}
+                    {/* Limpa SÓ o cache deste módulo (lista é reativa — atualiza sozinha) */}
+                    <ClearCacheButton
+                        clearFn={() => repo.clearSyncedByVeiculo(id)}
+                        className={`${patio.botaoPerigo} flex-1 h-12 text-[17px]`}
+                    />
                 </div>
 
                 {loading ? (
-                    <div className="text-center py-12 text-gray-400">
-                        <i className="fa-solid fa-spinner fa-spin text-2xl" />
+                    <div className="text-center py-12 text-patio-cinza">
+                        <i className="fa-solid fa-spinner fa-spin text-3xl" aria-hidden="true" />
                     </div>
                 ) : items.length === 0 ? (
-                    <div className="text-center py-12 text-gray-400">
-                        <i className="fa-solid fa-book text-3xl mb-2" />
-                        <p className="text-sm">Nenhum registro no diário.</p>
+                    <div className="text-center py-12 text-patio-cinza space-y-2">
+                        <i className="fa-solid fa-book text-4xl" aria-hidden="true" />
+                        <p className="text-[16px]">Nenhum diário deste veículo no aparelho.</p>
                     </div>
                 ) : (
-                    <ul className="space-y-2">
-                        {items.map(d => (
+                    <ul className="space-y-2.5">
+                        {items.map((d) => (
                             <li key={d.id || d._local_id}>
-                                <Link
-                                    href={`/mobile/veiculos/${id}/diario-bordo/${d.id || d._local_id}`}
-                                    className="block bg-white rounded-xl p-3 shadow-sm border border-gray-100 active:bg-gray-50"
-                                >
-                                    <div className="flex items-center justify-between mb-1">
-                                        <span className="text-sm font-semibold text-gray-800">
-                                            {formatWallClock(d.data)}
-                                        </span>
-                                        {d._sync_status && d._sync_status !== 'synced' && <SyncBadge status={d._sync_status} />}
-                                    </div>
-                                    {d.responsavel && (
-                                        <p className="text-[11px] text-gray-500">👷 {d.responsavel}</p>
-                                    )}
-                                    {d.descricao && (
-                                        <p className="text-xs text-gray-600 mt-1 line-clamp-2">{d.descricao}</p>
-                                    )}
-                                </Link>
+                                <LinhaDiario d={d} href={`${base}/${d.id || d._local_id}`} />
                             </li>
                         ))}
                     </ul>
@@ -98,15 +125,4 @@ export default function DiarioBordoIndex({ veiculoId }) {
             </div>
         </MobileLayout>
     );
-}
-
-function SyncBadge({ status }) {
-    const map = {
-        pending_create: { label: 'Pendente', color: 'bg-amber-100 text-amber-700' },
-        rejected:       { label: 'Rejeitado', color: 'bg-red-100 text-red-700' },
-        pending_update: { label: 'Editado', color: 'bg-blue-100 text-blue-700' },
-        pending_delete: { label: 'A excluir', color: 'bg-red-100 text-red-700' },
-    };
-    const m = map[status]; if (!m) return null;
-    return <span className={`text-[9px] px-1.5 py-0.5 rounded ${m.color} font-medium`}>{m.label}</span>;
 }
