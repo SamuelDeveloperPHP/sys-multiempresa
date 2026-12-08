@@ -8,7 +8,9 @@
 //   <IntegerInput value={km} onChange={setKm} suffix="km" />
 // -----------------------------------------------------------------------------
 
+import { useId } from 'react';
 import { integerInputBlockingSeparators } from '@/utils/numberInput';
+import { estiloCampoNumerico } from './Patio';
 
 export default function IntegerInput({
     value = '',
@@ -21,46 +23,44 @@ export default function IntegerInput({
     label = null,
     required = false,
     autoFocus = false,
+    variant = 'padrao', // 'patio' nas telas já no visual Pátio
+    id,
     ...rest
 }) {
-    const handleChange = (e) => {
-        const cleaned = integerInputBlockingSeparators(e.target.value, String(value || ''));
+    const idAutomatico = useId();
+    const inputId = id || idAutomatico;
+    const e = estiloCampoNumerico({ variante: variant, erro: !!error, desabilitado: disabled, sufixo: !!suffix });
+
+    const handleChange = (ev) => {
+        const cleaned = integerInputBlockingSeparators(ev.target.value, String(value || ''));
         onChange?.(cleaned);
     };
 
     return (
         <div className="w-full">
             {label && (
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor={inputId} className={e.rotulo}>
                     {label}
-                    {required && <span className="text-red-500 ml-0.5">*</span>}
+                    {required && <span className={e.obrigatorio}>*</span>}
                 </label>
             )}
             <div className="relative">
                 <input
+                    id={inputId}
                     type="text"
-                    inputMode="numeric"
+                    inputMode={"numeric"}
                     value={value}
                     onChange={handleChange}
                     placeholder={placeholder}
                     disabled={disabled}
                     autoFocus={autoFocus}
-                    className={`w-full px-3 py-2.5 ${suffix ? 'pr-12' : ''} rounded-lg border text-base text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 transition-colors ${
-                        error
-                            ? 'border-red-300 focus:border-red-500 focus:ring-red-200'
-                            : 'border-gray-200 focus:border-[#557bbb] focus:ring-[#557bbb]/30'
-                    } ${disabled ? 'bg-gray-50 text-gray-500' : 'bg-white'} ${className}`}
+                    aria-invalid={error ? true : undefined}
+                    className={`${e.entrada} ${className}`}
                     {...rest}
                 />
-                {suffix && (
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-medium">
-                        {suffix}
-                    </span>
-                )}
+                {suffix && <span className={e.sufixo}>{suffix}</span>}
             </div>
-            {error && (
-                <p className="mt-1 text-xs text-red-600 font-medium">{error}</p>
-            )}
+            {error && <p className={e.erro}>{error}</p>}
         </div>
     );
 }
