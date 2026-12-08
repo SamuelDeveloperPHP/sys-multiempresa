@@ -11,7 +11,7 @@ class CalculadorEmissoesCombustivel
     public function calcular(?int $id, ?string $nome, float $litros, \DateTimeInterface|string|null $data, ?Collection $catalogo = null): array
     {
         $catalogo ??= Combustivel::withTrashed()->get()->keyBy('id');
-        $combustivel = $id ? $catalogo->get($id) : $catalogo->first(fn ($c) => mb_strtolower(trim($c->nome)) === mb_strtolower(trim((string) $nome)));
+        $combustivel = $id ? $catalogo->get($id) : $this->porNome($catalogo, $nome);
         $fracao = $combustivel?->fracaoBiogenica($data);
         if (! $combustivel || $fracao === null || $litros < 0 || ! is_finite($litros)
             || ($data === null && $combustivel->perfil_emissao)
@@ -26,5 +26,24 @@ class CalculadorEmissoesCombustivel
             'fracao' => $fracao,
             'status' => 'calculado',
         ];
+    }
+
+    /** Arla 32 e afins: registrados como abastecimento, mas não são queimados como combustível. */
+    public function naoECombustivel(?string $nome): bool
+    {
+        return in_array(mb_strtolower(trim((string) $nome)), config('frota_emissoes.nao_combustiveis', []), true);
+    }
+
+    /** Nome igual ao do catálogo; se não houver, só os nomes fixos do app (config nomes_do_app). */
+    private function porNome(Collection $catalogo, ?string $nome): ?Combustivel
+    {
+        $chave = mb_strtolower(trim((string) $nome));
+        if ($chave === '') {
+            return null;
+        }
+        $achar = fn (string $alvo) => $catalogo->first(fn ($c) => mb_strtolower(trim($c->nome)) === $alvo);
+        $doApp = config('frota_emissoes.nomes_do_app')[$chave] ?? null;
+
+        return $achar($chave) ?? ($doApp ? $achar(mb_strtolower($doApp)) : null);
     }
 }

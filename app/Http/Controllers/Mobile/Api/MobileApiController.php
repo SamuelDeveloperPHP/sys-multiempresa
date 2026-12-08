@@ -30,6 +30,7 @@ use App\Policies\Frota\VeiculoDiarioBordoPolicy;
 use App\Services\Frota\ChecklistExecutionContract;
 use App\Services\Frota\ChecklistSubmission;
 use App\Services\Frota\CicloAbertoService;
+use App\Services\Frota\IndicadoresAbastecimento;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
@@ -348,10 +349,9 @@ class MobileApiController extends Controller
         $rows = VeiculoAbastecimento::where('veiculo_id', $veiculoId)
             ->where('user_create', $userEmail)                   // ISOLAMENTO POR USUÁRIO
             ->orderBy('data_abastecimento', 'desc')
-            ->get()
-            ->map(fn ($r) => $this->mapAbastecimento($r));
+            ->get();
 
-        return response()->json(['status' => true, 'data' => $rows]);
+        return response()->json(['status' => true, 'data' => $this->mapAbastecimentos($rows)]);
     }
 
     public function abastecimentosStore(StoreAbastecimentoRequest $request)
@@ -362,7 +362,7 @@ class MobileApiController extends Controller
 
         // Idempotência: reenvio do mesmo create devolve o registro existente
         if ($existing = $this->findByClientUuid(VeiculoAbastecimento::class, $request->input('client_uuid'))) {
-            return response()->json(['status' => true, 'data' => $this->mapAbastecimento($existing), 'deduplicated' => true]);
+            return response()->json(['status' => true, 'data' => $this->mapUmAbastecimento($existing), 'deduplicated' => true]);
         }
 
         $payload = $this->normalizeAbastecimento($request->validated());
@@ -391,7 +391,7 @@ class MobileApiController extends Controller
         [$rec, $jaExistia] = $this->createComClientUuid(VeiculoAbastecimento::class, $payload);
 
         return response()->json(
-            ['status' => true, 'data' => $this->mapAbastecimento($rec), 'deduplicated' => $jaExistia],
+            ['status' => true, 'data' => $this->mapUmAbastecimento($rec), 'deduplicated' => $jaExistia],
             $jaExistia ? 200 : 201
         );
     }
@@ -424,7 +424,7 @@ class MobileApiController extends Controller
             $rec->toArray(),
         );
 
-        return response()->json(['status' => true, 'data' => $this->mapAbastecimento($rec)]);
+        return response()->json(['status' => true, 'data' => $this->mapUmAbastecimento($rec)]);
     }
 
     public function abastecimentosDestroy($id)
@@ -470,6 +470,24 @@ class MobileApiController extends Controller
         }
 
         return array_filter($out, fn ($v) => $v !== null);
+    }
+
+    /**
+     * Cada abastecimento vai com unidade, leitura anterior e CO₂ já calculados
+     * (IndicadoresAbastecimento), para o painel do app somar consumo e pegada
+     * de carbono sem rede.
+     */
+    private function mapAbastecimentos($rows): \Illuminate\Support\Collection
+    {
+        $rows = collect($rows);
+        $extras = app(IndicadoresAbastecimento::class)->porRegistro($rows);
+
+        return $rows->map(fn (VeiculoAbastecimento $r) => $this->mapAbastecimento($r) + ($extras[$r->id] ?? []))->values();
+    }
+
+    private function mapUmAbastecimento(VeiculoAbastecimento $r): array
+    {
+        return $this->mapAbastecimentos([$r])->first();
     }
 
     private function mapAbastecimento(VeiculoAbastecimento $r): array
@@ -953,10 +971,9 @@ class MobileApiController extends Controller
         }
         $rows = $q->orderBy('data_abastecimento', 'desc')
             ->limit($limit)
-            ->get()
-            ->map(fn ($r) => $this->mapAbastecimento($r));
+            ->get();
 
-        return response()->json(['status' => true, 'data' => $rows]);
+        return response()->json(['status' => true, 'data' => $this->mapAbastecimentos($rows)]);
     }
 
     public function diarioAll(Request $request)
