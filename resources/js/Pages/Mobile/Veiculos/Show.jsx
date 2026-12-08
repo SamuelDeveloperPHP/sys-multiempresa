@@ -1,13 +1,20 @@
 // resources/js/Pages/Mobile/Veiculos/Show.jsx
 // -----------------------------------------------------------------------------
-// Detalhe do veículo: dados básicos, atalhos para sub-recursos
-// (Abastecimento / Diário / Checklist), Dashboard de Preventivas.
+// Detalhe do veículo (visual "Pátio"): placa e leitura atual, ciclo aberto,
+// ações (Abastecimento / Diário / Checklist / Defeito), consumo e pegada de
+// carbono dos abastecimentos do motorista neste veículo e Preventivas.
 // -----------------------------------------------------------------------------
 
-import { useState, useEffect, useCallback, useContext } from 'react';
+import { useState, useEffect, useCallback, useContext, useMemo } from 'react';
 import { Link, Head, usePage } from '@inertiajs/react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import MobileLayout from '@/Layouts/MobileLayout';
+import db from '@/offline/db';
 import veiculosRepo from '@/offline/repositories/veiculosRepo';
+import abastecimentosRepo from '@/offline/repositories/abastecimentosRepo';
+import useOpenCycles from '@/offline/hooks/useOpenCycles';
+import { indicadoresCombustivel, formatarCo2, formatarConsumo } from '@/offline/indicadoresCombustivel';
+import { parseDateFlex } from '@/utils/datetime';
 import { baixarModelo } from '@/offline/repositories/defeitos3dRepo';
 import useOnlineStatus from '@/offline/hooks/useOnlineStatus';
 import { GrantedModules } from '@/offline/MobileContext';
@@ -16,9 +23,11 @@ import { aquecerPagina } from '@/offline/warmupCache';
 
 export default function VeiculoShow({ veiculoId }) {
     const { online } = useOnlineStatus();
-    const { version } = usePage();
+    const { version, props } = usePage();
     const grants = useContext(GrantedModules);
     const podeApontarDefeito = allows(grants, 'frota.defeitos-3d', 'create');
+    const podeVerAbastecimentos = allows(grants, 'frota.abastecimentos', 'list');
+    const { openDiario } = useOpenCycles(props?.auth?.user?.id);
     const [data, setData] = useState(null);
     const [preventivas, setPreventivas] = useState([]);
     const [medicaoAtual, setMedicaoAtual] = useState(0);
@@ -29,6 +38,21 @@ export default function VeiculoShow({ veiculoId }) {
     const id = veiculoId || (typeof window !== 'undefined'
         ? window.location.pathname.split('/').pop()
         : null);
+
+    // Abastecimentos do motorista neste veículo (do aparelho): último e consumo/CO₂.
+    const abastecimentos = useLiveQuery(
+        () => (id ? db.abastecimentos.where('veiculo_id').equals(Number(id)).toArray() : []),
+        [id],
+        [],
+    );
+    const combustivel = useMemo(() => indicadoresCombustivel(abastecimentos), [abastecimentos]);
+    const ultimoAbastecimento = useMemo(() => abastecimentos
+        .filter((a) => a._sync_status !== 'pending_delete' && !/^\s*arla\b/i.test(String(a.combustivel || '')))
+        .sort((a, b) => (parseDateFlex(b.data)?.getTime() || 0) - (parseDateFlex(a.data)?.getTime() || 0))[0] || null,
+    [abastecimentos]);
+    useEffect(() => {
+        if (online && podeVerAbastecimentos && id) abastecimentosRepo.syncByVeiculo(id).catch(() => {});
+    }, [online, podeVerAbastecimentos, id]);
 
     const loadFromCache = useCallback(async () => {
         const cached = await veiculosRepo.find(id);
@@ -92,7 +116,7 @@ export default function VeiculoShow({ veiculoId }) {
     if (loading) {
         return (
             <MobileLayout header="Carregando…">
-                <div className="text-center py-12 text-gray-400">
+                <div className="text-center py-12 text-patio-cinza">
                     <i className="fa-solid fa-spinner fa-spin text-2xl mb-2" />
                 </div>
             </MobileLayout>
@@ -102,15 +126,15 @@ export default function VeiculoShow({ veiculoId }) {
     if (!data?.veiculo) {
         return (
             <MobileLayout header="Veículo não encontrado">
-                <div className="p-4 text-center text-gray-500">
-                    <i className="fa-solid fa-truck text-3xl mb-3" />
-                    <p>Veículo não disponível no cache local.</p>
+                <div className="p-4 text-center">
+                    <i className="fa-solid fa-truck text-3xl mb-3 text-patio-claro" />
+                    <p className="text-[15px]">Veículo não disponível no aparelho.</p>
                     {!online && (
-                        <p className="text-xs mt-2 text-red-600">
+                        <p className="text-[13px] mt-2 font-semibold text-red-700">
                             Conecte-se à internet e atualize a lista de veículos.
                         </p>
                     )}
-                    <Link href="/mobile/veiculos" className="inline-block mt-4 px-4 py-2 bg-[#557bbb] text-white rounded-lg text-sm">
+                    <Link href="/mobile/veiculos" className="inline-flex items-center h-12 mt-4 px-5 bg-patio-ink text-white rounded-md font-bold">
                         Voltar para a lista
                     </Link>
                 </div>
@@ -121,100 +145,127 @@ export default function VeiculoShow({ veiculoId }) {
     const v = data.veiculo;
     const isMaquina = v.tipo_hr == 1;
     const baseImageUrl = '/imagens/veiculos';
+    const cicloAqui = openDiario && Number(openDiario.veiculo_id) === Number(v.id) ? openDiario : null;
+    const quandoUltimo = ultimoAbastecimento ? diaRelativo(ultimoAbastecimento.data) : null;
+
+    const acoes = [
+        podeVerAbastecimentos && {
+            href: `/mobile/veiculos/${v.id}/abastecimentos`, icon: 'fa-gas-pump',
+            label: 'Abastecer', info: 'Litros, valor e foto do cupom',
+        },
+        allows(grants, 'frota.diario', 'list') && {
+            href: `/mobile/veiculos/${v.id}/diario-bordo`, icon: 'fa-book',
+            label: 'Diário de bordo', info: 'Abrir ou fechar o ciclo',
+        },
+        allows(grants, 'frota.checklists', 'list') && {
+            href: `/mobile/veiculos/${v.id}/checklist`, icon: 'fa-clipboard-check',
+            label: 'Checklist', info: 'Inspeção do veículo',
+        },
+        podeApontarDefeito && {
+            href: `/mobile/veiculos/${v.id}/defeitos`, icon: 'fa-triangle-exclamation',
+            label: 'Apontar defeito',
+            info: v.modelo_3d_id ? 'Toque na peça com defeito no modelo 3D' : 'Sem modelo 3D: registro só com a descrição',
+        },
+    ].filter(Boolean);
 
     return (
         <MobileLayout header={v.prefixo} backUrl="/mobile/veiculos">
             <Head title={`Veículo ${v.prefixo}`} />
 
-            <div className="p-3 space-y-3">
+            {/* Identificação: continua o cabeçalho preto */}
+            <section className="bg-patio-ink text-white px-4 pb-5 pt-1 space-y-3">
+                <div className="flex items-center gap-3">
+                    {v.imagem && (
+                        <img
+                            src={`${baseImageUrl}/${v.id}/${v.imagem}`}
+                            alt=""
+                            className="w-[88px] h-[66px] object-cover rounded-md bg-[#262624] flex-shrink-0"
+                            onError={(e) => { e.target.style.display = 'none'; }}
+                        />
+                    )}
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                        <span className="inline-block px-2.5 py-1 border-2 border-patio-amarelo rounded text-patio-amarelo font-patio-cond text-[22px] font-bold tracking-wider leading-none">
+                            {v.placa || v.nun_serie_chassi || 'Sem placa'}
+                        </span>
+                        <p className="text-[15px] text-patio-claro leading-snug">
+                            {[v.marca, v.modelo].filter(Boolean).join(' ') || '—'}
+                            {syncing && <i className="fa-solid fa-rotate fa-spin ml-2 text-xs" aria-label="Atualizando" />}
+                        </p>
+                    </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                    <div className="bg-[#262624] rounded-md px-3 py-2.5 min-w-0">
+                        <p className="text-[12px] font-bold uppercase tracking-wider text-patio-claro">{isMaquina ? 'Horímetro atual' : 'KM atual'}</p>
+                        <p className="font-patio-cond text-[26px] font-bold leading-tight truncate">{Number(medicaoAtual).toLocaleString('pt-BR')}</p>
+                    </div>
+                    <div className="bg-[#262624] rounded-md px-3 py-2.5 min-w-0">
+                        <p className="text-[12px] font-bold uppercase tracking-wider text-patio-claro">Último abastec.</p>
+                        <p className="font-patio-cond text-[26px] font-bold leading-tight truncate">
+                            {ultimoAbastecimento
+                                ? `${Number(ultimoAbastecimento.quantidade || 0).toLocaleString('pt-BR', { maximumFractionDigits: 0 })} L · ${quandoUltimo}`
+                                : '—'}
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <div className="p-4 space-y-3">
                 {error && (
-                    <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-lg p-2 text-xs">
+                    <div className="bg-amber-50 border-2 border-amber-700 text-amber-900 rounded-lg p-3 text-[14px]">
                         <i className="fa-solid fa-triangle-exclamation mr-1" />
                         {error}
                     </div>
                 )}
 
-                {/* Foto + dados */}
-                <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-                    <img
-                        src={
-                            v.imagem
-                                ? `${baseImageUrl}/${v.id}/${v.imagem}`
-                                : '/imagens/icons/no-photo.svg'
-                        }
-                        alt={v.prefixo}
-                        className="w-full h-48 object-cover bg-gray-100"
-                        onError={(e) => { e.target.src = '/imagens/icons/no-photo.svg'; }}
-                    />
-                    <div className="p-3 space-y-1">
-                        <div className="flex items-center justify-between">
-                            <h2 className="font-bold text-lg text-gray-800">
-                                {v.tipo == 4 ? '🚜' : '🚛'} {v.prefixo}
-                            </h2>
-                            {syncing && (
-                                <i className="fa-solid fa-rotate fa-spin text-[#557bbb] text-xs" />
-                            )}
-                        </div>
-                        <Field label="Placa / Série" value={v.placa || v.nun_serie_chassi || '—'} />
-                        <Field label="Marca" value={v.marca || '—'} />
-                        <Field label="Modelo" value={v.modelo || '—'} />
-                        <Field label={isMaquina ? 'Horímetro atual' : 'KM atual'} value={Number(medicaoAtual).toLocaleString('pt-BR')} />
-                    </div>
-                </div>
-
-                {/* Atalhos */}
-                <div className="grid grid-cols-3 gap-2">
-                    <ServiceCard
-                        href={`/mobile/veiculos/${v.id}/abastecimentos`}
-                        icon="fa-gas-pump"
-                        color="#e67e22"
-                        label="Abastecimento"
-                    />
-                    <ServiceCard
-                        href={`/mobile/veiculos/${v.id}/diario-bordo`}
-                        icon="fa-book"
-                        color="#2ecc71"
-                        label="Diário"
-                    />
-                    <ServiceCard
-                        href={`/mobile/veiculos/${v.id}/checklist`}
-                        icon="fa-clipboard-check"
-                        color="#0057a3"
-                        label="Checklist"
-                    />
-                </div>
-
-                {podeApontarDefeito && (
+                {cicloAqui && (
                     <Link
-                        href={`/mobile/veiculos/${v.id}/defeitos`}
-                        className="flex items-center gap-3 bg-white rounded-xl border-l-4 border-red-500 shadow-sm p-3 active:scale-[0.99] transition-transform"
+                        href={allows(grants, 'frota.diario', 'edit')
+                            ? `/mobile/veiculos/${v.id}/diario-bordo/${cicloAqui.id}/close`
+                            : `/mobile/veiculos/${v.id}/diario-bordo`}
+                        className="flex items-center gap-3 bg-patio-amarelo border-2 border-patio-ink rounded-lg px-3.5 py-3"
                     >
-                        <i className="fa-solid fa-cube text-2xl text-red-500 w-8 text-center" />
-                        <span className="flex-1 min-w-0">
-                            <span className="block text-sm font-semibold text-gray-800">Apontar defeito</span>
-                            <span className="block text-[11px] text-gray-500">
-                                {v.modelo_3d_id ? 'Toque na peça com defeito no modelo 3D' : 'Sem modelo 3D: registro só com a descrição'}
-                            </span>
+                        <span className="w-3 h-3 rounded-full bg-patio-ink flex-shrink-0" />
+                        <span className="flex-1 text-[16px] font-bold">Diário de bordo aberto neste veículo</span>
+                        <span className="font-patio-cond text-[20px] font-bold uppercase underline">
+                            {allows(grants, 'frota.diario', 'edit') ? 'Fechar' : 'Ver'}
                         </span>
-                        <i className="fa-solid fa-chevron-right text-gray-300" />
                     </Link>
                 )}
 
-                {/* Dashboard de Preventivas */}
-                <div className="bg-white rounded-xl shadow-sm p-3">
-                    <h3 className="text-sm font-semibold text-[#557bbb] mb-2">
-                        <i className="fa-solid fa-wrench mr-1.5" />
-                        Dashboard de Preventivas
+                {acoes.map((a) => (
+                    <Link
+                        key={a.label}
+                        href={a.href}
+                        className="min-h-[76px] flex items-center gap-3.5 bg-white border-2 border-patio-ink rounded-lg px-3.5 py-3 active:bg-patio-amarelo"
+                    >
+                        <span className="w-12 h-12 flex-shrink-0 rounded-md bg-patio-ink text-patio-amarelo flex items-center justify-center">
+                            <i className={`fa-solid ${a.icon} text-[22px]`} aria-hidden="true" />
+                        </span>
+                        <span className="flex-1 min-w-0">
+                            <span className="block font-patio-cond text-[22px] font-bold uppercase leading-none">{a.label}</span>
+                            <span className="block text-[14px] text-patio-cinza leading-snug mt-1">{a.info}</span>
+                        </span>
+                        <i className="fa-solid fa-chevron-right" aria-hidden="true" />
+                    </Link>
+                ))}
+
+                {podeVerAbastecimentos && <ConsumoDoVeiculo r={combustivel} isMaquina={isMaquina} />}
+
+                {/* Preventivas */}
+                <section className="bg-white border-2 border-patio-ink rounded-lg p-4">
+                    <h3 className="font-patio-cond text-[20px] font-bold uppercase leading-none mb-3 flex items-center gap-2">
+                        <i className="fa-solid fa-wrench text-[16px]" aria-hidden="true" />
+                        Preventivas
                     </h3>
 
                     {!online && (
-                        <p className="text-[11px] text-gray-500 italic text-center py-1">
-                            Exibindo dados em cache (offline).
+                        <p className="text-[13px] text-patio-cinza mb-2">
+                            Sem conexão: dados salvos no aparelho.
                         </p>
                     )}
 
                     {preventivas.length === 0 ? (
-                        <p className="text-center text-xs text-gray-400 py-4">
+                        <p className="text-[14px] text-patio-cinza py-2">
                             Nenhuma preventiva cadastrada.
                         </p>
                     ) : (
@@ -229,31 +280,62 @@ export default function VeiculoShow({ veiculoId }) {
                             ))}
                         </div>
                     )}
-                </div>
+                </section>
             </div>
         </MobileLayout>
     );
 }
 
-function Field({ label, value }) {
-    return (
-        <div className="flex items-baseline gap-2 text-sm">
-            <span className="text-gray-500 w-28 flex-shrink-0">{label}:</span>
-            <span className="font-medium text-gray-800 truncate">{value}</span>
-        </div>
-    );
+function diaRelativo(data) {
+    const d = parseDateFlex(data);
+    if (!d) return '';
+    const hoje = new Date();
+    hoje.setHours(0, 0, 0, 0);
+    const dia = new Date(d);
+    dia.setHours(0, 0, 0, 0);
+    const dias = Math.round((hoje - dia) / 86400000);
+    if (dias <= 0) return 'hoje';
+    if (dias === 1) return 'ontem';
+    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
 }
 
-function ServiceCard({ href, icon, color, label }) {
+// Consumo e pegada de carbono só com os abastecimentos que ESTE motorista fez
+// no veículo (o app recebe só os dele).
+function ConsumoDoVeiculo({ r, isMaquina }) {
+    if (r.abastecimentos === 0) return null;
+    const consumo = isMaquina ? r.litrosPorHora : r.kmPorLitro;
+    const itens = [
+        { valor: formatarConsumo(consumo), unidade: isMaquina ? 'L/h' : 'km/L', rotulo: 'consumo médio' },
+        { valor: formatarCo2(r.co2Fossil), unidade: 'CO₂', rotulo: 'pegada de carbono', destaque: true },
+        !isMaquina && r.kgCo2PorKm != null && { valor: r.kgCo2PorKm.toLocaleString('pt-BR', { maximumFractionDigits: 2 }), unidade: 'kg/km', rotulo: 'de CO₂ por km' },
+        { valor: r.litros.toLocaleString('pt-BR', { maximumFractionDigits: 0 }), unidade: 'L', rotulo: 'abastecidos' },
+    ].filter(Boolean);
+
     return (
-        <Link
-            href={href}
-            className="flex flex-col items-center justify-center bg-white rounded-xl border-t-4 shadow-sm p-3 active:scale-95 transition-transform"
-            style={{ borderTopColor: color }}
-        >
-            <i className={`fa-solid ${icon} text-2xl mb-1`} style={{ color }} />
-            <span className="text-[11px] font-medium text-gray-700 text-center">{label}</span>
-        </Link>
+        <section className="bg-white border-2 border-patio-ink rounded-lg p-4 space-y-3">
+            <div>
+                <h3 className="font-patio-cond text-[20px] font-bold uppercase leading-none">Seu consumo neste veículo</h3>
+                <p className="text-[13px] text-patio-cinza mt-1">
+                    {r.abastecimentos === 1 ? 'Com 1 abastecimento seu' : `Com ${r.abastecimentos} abastecimentos seus`}
+                    {r.aguardandoEnvio > 0 && ` · ${r.aguardandoEnvio} ainda não ${r.aguardandoEnvio === 1 ? 'enviado entra' : 'enviados entram'} depois de sincronizar`}
+                </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+                {itens.map((c) => (
+                    <div key={c.rotulo} className={`rounded-md p-3 min-w-0 ${c.destaque ? 'bg-patio-amarelo' : 'bg-patio-bg'}`}>
+                        <p className="font-patio-cond text-[28px] font-bold leading-none truncate">
+                            {c.valor}<span className="text-[16px] ml-1">{c.unidade}</span>
+                        </p>
+                        <p className="text-[13px] mt-1 text-[#45453F]">{c.rotulo}</p>
+                    </div>
+                ))}
+            </div>
+            {consumo == null && (
+                <p className="text-[13px] text-patio-cinza">
+                    O consumo aparece quando houver abastecimentos com {isMaquina ? 'horímetro' : 'KM'} informado.
+                </p>
+            )}
+        </section>
     );
 }
 

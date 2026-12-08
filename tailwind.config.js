@@ -14,6 +14,10 @@ export default {
         extend: {
             fontFamily: {
                 sans: ['Figtree', ...defaultTheme.fontFamily.sans],
+                // App de campo (visual "Pátio"). Barlow se estiver instalada;
+                // senão as condensadas que o aparelho já tem (Android / iOS).
+                patio: ['Barlow', 'Roboto', ...defaultTheme.fontFamily.sans],
+                'patio-cond': ['"Barlow Condensed"', '"Roboto Condensed"', 'sans-serif-condensed', '"Avenir Next Condensed"', '"Arial Narrow"', ...defaultTheme.fontFamily.sans],
             },
             // Paleta inspirada no Rise CRM (azul corporativo + grafite)
             colors: {
@@ -29,6 +33,15 @@ export default {
                     700: '#3a5a8c',
                     800: '#2e4577',
                     900: '#1d2632', // mesmo grafite da sidebar
+                },
+                // App de campo, visual "Pátio": alto contraste para sol e luva.
+                patio: {
+                    ink: '#121212',
+                    bg: '#F4F4F1',
+                    amarelo: '#FFC400',
+                    cinza: '#55554F',
+                    painel: '#E7E6E0',
+                    claro: '#C9C9C2',
                 },
                 // alias semântico (primary aponta pra Rise)
                 primary: {

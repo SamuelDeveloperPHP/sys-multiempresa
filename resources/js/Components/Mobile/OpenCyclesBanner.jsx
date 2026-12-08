@@ -36,28 +36,26 @@ export default function OpenCyclesBanner() {
     }];
 
     return (
-        <div className="bg-amber-50 border-b border-amber-200">
+        <div className="bg-patio-amarelo border-b-2 border-patio-ink text-patio-ink">
             {cycles.map((c) => (
                 <div key={c.kind} className="px-3 py-2 flex items-center gap-2">
-                    <i className={`fa-solid ${c.icon} text-amber-600 flex-shrink-0`} />
-                    <div className="flex-1 min-w-0">
-                        <p className="text-[12px] text-amber-900 font-medium leading-tight">
-                            {c.label} <strong>ABERTO</strong> em <strong>{c.prefixo}</strong>
-                        </p>
-                    </div>
+                    <span className="w-2.5 h-2.5 rounded-full bg-patio-ink flex-shrink-0" />
+                    <p className="flex-1 min-w-0 text-[14px] font-semibold leading-tight">
+                        {c.label} aberto em <strong>{c.prefixo}</strong>
+                    </p>
                     <Link
                         href={c.closeHref}
-                        className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold rounded-md whitespace-nowrap"
+                        className="h-10 px-3 flex items-center bg-patio-ink text-white text-[13px] font-bold uppercase rounded-md whitespace-nowrap"
                     >
                         Ir agora
                     </Link>
                     <button
                         type="button"
                         onClick={() => setDismissed(true)}
-                        className="w-6 h-6 flex items-center justify-center rounded text-amber-700 hover:bg-amber-100 flex-shrink-0"
+                        className="w-10 h-10 flex items-center justify-center rounded-md hover:bg-black/10 flex-shrink-0"
                         aria-label="Dispensar"
                     >
-                        <i className="fa-solid fa-xmark text-xs" />
+                        <i className="fa-solid fa-xmark" />
                     </button>
                 </div>
             ))}
