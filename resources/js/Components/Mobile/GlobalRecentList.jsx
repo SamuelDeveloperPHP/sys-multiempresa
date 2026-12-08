@@ -26,7 +26,7 @@ export default function GlobalRecentList({
     detailHrefBuilder, // (item, veiculo) => '/mobile/veiculos/{id}/{tipo}/{itemId}'
     renderSummary,     // (item) => JSX dentro do card
     emptyLabel = 'Nenhum registro ainda.',
-    variant = 'padrao', // 'patio': visual novo (só abastecimentos por enquanto)
+    variant = 'padrao', // 'patio': visual novo (abastecimentos e diário de bordo)
     renderItem = null, // (item, veiculo, href) => JSX da linha inteira, no lugar do card padrão
 }) {
     const { online } = useOnlineStatus();

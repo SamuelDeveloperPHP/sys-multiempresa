@@ -2,7 +2,7 @@
 // -----------------------------------------------------------------------------
 // Peças do visual "Pátio" do app de campo: alto contraste para sol forte,
 // alvos grandes para mão de luva. As telas passam para este visual aos poucos
-// (início, veículos e abastecimento já usam); as que ainda não passaram
+// (início, veículos, abastecimento e diário de bordo já usam); as que ainda não passaram
 // continuam com o estilo antigo.
 // -----------------------------------------------------------------------------
 
@@ -146,12 +146,66 @@ export function FaixaVeiculo({ veiculo, children }) {
     );
 }
 
-/** Rodapé fixo com as ações do formulário (fica acima do teclado e da área do gesto). */
+/** Número em destaque dentro da faixa preta (total, distância, tempo...). */
+export function Destaque({ rotulo, valor, amarelo = false }) {
+    return (
+        <div className="bg-[#262624] rounded-md px-3 py-2.5 min-w-0">
+            <p className="text-[12px] font-bold uppercase tracking-wider text-patio-claro">{rotulo}</p>
+            <p className={`font-patio-cond text-[26px] font-bold leading-tight truncate ${amarelo ? 'text-patio-amarelo' : ''}`}>{valor}</p>
+        </div>
+    );
+}
+
+/** Linha "rótulo ... valor" dos cartões de detalhe. */
+export function LinhaDeDetalhe({ rotulo, valor }) {
+    return (
+        <div className="flex items-baseline justify-between gap-3 px-4 py-3">
+            <span className="text-[14px] text-[#45453F]">{rotulo}</span>
+            <span className="text-[16px] font-bold text-right">{valor}</span>
+        </div>
+    );
+}
+
+/** Foto tirada no formulário: botão grande para a câmera, depois prévia com "tirar outra" e "remover". */
+export function FotoDoFormulario({ rotulo, textoDoBotao, foto, onTirar, onRemover }) {
+    return (
+        <div>
+            <p className={patio.rotulo}>{rotulo}</p>
+            {foto ? (
+                <div className="space-y-2">
+                    <img src={foto} alt={rotulo} className="w-full h-48 object-cover rounded-md border-2 border-patio-ink" />
+                    <div className="grid grid-cols-2 gap-2">
+                        <button type="button" onClick={onTirar} className={patio.botaoSecundario}>
+                            <i className="fa-solid fa-camera-rotate" aria-hidden="true" /> Tirar outra
+                        </button>
+                        <button type="button" onClick={onRemover} className={patio.botaoPerigo}>
+                            <i className="fa-solid fa-trash" aria-hidden="true" /> Remover
+                        </button>
+                    </div>
+                </div>
+            ) : (
+                <button
+                    type="button"
+                    onClick={onTirar}
+                    className="w-full h-20 border-2 border-dashed border-patio-ink rounded-md bg-white flex items-center justify-center gap-3 font-patio-cond text-[20px] font-bold uppercase active:bg-patio-painel"
+                >
+                    <i className="fa-solid fa-camera text-[26px]" aria-hidden="true" />
+                    {textoDoBotao}
+                </button>
+            )}
+        </div>
+    );
+}
+
+/**
+ * Rodapé fixo com as ações do formulário (fica acima do teclado e da área do
+ * gesto). Os botões quebram linha: um botão com w-full ocupa a primeira sozinho.
+ */
 export function RodapeDeAcoes({ children, erro }) {
     return (
         <div className="fixed bottom-0 inset-x-0 z-30 bg-patio-bg border-t-2 border-patio-ink px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
             {erro && <Aviso tipo="erro">{erro}</Aviso>}
-            <div className="flex gap-2">{children}</div>
+            <div className="flex flex-wrap gap-2">{children}</div>
         </div>
     );
 }

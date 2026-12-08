@@ -1,35 +1,31 @@
 // resources/js/Pages/Mobile/DiarioBordo/Index.jsx
-// Lista GLOBAL (cross-veículo) de registros do diário de bordo.
+// Lista GLOBAL (cross-veículo) de registros do diário de bordo, no visual "Pátio".
 import { Head } from '@inertiajs/react';
 import MobileLayout from '@/Layouts/MobileLayout';
-import { formatWallClock } from '@/utils/datetime';
 import GlobalRecentList from '@/Components/Mobile/GlobalRecentList';
+import LinhaDiario from '@/Components/Mobile/LinhaDiario';
 import repo from '@/offline/repositories/diarioBordoRepo';
 
 export default function DiarioBordoGlobalIndex() {
     return (
-        <MobileLayout header="Diário de Bordo">
-            <Head title="Diário de Bordo" />
+        <MobileLayout header="Diário de bordo">
+            <Head title="Diário de bordo" />
             <GlobalRecentList
-                title="Diário de Bordo"
+                variant="patio"
+                title="Diário de bordo"
                 icon="fa-book"
-                color="#2ecc71"
                 repo={repo}
                 detailHrefBuilder={(d, v) => v
                     ? `/mobile/veiculos/${v.id}/diario-bordo/${d.id || d._local_id}`
                     : `/mobile/veiculos/${d.veiculo_id || d.id_veiculo}/diario-bordo/${d.id || d._local_id}`}
-                renderSummary={(d) => (
-                    <>
-                        <p className="text-xs text-gray-600 truncate">
-                            {d.responsavel && <span>👷 {d.responsavel} · </span>}
-                            {formatWallClock(d.data)}
-                        </p>
-                        {d.descricao && (
-                            <p className="text-[11px] text-gray-500 mt-1 line-clamp-2">{d.descricao}</p>
-                        )}
-                    </>
+                renderItem={(d, v, href) => (
+                    <LinhaDiario
+                        d={d}
+                        href={href}
+                        prefixo={v ? (v.placa || v.prefixo) : `Veículo #${d.veiculo_id || d.id_veiculo}`}
+                    />
                 )}
-                emptyLabel="Nenhum registro no diário."
+                emptyLabel="Nenhum diário no aparelho."
             />
         </MobileLayout>
     );
