@@ -16,7 +16,7 @@ import { Link } from '@inertiajs/react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import useOnlineStatus from '@/offline/hooks/useOnlineStatus';
 import db from '@/offline/db';
-import { patio } from '@/Components/Mobile/Patio';
+import { patio, botao } from '@/Components/Mobile/Patio';
 
 export default function GlobalRecentList({
     title,
@@ -26,7 +26,7 @@ export default function GlobalRecentList({
     detailHrefBuilder, // (item, veiculo) => '/mobile/veiculos/{id}/{tipo}/{itemId}'
     renderSummary,     // (item) => JSX dentro do card
     emptyLabel = 'Nenhum registro ainda.',
-    variant = 'padrao', // 'patio': visual novo (abastecimentos e diário de bordo)
+    variant = 'padrao', // 'patio': visual novo (abastecimentos, diário de bordo e checklists)
     renderItem = null, // (item, veiculo, href) => JSX da linha inteira, no lugar do card padrão
 }) {
     const { online } = useOnlineStatus();
@@ -93,7 +93,7 @@ export default function GlobalRecentList({
                             <p className="text-[13px] text-patio-cinza mt-1">{items?.length ?? 0} no aparelho</p>
                         </div>
                         {online && (
-                            <button type="button" onClick={syncNow} disabled={syncing} className={`${patio.botaoSecundario} h-11 text-[16px] px-3`}>
+                            <button type="button" onClick={syncNow} disabled={syncing} className={botao('secundario', 'compacto')}>
                                 <i className={`fa-solid fa-rotate ${syncing ? 'fa-spin' : ''}`} aria-hidden="true" /> Atualizar
                             </button>
                         )}

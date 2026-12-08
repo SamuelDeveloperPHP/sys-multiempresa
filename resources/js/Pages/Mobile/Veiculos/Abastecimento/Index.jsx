@@ -8,7 +8,7 @@ import repo from '@/offline/repositories/abastecimentosRepo';
 import veiculosRepo from '@/offline/repositories/veiculosRepo';
 import useOnlineStatus from '@/offline/hooks/useOnlineStatus';
 import ClearCacheButton from '@/Components/Mobile/ClearCacheButton';
-import { patio, FaixaVeiculo } from '@/Components/Mobile/Patio';
+import { patio, botao, FaixaVeiculo } from '@/Components/Mobile/Patio';
 import LinhaAbastecimento from '@/Components/Mobile/LinhaAbastecimento';
 import { GrantedModules } from '@/offline/MobileContext';
 import { allows } from '@/offline/modulePermissions';
@@ -64,14 +64,14 @@ export default function AbastecimentoIndex({ veiculoId }) {
 
                 <div className="flex gap-2">
                     {online && (
-                        <button type="button" onClick={syncNow} disabled={syncing} className={`${patio.botaoSecundario} flex-1 h-12 text-[17px]`}>
+                        <button type="button" onClick={syncNow} disabled={syncing} className={`${botao('secundario', 'compacto')} flex-1`}>
                             <i className={`fa-solid fa-rotate ${syncing ? 'fa-spin' : ''}`} aria-hidden="true" /> Atualizar
                         </button>
                     )}
                     {/* Limpa SÓ o cache deste módulo (lista é reativa — atualiza sozinha) */}
                     <ClearCacheButton
                         clearFn={() => repo.clearSyncedByVeiculo(id)}
-                        className={`${patio.botaoPerigo} flex-1 h-12 text-[17px]`}
+                        className={`${botao('perigo', 'compacto')} flex-1`}
                     />
                 </div>
 
