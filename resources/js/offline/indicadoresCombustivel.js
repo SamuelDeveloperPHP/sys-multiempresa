@@ -25,6 +25,24 @@ const numero = (v) => {
 
 const naoECombustivel = (a) => a.co2_status === 'nao_combustivel' || /^\s*arla\b/i.test(String(a.combustivel || ''));
 
+/**
+ * Para o formulário de abastecer: quanto rodou desde a leitura anterior e se
+ * o consumo resultante cabe nos limites. Fora deles o abastecimento não entra
+ * nas médias, então vale avisar enquanto o motorista ainda pode corrigir.
+ * null quando ainda não dá para dizer (sem leitura anterior ou atual).
+ */
+export function conferirLeitura({ unidade = 'km', anterior, atual, litros, combustivel }) {
+    const ant = numero(anterior);
+    const atu = numero(atual);
+    if (ant <= 0 || atu <= ant) return null;
+    const trecho = atu - ant;
+    const l = numero(litros);
+    if (l <= 0 || naoECombustivel({ combustivel })) return { trecho, consumo: null, plausivel: true };
+    const [min, max] = unidade === 'hr' ? LIMITES.litrosPorHora : LIMITES.kmPorLitro;
+    const consumo = unidade === 'hr' ? l / trecho : trecho / l;
+    return { trecho, consumo, plausivel: consumo >= min && consumo <= max };
+}
+
 /** Trecho rodado (km ou horas) que os litros deste abastecimento repõem, ou null. */
 export function trechoDoAbastecimento(a) {
     const litros = numero(a?.quantidade);
