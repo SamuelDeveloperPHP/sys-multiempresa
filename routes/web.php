@@ -577,8 +577,10 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
             // com as rotas individuais "cadastros/funcionarios/*" acima. CRUD ja coberto.
 
             // Fornecedores (cadastro compartilhado entre módulos)
+            // O nome do parâmetro precisa bater com o do controller ($fornecedor), senão o Laravel entrega um registro vazio.
             Route::resource('fornecedores', \App\Http\Controllers\Admin\FornecedorController::class, ['as' => 'admin'])
-                ->only(['index', 'store', 'update', 'destroy']);
+                ->only(['index', 'store', 'update', 'destroy'])
+                ->parameters(['fornecedores' => 'fornecedor']);
 
             /*
             |------------------------------------------------------------------
@@ -833,7 +835,8 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
 
                 // Itens de checklist (nested em checklists)
                 Route::resource('checklists.itens', \App\Http\Controllers\Admin\Frota\VeiculoChecklistItemController::class)
-                    ->only(['index', 'store', 'update', 'destroy']);
+                    ->only(['index', 'store', 'update', 'destroy'])
+                    ->parameters(['itens' => 'item']);
 
                 // Execucoes de checklist (auditoria do que o mobile enviou)
                 Route::resource('checklist-execucoes', \App\Http\Controllers\Admin\Frota\VeiculoChecklistServicoController::class)
@@ -997,7 +1000,8 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                 Route::post('requisicoes/{requisicao}/rejeitar', [\App\Http\Controllers\Admin\Estoque\RequisicaoController::class, 'rejeitar'])->name('requisicoes.rejeitar');
                 Route::post('requisicoes/{requisicao}/atender',  [\App\Http\Controllers\Admin\Estoque\RequisicaoController::class, 'atender'])->name('requisicoes.atender');
                 Route::post('requisicoes/{requisicao}/cancelar', [\App\Http\Controllers\Admin\Estoque\RequisicaoController::class, 'cancelar'])->name('requisicoes.cancelar');
-                Route::resource('requisicoes', \App\Http\Controllers\Admin\Estoque\RequisicaoController::class);
+                Route::resource('requisicoes', \App\Http\Controllers\Admin\Estoque\RequisicaoController::class)
+                    ->parameters(['requisicoes' => 'requisicao']);
 
                 // Inventários — contagem física + ajustes (FASE 5)
                 Route::post('inventarios/{inventario}/fechar',   [\App\Http\Controllers\Admin\Estoque\InventarioController::class, 'fechar'])->name('inventarios.fechar');
@@ -1033,7 +1037,8 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                 Route::post('devolucoes/{devolucao}/aprovar',  [\App\Http\Controllers\Admin\Estoque\DevolucaoController::class, 'aprovar'])->name('devolucoes.aprovar');
                 Route::post('devolucoes/{devolucao}/rejeitar', [\App\Http\Controllers\Admin\Estoque\DevolucaoController::class, 'rejeitar'])->name('devolucoes.rejeitar');
                 Route::resource('devolucoes', \App\Http\Controllers\Admin\Estoque\DevolucaoController::class)
-                    ->only(['index', 'create', 'store', 'show']);
+                    ->only(['index', 'create', 'store', 'show'])
+                    ->parameters(['devolucoes' => 'devolucao']);
 
                 // Gestão de almoxarifes (aprovadores de devolução) — FASE 7.B+
                 Route::get('almoxarifes',           [\App\Http\Controllers\Admin\Estoque\AlmoxarifeController::class, 'index'])->name('almoxarifes.index');
