@@ -305,12 +305,17 @@ require __DIR__ . '/mobile.php';
 
 /*
 |--------------------------------------------------------------------------
-| Página pública do funcionário (QR Code do crachá)
+| Página pública do funcionário (QR Code do crachá) — DESATIVADA
 |--------------------------------------------------------------------------
+| Desativada porque o id é sequencial e a página não pede login: trocando o
+| número, qualquer pessoa via nome, foto, matrícula, admissão, função, setor,
+| filial e empresa de funcionários de todas as empresas (LGPD).
+| Antes de reativar, trocar o {id} por um código não sequencial (como a ficha
+| de EPI). O QR Code dos crachás continua apontando para cá e hoje dá 404.
 */
-Route::get('/detalhes/funcionario/{id}', [\App\Http\Controllers\PublicFuncionarioController::class, 'show'])
-    ->whereNumber('id')
-    ->name('public.funcionario.show');
+// Route::get('/detalhes/funcionario/{id}', [\App\Http\Controllers\PublicFuncionarioController::class, 'show'])
+//     ->whereNumber('id')
+//     ->name('public.funcionario.show');
 
 
 /*
@@ -871,6 +876,35 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                 Route::post('pneus/{pneu}/sucatear',    [\App\Http\Controllers\Admin\Frota\PneuController::class, 'sucatear'])->moduleAbility('edit')->name('pneus.sucatear');
                 Route::post('pneus/{pneu}/inspecionar', [\App\Http\Controllers\Admin\Frota\PneuController::class, 'inspecionar'])->moduleAbility('edit')->name('pneus.inspecionar');
                 Route::resource('pneus', \App\Http\Controllers\Admin\Frota\PneuController::class);
+
+                // Defeitos 3D — o defeito é apontado na peça do modelo 3D do veículo.
+                // Módulo frota.defeitos-3d: apontar e acompanhar; também libera o arquivo e os nomes das peças.
+                Route::prefix('defeitos-3d')->name('defeitos-3d.')->group(function () {
+                    Route::get('/', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'index'])->name('index');
+                    Route::post('/', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'store'])->name('store');
+                    Route::get('{defeito}', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'show'])->whereNumber('defeito')->name('show');
+                    Route::patch('{defeito}', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'update'])->whereNumber('defeito')->name('update');
+                    Route::post('{defeito}/manutencao', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'gerarManutencao'])
+                        ->whereNumber('defeito')->moduleAbility('edit')->name('manutencao');
+                    Route::get('modelos/{modelo3d}/arquivo', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'arquivo'])
+                        ->whereNumber('modelo3d')->moduleAbility('view')->name('modelos.arquivo');
+                    Route::get('modelos/{modelo3d}/pecas', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'pecas'])
+                        ->whereNumber('modelo3d')->moduleAbility('view')->name('modelos.pecas');
+                });
+                // Módulo frota.modelos-3d: biblioteca de modelos (padrão + da empresa).
+                Route::prefix('modelos-3d')->name('modelos-3d.')->group(function () {
+                    Route::get('/', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'index'])->name('index');
+                    Route::post('/', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'store'])->name('store');
+                    // O mesmo arquivo da rota de Defeitos 3D, para quem só tem o módulo da biblioteca.
+                    Route::get('{modelo3d}/arquivo', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'arquivo'])
+                        ->whereNumber('modelo3d')->moduleAbility('view')->name('arquivo');
+                    Route::put('{modelo3d}/pecas', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'salvarPecas'])
+                        ->whereNumber('modelo3d')->moduleAbility('edit')->name('pecas.update');
+                    Route::delete('{modelo3d}', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'destroy'])->whereNumber('modelo3d')->name('destroy');
+                });
+                // Vínculo veículo → modelo 3D (permissão de editar veículos).
+                Route::put('veiculos/{veiculo}/modelo-3d', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'vincularVeiculo'])
+                    ->moduleAbility('edit')->name('veiculos.modelo-3d');
 
                 // Lookups (cadastros auxiliares: categorias, subcategorias, marcas, modelos, tipos)
                 Route::resource('categorias', \App\Http\Controllers\Admin\Frota\VeiculoCategoriaController::class)

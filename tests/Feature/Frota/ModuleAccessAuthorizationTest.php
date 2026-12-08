@@ -28,7 +28,7 @@ class ModuleAccessAuthorizationTest extends AdminFrotaTestCase
             ) !== [])
             ->values();
 
-        $this->assertCount(96, $routes, 'A matriz deve acompanhar todas as rotas mutáveis de Frota.');
+        $this->assertCount(103, $routes, 'A matriz deve acompanhar todas as rotas mutáveis de Frota.');
 
         foreach ($routes as $route) {
             $ability = ModuleAccess::abilityForRoute($route);

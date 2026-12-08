@@ -171,7 +171,7 @@ class PontosSensiveisEntreEmpresasTest extends IsolamentoTestCase
         $this->actingAs($master);
         Session::forget('current_company_id');
 
-        $this->assertSame(2, Veiculo::query()->count());
+        $this->assertSame(2, $this->comoNoNavegador(fn () => Veiculo::query()->count()));
     }
 
     public function test_usuario_comum_sem_empresa_selecionada_nao_ve_nada(): void
@@ -185,8 +185,21 @@ class PontosSensiveisEntreEmpresasTest extends IsolamentoTestCase
 
         $this->pendente(
             'sem empresa na sessão, o filtro automático (CompanyScope) mostra os dados de todas as empresas para qualquer usuário, não só para o Master',
-            fn () => $this->assertSame(0, Veiculo::query()->count(), 'Usuário comum sem empresa viu veículos de todas as empresas.'),
+            fn () => $this->assertSame(0, $this->comoNoNavegador(fn () => Veiculo::query()->count()),
+                'Usuário comum sem empresa viu veículos de todas as empresas.'),
         );
+    }
+
+    public function test_pagina_publica_do_cracha_esta_desativada(): void
+    {
+        // Desativada em routes/web.php: o id sequencial deixava qualquer pessoa, sem login,
+        // listar os funcionários de todas as empresas. Só reativar com código não sequencial.
+        [, , $empresaB] = $this->duasEmpresas();
+        $funcionario = $this->criarRegistro(Funcionario::class, $empresaB, ['status' => 'Ativo', 'nome' => 'Funcionário da B']);
+
+        $this->get("/detalhes/funcionario/{$funcionario->id}")
+            ->assertNotFound()
+            ->assertDontSee('Funcionário da B');
     }
 
     // ---------------------------------------------------------------------

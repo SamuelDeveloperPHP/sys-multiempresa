@@ -141,4 +141,19 @@ abstract class IsolamentoTestCase extends AdminFrotaTestCase
             $this->markTestIncomplete("PENDENTE: {$motivo}\n".$e->getMessage());
         }
     }
+
+    /**
+     * Roda a consulta como se fosse uma requisição do navegador. Os testes rodam no
+     * terminal, e no terminal os filtros de empresa não filtram de propósito (comandos e filas).
+     */
+    protected function comoNoNavegador(callable $consulta): mixed
+    {
+        $definir = fn (?bool $valor) => (fn () => $this->isRunningInConsole = $valor)->call($this->app);
+        $definir(false);
+        try {
+            return $consulta();
+        } finally {
+            $definir(null);
+        }
+    }
 }
