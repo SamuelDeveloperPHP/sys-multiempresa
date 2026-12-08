@@ -22,12 +22,13 @@ import repo, { TIPOS } from '@/offline/repositories/defeitos3dRepo';
 import useOnlineStatus from '@/offline/hooks/useOnlineStatus';
 import useSyncStatus from '@/offline/hooks/useSyncStatus';
 import { obterPosicao } from '@/offline/geolocalizacao';
+import { Aviso, Campo, FaixaVeiculo, Opcoes, SeloEnvio, botao, patio } from '@/Components/Mobile/Patio';
 
 const STATUS = {
-    aberto: { label: 'Aberto', cls: 'bg-red-100 text-red-700' },
-    em_andamento: { label: 'Em andamento', cls: 'bg-amber-100 text-amber-700' },
-    resolvido: { label: 'Resolvido', cls: 'bg-green-100 text-green-700' },
-    cancelado: { label: 'Cancelado', cls: 'bg-gray-200 text-gray-600' },
+    aberto: { label: 'Aberto', cls: 'bg-red-700 text-white' },
+    em_andamento: { label: 'Em andamento', cls: 'bg-patio-amarelo text-patio-ink' },
+    resolvido: { label: 'Resolvido', cls: 'bg-patio-ink text-white' },
+    cancelado: { label: 'Cancelado', cls: 'bg-patio-painel text-[#45453F]' },
 };
 
 const dataHora = (iso) => (iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
@@ -52,6 +53,7 @@ export default function DefeitoCreate({ veiculoId }) {
     const gpsPromessa = useRef(null);
     const [salvando, setSalvando] = useState(false);
     const [erro, setErro] = useState(null);
+    const [tentou, setTentou] = useState(false); // depois do 1º toque em Salvar, marca o que falta
     const [salvo, setSalvo] = useState(null);
 
     const defeitos = useLiveQuery(() => repo.listarDoVeiculo(id), [id], []);
@@ -127,8 +129,8 @@ export default function DefeitoCreate({ veiculoId }) {
     const salvar = async (e) => {
         e.preventDefault();
         setErro(null);
-        if (!tipo) { setErro('Escolha o tipo do defeito.'); return; }
-        if (!descricao.trim()) { setErro('Descreva o defeito.'); return; }
+        setTentou(true);
+        if (!tipo || !descricao.trim()) { setErro('Falta escolher o tipo ou descrever o defeito.'); return; }
         setSalvando(true);
         try {
             // Espera o GPS por no máximo 3 s; depois vai sem posição, com o motivo.
@@ -156,6 +158,7 @@ export default function DefeitoCreate({ veiculoId }) {
             setEmDestaque(registro); // o modelo passa a mostrar o defeito salvo
             setTipo('');
             setDescricao('');
+            setTentou(false);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } catch (err) {
             setErro(err?.message || 'Não foi possível salvar o defeito.');
@@ -166,159 +169,168 @@ export default function DefeitoCreate({ veiculoId }) {
 
     if (veiculo === undefined) {
         return (
-            <MobileLayout header="Carregando…">
-                <div className="text-center py-12 text-gray-400"><i className="fa-solid fa-spinner fa-spin text-2xl" /></div>
+            <MobileLayout header="Registrar defeito">
+                <div className="text-center py-12 text-patio-cinza"><i className="fa-solid fa-spinner fa-spin text-3xl" aria-hidden="true" /></div>
             </MobileLayout>
         );
     }
 
     if (!veiculo) {
         return (
-            <MobileLayout header="Veículo não encontrado" backUrl="/mobile/veiculos">
-                <div className="p-4 text-center text-gray-500 text-sm">
-                    <p>Este veículo não está no aparelho.</p>
-                    {!online && <p className="text-xs mt-2 text-red-600">Conecte-se e atualize a lista de veículos.</p>}
+            <MobileLayout header="Registrar defeito" backUrl="/mobile/veiculos">
+                <div className="p-4">
+                    <Aviso tipo="atencao">
+                        Este veículo não está no aparelho.{!online && ' Conecte-se e atualize a lista de veículos.'}
+                    </Aviso>
                 </div>
             </MobileLayout>
         );
     }
 
     const destaque = emDestaque && emDestaque.modelo_3d_id === modelo?.id ? emDestaque : null;
+    const faltaTipo = tentou && !tipo;
+    const faltaDescricao = tentou && !descricao.trim();
 
     return (
-        <MobileLayout header={`Defeitos · ${veiculo.prefixo}`} backUrl={`/mobile/veiculos/${id}`}>
+        <MobileLayout header="Registrar defeito" backUrl={`/mobile/veiculos/${id}`}>
             <Head title={`Defeitos ${veiculo.prefixo}`} />
 
-            <div className="p-3 space-y-3">
+            <FaixaVeiculo veiculo={veiculo}>
+                <p className="text-[14px] text-patio-claro">Toque na peça com defeito, escolha o tipo e descreva.</p>
+            </FaixaVeiculo>
+
+            <div className="p-4 space-y-3">
                 {salvo && (
-                    <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-lg p-3 text-sm space-y-2" role="status">
-                        <p>
-                            <i className="fa-solid fa-circle-check mr-1" />
-                            Defeito salvo no celular{salvo.peca ? ` (${salvo.peca})` : ''}.
-                            {' '}Ele vai para o painel quando for enviado.
-                        </p>
+                    <div className="space-y-2" role="status">
+                        <Aviso tipo="ok">
+                            Defeito salvo no celular{salvo.peca ? ` (${salvo.peca})` : ''}. Ele vai para o painel quando for enviado.
+                        </Aviso>
                         {online ? (
-                            <button type="button" onClick={() => sync()} disabled={syncing}
-                                className="w-full py-2 rounded-lg bg-emerald-600 text-white font-semibold disabled:opacity-60">
-                                {syncing ? <><i className="fa-solid fa-spinner fa-spin mr-1" /> Enviando…</> : <><i className="fa-solid fa-cloud-arrow-up mr-1" /> Enviar agora</>}
+                            <button type="button" onClick={() => sync()} disabled={syncing} className={`${botao('principal', 'compacto')} w-full`}>
+                                {syncing
+                                    ? <><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> Enviando…</>
+                                    : <><i className="fa-solid fa-cloud-arrow-up" aria-hidden="true" /> Enviar agora</>}
                             </button>
                         ) : (
-                            <p className="text-xs">Sem rede agora: toque em Sincronizar quando voltar a ter sinal.</p>
+                            <Aviso tipo="pendente">Sem rede agora: toque em Sincronizar quando voltar a ter sinal.</Aviso>
                         )}
                     </div>
                 )}
 
                 {/* Modelo 3D */}
-                <section className="bg-white rounded-xl shadow-sm p-2 space-y-2">
+                <section className={`${patio.cartao} overflow-hidden`} aria-label="Modelo 3D do veículo">
                     {situacaoModelo === 'pronto' && url ? (
                         <>
                             <Visualizador3D url={url} selecionavel onSelecionar={aoSelecionar}
                                 defeito={destaque} className="h-[52vh] min-h-[300px]" />
-                            <p className="text-sm px-1">
+                            <div className="border-t-2 border-patio-ink px-4 py-3" aria-live="polite">
                                 {selecao ? (
                                     <>
-                                        Peça: <strong>{pecaSelecionada}</strong>
-                                        {pecas[selecao.parte_nome]?.componente ? ` · ${pecas[selecao.parte_nome].componente}` : ''}
-                                        <span className="block text-xs text-gray-500">Tocou na peça errada? Toque na certa.</span>
+                                        <p className={patio.rotulo}>Peça escolhida</p>
+                                        <p className="font-patio-cond text-[24px] font-bold leading-tight">
+                                            {pecaSelecionada}
+                                            {pecas[selecao.parte_nome]?.componente && (
+                                                <span className="text-[16px] font-semibold text-[#45453F]"> · {pecas[selecao.parte_nome].componente}</span>
+                                            )}
+                                        </p>
+                                        <p className="text-[13px] text-patio-cinza mt-0.5">Tocou na peça errada? Toque na certa.</p>
                                     </>
                                 ) : (
-                                    <span className="text-gray-500">Toque na peça com defeito. Arraste para girar.</span>
+                                    <p className="text-[16px] font-semibold">
+                                        <i className="fa-solid fa-hand-pointer mr-2" aria-hidden="true" />
+                                        Toque na peça com defeito. Arraste para girar.
+                                    </p>
                                 )}
-                            </p>
+                            </div>
                         </>
                     ) : (
-                        <div className="rounded-lg border border-dashed p-4 text-center text-sm text-gray-500">
-                            {situacaoModelo === 'lendo' && <span><i className="fa-solid fa-spinner fa-spin mr-1" /> Abrindo o modelo 3D…</span>}
-                            {situacaoModelo === 'baixando' && <span><i className="fa-solid fa-spinner fa-spin mr-1" /> Baixando o modelo 3D para usar sem rede…</span>}
-                            {situacaoModelo === 'sem-modelo' && <span>Este veículo ainda não tem modelo 3D. Registre o defeito só com a descrição.</span>}
+                        <div className="p-4">
+                            {situacaoModelo === 'lendo' && <Aviso tipo="info"><i className="fa-solid fa-spinner fa-spin mr-1" aria-hidden="true" /> Abrindo o modelo 3D…</Aviso>}
+                            {situacaoModelo === 'baixando' && <Aviso tipo="info"><i className="fa-solid fa-spinner fa-spin mr-1" aria-hidden="true" /> Baixando o modelo 3D para usar sem rede…</Aviso>}
+                            {situacaoModelo === 'sem-modelo' && <Aviso tipo="info">Este veículo ainda não tem modelo 3D. Registre o defeito só com a descrição.</Aviso>}
                             {situacaoModelo === 'indisponivel' && (
-                                <span>
+                                <Aviso tipo="atencao">
                                     O modelo 3D deste veículo ainda não foi baixado neste celular. Conecte-se e toque em
-                                    {' '}Sincronizar para baixar. Enquanto isso, registre o defeito só com a descrição.
-                                </span>
+                                    Sincronizar para baixar. Enquanto isso, registre o defeito só com a descrição.
+                                </Aviso>
                             )}
                         </div>
                     )}
                 </section>
 
                 {/* Formulário */}
-                <form onSubmit={salvar} className="bg-white rounded-xl shadow-sm p-3 space-y-3">
+                <form onSubmit={salvar} noValidate className={`${patio.cartao} p-4 space-y-4`}>
                     <div>
-                        <p className="block text-xs font-medium text-gray-600 mb-1">Tipo do defeito</p>
-                        <div className="flex flex-wrap gap-1.5">
-                            {TIPOS.map((t) => (
-                                <button key={t} type="button" onClick={() => setTipo(t)} aria-pressed={tipo === t}
-                                    className={`px-3 py-1.5 rounded-full border text-sm ${tipo === t ? 'bg-[#557bbb] border-[#557bbb] text-white' : 'bg-white border-gray-300 text-gray-700'}`}>
-                                    {t}
-                                </button>
-                            ))}
-                        </div>
+                        <Opcoes rotulo="Tipo do defeito" obrigatorio opcoes={TIPOS} valor={tipo} onChange={setTipo} colunas={3} />
+                        {faltaTipo && <p className={patio.erroDoCampo}>Escolha o tipo do defeito.</p>}
                     </div>
 
-                    <div>
-                        <label htmlFor="descricao-defeito" className="block text-xs font-medium text-gray-600 mb-1">Descrição</label>
-                        <textarea id="descricao-defeito" rows={3} maxLength={5000} value={descricao}
+                    <Campo rotulo="O que aconteceu" htmlFor="descricao-defeito" obrigatorio erro={faltaDescricao ? 'Descreva o defeito.' : null}>
+                        <textarea id="descricao-defeito" rows={4} maxLength={5000} value={descricao}
                             onChange={(e) => setDescricao(e.target.value)}
                             placeholder="O que você viu, onde, se dá para rodar…"
-                            className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#557bbb] focus:ring-1 focus:ring-[#557bbb] resize-none" />
-                    </div>
+                            aria-invalid={faltaDescricao ? 'true' : undefined}
+                            className={faltaDescricao ? patio.textoLongoComErro : patio.textoLongo} />
+                    </Campo>
 
-                    <div className="flex items-center justify-between gap-2 text-xs text-gray-600 bg-gray-50 rounded-lg px-3 py-2">
-                        <span className="min-w-0">
-                            <i className="fa-solid fa-location-dot mr-1 text-gray-400" />
+                    <div className="flex items-center gap-3 border-2 border-patio-painel rounded-md px-3 py-2.5">
+                        <i className={`fa-solid fa-location-dot text-[20px] ${gps.estado === 'ok' ? 'text-patio-ink' : 'text-patio-cinza'}`} aria-hidden="true" />
+                        <p className="flex-1 min-w-0 text-[14px] font-semibold" aria-live="polite">
                             {gps.estado === 'buscando' && 'Lendo a localização…'}
                             {gps.estado === 'ok' && `Localização registrada (±${Math.round(gps.precisao_m)} m)`}
-                            {gps.estado === 'erro' && <span className="text-amber-700">{gps.erro}</span>}
-                        </span>
+                            {gps.estado === 'erro' && <span className="text-red-700">{gps.erro}</span>}
+                        </p>
                         {gps.estado === 'erro' && (
-                            <button type="button" onClick={lerGps} className="shrink-0 text-[#557bbb] font-medium">Tentar de novo</button>
+                            <button type="button" onClick={lerGps} className={botao('secundario', 'compacto')}>De novo</button>
                         )}
                     </div>
 
-                    {erro && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{erro}</p>}
+                    {erro && <Aviso tipo="erro">{erro}</Aviso>}
 
-                    <button type="submit" disabled={salvando}
-                        className="w-full py-3 bg-emerald-600 text-white rounded-lg font-semibold text-sm disabled:opacity-60">
+                    <button type="submit" disabled={salvando} className={`${patio.botaoPrincipal} w-full`}>
                         {salvando
-                            ? <><i className="fa-solid fa-spinner fa-spin mr-1" /> Salvando…</>
-                            : <><i className="fa-solid fa-floppy-disk mr-1" /> Salvar defeito</>}
+                            ? <><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> Salvando…</>
+                            : <><i className="fa-solid fa-floppy-disk" aria-hidden="true" /> Salvar defeito</>}
                     </button>
-                    <p className="text-[11px] text-gray-400 text-center">
+                    <p className="text-[13px] text-patio-cinza text-center">
                         Fica salvo no celular, mesmo sem internet, e é enviado ao sincronizar.
                     </p>
                 </form>
 
                 {/* Defeitos do veículo */}
                 {(podeListar || defeitos.some((d) => d._sync_status !== 'synced')) && (
-                    <section className="bg-white rounded-xl shadow-sm p-3">
-                        <h3 className="text-sm font-semibold text-[#557bbb] mb-2">
-                            <i className="fa-solid fa-list mr-1.5" /> Defeitos deste veículo
-                        </h3>
+                    <section className={patio.cartao} aria-label="Defeitos deste veículo">
+                        <h2 className={`${patio.titulo} px-4 pt-4 pb-2`}>Defeitos deste veículo</h2>
                         {defeitos.length === 0 ? (
-                            <p className="text-center text-xs text-gray-400 py-3">Nenhum defeito registrado.</p>
+                            <p className="text-center text-[15px] text-patio-cinza px-4 pb-4">Nenhum defeito registrado.</p>
                         ) : (
-                            <ul className="divide-y divide-gray-100">
+                            <ul className="divide-y-2 divide-patio-painel">
                                 {defeitos.map((d) => {
                                     const noModelo = d.parte_nome && d.modelo_3d_id === modelo?.id && url;
                                     return (
-                                        <li key={d.id} className="py-2">
+                                        <li key={d.id}>
                                             <button type="button" disabled={!noModelo}
                                                 onClick={() => { setSelecao(null); setEmDestaque(d); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                                                className="w-full text-left">
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <span className="text-sm text-gray-800 truncate">
-                                                        <strong>{d.tipo}</strong>{(d.peca || d.parte_nome) ? ` · ${d.peca || nomeDaPeca(pecas, d.parte_nome)}` : ''}
-                                                    </span>
+                                                className="w-full text-left px-4 py-3 enabled:active:bg-patio-painel">
+                                                <div className="flex items-start justify-between gap-2">
+                                                    <p className="text-[16px] font-bold leading-snug min-w-0">
+                                                        {d.tipo}
+                                                        {(d.peca || d.parte_nome) && <span className="font-semibold text-[#45453F]"> · {d.peca || nomeDaPeca(pecas, d.parte_nome)}</span>}
+                                                    </p>
                                                     <Situacao d={d} />
                                                 </div>
-                                                <p className="text-xs text-gray-500 line-clamp-2">{d.descricao}</p>
-                                                <p className="text-[11px] text-gray-400 mt-0.5">
+                                                <p className="text-[14px] text-[#45453F] line-clamp-2 mt-0.5">{d.descricao}</p>
+                                                <p className="text-[13px] text-patio-cinza mt-1">
                                                     {dataHora(d.registrado_em)}{d.meu ? ' · por você' : ''}
                                                     {d.tem_manutencao ? ' · OS aberta' : ''}
-                                                    {noModelo ? ' · toque para ver no modelo' : ''}
                                                 </p>
+                                                {noModelo && (
+                                                    <p className="text-[13px] font-bold mt-1">
+                                                        <i className="fa-solid fa-cube mr-1" aria-hidden="true" /> Toque para ver no modelo
+                                                    </p>
+                                                )}
                                                 {d._sync_status === 'rejected' && d._sync_error && (
-                                                    <p className="text-[11px] text-red-700 mt-0.5">{d._sync_error}</p>
+                                                    <p className={patio.erroDoCampo}>{d._sync_error}</p>
                                                 )}
                                             </button>
                                         </li>
@@ -334,12 +346,13 @@ export default function DefeitoCreate({ veiculoId }) {
 }
 
 function Situacao({ d }) {
-    if (d._sync_status === 'pending_create') {
-        return <span className="shrink-0 px-2 py-0.5 rounded text-[11px] bg-amber-100 text-amber-800">Pendente de envio</span>;
-    }
-    if (d._sync_status === 'rejected') {
-        return <span className="shrink-0 px-2 py-0.5 rounded text-[11px] bg-red-100 text-red-700">Recusado</span>;
+    if (d._sync_status === 'pending_create' || d._sync_status === 'rejected') {
+        return <span className="shrink-0"><SeloEnvio status={d._sync_status} /></span>;
     }
     const s = STATUS[d.status];
-    return <span className={`shrink-0 px-2 py-0.5 rounded text-[11px] ${s?.cls ?? 'bg-gray-100'}`}>{s?.label ?? d.status}</span>;
+    return (
+        <span className={`shrink-0 inline-block px-2 py-0.5 rounded text-[12px] font-bold uppercase tracking-wide ${s?.cls ?? 'bg-patio-painel'}`}>
+            {s?.label ?? d.status}
+        </span>
+    );
 }

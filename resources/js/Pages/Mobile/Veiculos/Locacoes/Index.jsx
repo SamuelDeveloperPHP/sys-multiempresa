@@ -1,100 +1,84 @@
 // resources/js/Pages/Mobile/Veiculos/Locacoes/Index.jsx
-import { useEffect, useState, useCallback } from 'react';
+// Locações de um veículo (movimentações: origem, destino e datas), no visual
+// "Pátio". Só leitura: o cadastro é no painel.
+import { useCallback, useEffect, useState } from 'react';
 import { Head } from '@inertiajs/react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import MobileLayout from '@/Layouts/MobileLayout';
 import repo from '@/offline/repositories/locacoesRepo';
 import veiculosRepo from '@/offline/repositories/veiculosRepo';
 import useOnlineStatus from '@/offline/hooks/useOnlineStatus';
+import { Aviso, botao, FaixaVeiculo } from '@/Components/Mobile/Patio';
+import LinhaMovimentacao from '@/Components/Mobile/LinhaMovimentacao';
+import { ordenarMovimentacoes } from '@/offline/movimentacoes';
 
 export default function LocacoesIndex({ veiculoId }) {
     const id = veiculoId || window.location.pathname.split('/').reverse()[1];
     const { online } = useOnlineStatus();
     const [veiculo, setVeiculo] = useState(null);
-    const [items, setItems] = useState([]);
-    const [loading, setLoading] = useState(true);
     const [syncing, setSyncing] = useState(false);
+    const [erro, setErro] = useState(null);
 
-    const load = useCallback(async () => {
-        const v = await veiculosRepo.find(id);
-        setVeiculo(v?.veiculo);
-        setItems(await repo.listByVeiculo(id));
-    }, [id]);
+    // Lista reativa: atualiza sozinha quando o download grava no aparelho.
+    const items = useLiveQuery(async () => ordenarMovimentacoes(await repo.listByVeiculo(id)), [id]);
+    const loading = items === undefined;
 
     const syncNow = useCallback(async () => {
         if (!online) return;
         setSyncing(true);
-        try { await repo.syncByVeiculo(id); await load(); }
-        catch (e) {} finally { setSyncing(false); }
-    }, [online, id, load]);
+        setErro(null);
+        try { await repo.syncByVeiculo(id); }
+        catch { setErro('Não foi possível atualizar agora. Mostrando o que está no aparelho.'); }
+        finally { setSyncing(false); }
+    }, [online, id]);
 
     useEffect(() => {
         (async () => {
-            setLoading(true); await load(); setLoading(false);
+            const v = await veiculosRepo.find(id);
+            setVeiculo(v?.veiculo);
             if (online) await syncNow();
         })();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
 
+    const total = (items || []).length;
+
     return (
-        <MobileLayout header={`Locações ${veiculo?.prefixo || ''}`} backUrl={`/mobile/veiculos/${id}`}>
+        <MobileLayout header="Locações" backUrl={`/mobile/veiculos/${id}`}>
             <Head title="Locações" />
-            <div className="p-3 space-y-3">
-                <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-semibold text-gray-700">{items.length} locação(ões)</h2>
-                    {online && !syncing && (
-                        <button onClick={syncNow} className="text-xs text-[#557bbb] font-medium">
-                            <i className="fa-solid fa-rotate mr-1" /> Atualizar
-                        </button>
-                    )}
-                </div>
+
+            <FaixaVeiculo veiculo={veiculo}>
+                <p className="text-[14px] text-patio-claro">
+                    {loading ? 'Carregando…' : `${total} ${total === 1 ? 'locação' : 'locações'} no aparelho`}
+                    {syncing && <i className="fa-solid fa-rotate fa-spin ml-2 text-xs" aria-label="Atualizando" />}
+                </p>
+            </FaixaVeiculo>
+
+            <div className="p-4 space-y-3">
+                {online ? (
+                    <button type="button" onClick={syncNow} disabled={syncing} className={`${botao('secundario', 'compacto')} w-full`}>
+                        <i className={`fa-solid fa-rotate ${syncing ? 'fa-spin' : ''}`} aria-hidden="true" /> Atualizar
+                    </button>
+                ) : (
+                    <Aviso tipo="info">Sem rede: mostrando as locações guardadas no aparelho.</Aviso>
+                )}
+                {erro && <Aviso tipo="atencao">{erro}</Aviso>}
 
                 {loading ? (
-                    <div className="text-center py-12 text-gray-400">
-                        <i className="fa-solid fa-spinner fa-spin text-2xl" />
+                    <div className="text-center py-12 text-patio-cinza">
+                        <i className="fa-solid fa-spinner fa-spin text-3xl" aria-hidden="true" />
                     </div>
-                ) : items.length === 0 ? (
-                    <div className="text-center py-12 text-gray-400">
-                        <i className="fa-solid fa-handshake text-3xl mb-2" />
-                        <p className="text-sm">Nenhuma locação registrada.</p>
+                ) : total === 0 ? (
+                    <div className="text-center py-12 text-patio-cinza space-y-2">
+                        <i className="fa-solid fa-route text-4xl" aria-hidden="true" />
+                        <p className="text-[16px]">Nenhuma locação deste veículo no aparelho.</p>
                     </div>
                 ) : (
-                    <ul className="space-y-2">
-                        {items.map(l => (
-                            <li key={l.id} className="bg-white rounded-xl p-3 shadow-sm border border-gray-100">
-                                <div className="flex items-center justify-between mb-1">
-                                    <span className="text-sm font-semibold text-gray-800">
-                                        Locação #{l.id}
-                                    </span>
-                                    <StatusBadge status={l.status} />
-                                </div>
-                                {l.cliente && <p className="text-xs text-gray-600">🏢 {l.cliente}</p>}
-                                {(l.data_inicio || l.data_fim) && (
-                                    <p className="text-[11px] text-gray-500 mt-0.5">
-                                        {l.data_inicio || '?'} → {l.data_fim || 'em andamento'}
-                                    </p>
-                                )}
-                                {l.valor_diaria != null && (
-                                    <p className="text-xs text-gray-700 mt-1 font-medium">
-                                        R$ {Number(l.valor_diaria).toFixed(2)} / dia
-                                    </p>
-                                )}
-                            </li>
-                        ))}
+                    <ul className="space-y-2.5">
+                        {items.map((l) => <li key={l.id}><LinhaMovimentacao l={l} /></li>)}
                     </ul>
                 )}
             </div>
         </MobileLayout>
     );
-}
-
-function StatusBadge({ status }) {
-    const s = String(status || '').toLowerCase();
-    const map = {
-        'ativa':       { label: 'Ativa',       color: 'bg-emerald-100 text-emerald-700' },
-        'em andamento':{ label: 'Em andamento',color: 'bg-emerald-100 text-emerald-700' },
-        'encerrada':   { label: 'Encerrada',   color: 'bg-gray-100 text-gray-600' },
-        'cancelada':   { label: 'Cancelada',   color: 'bg-red-100 text-red-700' },
-    };
-    const m = map[s] || { label: status || '—', color: 'bg-gray-100 text-gray-600' };
-    return <span className={`text-[10px] px-2 py-0.5 rounded ${m.color} font-medium`}>{m.label}</span>;
 }

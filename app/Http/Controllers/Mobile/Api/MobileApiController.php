@@ -962,11 +962,45 @@ class MobileApiController extends Controller
     public function locacoesByVeiculo($veiculoId)
     {
         $this->veiculoDaEmpresa((int) $veiculoId);
-        $rows = VeiculoLocacao::where('id_veiculo', $veiculoId)
-            ->orderBy('id', 'desc')
+        $rows = $this->consultaLocacoes()
+            ->where('veiculo_id', (int) $veiculoId)
             ->get();
 
-        return response()->json(['status' => true, 'data' => $rows]);
+        return response()->json(['status' => true, 'data' => $this->mapLocacoes($rows)]);
+    }
+
+    /**
+     * Locação = movimentação do veículo (de onde saiu, para onde foi), a mesma
+     * tela "Movimentações" do painel. Vai com o nome das filiais e do condutor
+     * para o app mostrar sem rede.
+     */
+    private function consultaLocacoes()
+    {
+        return VeiculoLocacao::query()
+            ->with([
+                'obraOrigem:id,nome_fantasia',
+                'obraDestino:id,nome_fantasia',
+                'funcionario:id,nome',
+                'funcionarioDestino:id,nome',
+            ])
+            ->orderByDesc('data_inicio')->orderByDesc('id');
+    }
+
+    private function mapLocacoes($rows): \Illuminate\Support\Collection
+    {
+        return collect($rows)->map(fn (VeiculoLocacao $l) => [
+            'id'               => $l->id,
+            'veiculo_id'       => (int) $l->veiculo_id,
+            'data_inicio'      => $l->data_inicio?->toDateString(),
+            'data_prevista'    => $l->data_prevista?->toDateString(),
+            'data_fim'         => $l->data_fim?->toDateString(),
+            'origem_endereco'  => $l->origem_endereco,
+            'destino_endereco' => $l->destino_endereco,
+            'filial_origem'    => $l->obraOrigem?->nome_fantasia,
+            'filial_destino'   => $l->obraDestino?->nome_fantasia,
+            'condutor'         => $l->funcionario?->nome,
+            'condutor_destino' => $l->funcionarioDestino?->nome,
+        ])->values();
     }
 
     // =========================================================================
@@ -1027,13 +1061,13 @@ class MobileApiController extends Controller
     public function locacoesAll(Request $request)
     {
         $limit = min((int) $request->get('limit', 200), 500);
-        $q = VeiculoLocacao::query();
+        $q = $this->consultaLocacoes();
         if ($cid = $this->companyId()) {
             $q->where('company_id', $cid);
         }
-        $rows = $q->orderBy('id', 'desc')->limit($limit)->get();
+        $rows = $q->limit($limit)->get();
 
-        return response()->json(['status' => true, 'data' => $rows]);
+        return response()->json(['status' => true, 'data' => $this->mapLocacoes($rows)]);
     }
 
     // =========================================================================

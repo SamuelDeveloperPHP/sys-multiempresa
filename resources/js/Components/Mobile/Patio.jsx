@@ -2,7 +2,7 @@
 // -----------------------------------------------------------------------------
 // Peças do visual "Pátio" do app de campo: alto contraste para sol forte,
 // alvos grandes para mão de luva. As telas passam para este visual aos poucos
-// (início, veículos, abastecimento, diário de bordo, checklist e romaneio já usam); as que ainda não passaram
+// (início, veículos, abastecimento, diário de bordo, checklist, romaneio, locações, perfil e defeito 3D já usam); as que ainda não passaram
 // continuam com o estilo antigo.
 // -----------------------------------------------------------------------------
 

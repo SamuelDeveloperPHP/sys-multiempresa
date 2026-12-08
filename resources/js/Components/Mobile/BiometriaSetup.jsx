@@ -18,6 +18,7 @@
 
 import { useEffect, useState } from 'react';
 import { registerBiometric, isSupported as bioSupported, friendlyError } from '@/offline/webauthn';
+import { Aviso, botao } from '@/Components/Mobile/Patio';
 
 const STORAGE_KEY = 'sga_webauthn_active';
 
@@ -77,66 +78,38 @@ export default function BiometriaSetup({ onChange }) {
 
     if (!supported) {
         return (
-            <div className="flex items-start gap-3 bg-gray-50 rounded-lg p-3 text-xs text-gray-600">
-                <i className="fa-solid fa-circle-info text-gray-400 mt-0.5" />
-                <div>
-                    <p className="font-semibold">Biometria não suportada</p>
-                    <p className="mt-1 leading-relaxed">
-                        Seu dispositivo ou navegador não tem suporte a Touch ID / Face ID / impressão digital,
-                        ou você não está em conexão segura (HTTPS).
-                    </p>
-                </div>
-            </div>
+            <Aviso tipo="info">
+                Biometria indisponível neste aparelho: ele ou o navegador não tem impressão digital / Face ID,
+                ou o sistema não está aberto em HTTPS.
+            </Aviso>
         );
     }
 
     return (
         <div className="space-y-2">
             <div className="flex items-center gap-3">
-                <i className={`fa-solid fa-fingerprint text-lg w-6 text-center ${active ? 'text-emerald-600' : 'text-gray-400'}`} />
-                <div className="flex-1">
-                    <p className="text-sm text-gray-700 font-medium">Biometria</p>
-                    <p className="text-[11px] text-gray-500">
-                        {active ? 'Ativa neste dispositivo' : 'Desativada'}
-                    </p>
+                <span className={`w-11 h-11 flex-shrink-0 flex items-center justify-center rounded-md ${active ? 'bg-patio-ink text-patio-amarelo' : 'bg-patio-painel text-patio-cinza'}`}>
+                    <i className="fa-solid fa-fingerprint text-xl" aria-hidden="true" />
+                </span>
+                <div className="flex-1 min-w-0">
+                    <p className="text-[16px] font-bold">Entrar com biometria</p>
+                    <p className="text-[13px] text-[#45453F]">{active ? 'Ativa neste aparelho' : 'Desativada'}</p>
                 </div>
                 {active ? (
-                    <button
-                        type="button"
-                        onClick={handleDisable}
-                        className="px-3 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold rounded-md"
-                    >
+                    <button type="button" onClick={handleDisable} className={botao('perigo', 'compacto')}>
                         Desativar
                     </button>
                 ) : (
-                    <button
-                        type="button"
-                        onClick={handleEnable}
-                        disabled={working}
-                        className="px-3 py-1.5 bg-[#557bbb] hover:bg-[#3a5a8c] disabled:opacity-50 text-white text-xs font-semibold rounded-md flex items-center gap-1.5"
-                    >
-                        {working ? (
-                            <><i className="fa-solid fa-spinner fa-spin" />Configurando…</>
-                        ) : (
-                            <><i className="fa-solid fa-fingerprint" />Ativar</>
-                        )}
+                    <button type="button" onClick={handleEnable} disabled={working} className={botao('principal', 'compacto')}>
+                        {working
+                            ? <><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> Ativando…</>
+                            : 'Ativar'}
                     </button>
                 )}
             </div>
 
-            {error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 rounded-md p-2 text-xs">
-                    <i className="fa-solid fa-circle-exclamation mr-1" />
-                    {error}
-                </div>
-            )}
-
-            {success && (
-                <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-md p-2 text-xs">
-                    <i className="fa-solid fa-circle-check mr-1" />
-                    {success}
-                </div>
-            )}
+            {error && <Aviso tipo="erro">{error}</Aviso>}
+            {success && <Aviso tipo="ok">{success}</Aviso>}
         </div>
     );
 }
