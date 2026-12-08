@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin\Frota;
 
+use App\Helpers\CompanyContext;
 use App\Http\Controllers\Controller;
 use App\Models\Frota\Defeito;
 use App\Models\Frota\Modelo3D;
@@ -95,12 +96,22 @@ class Defeito3DController extends Controller
         // O filtro da empresa e da filial faz um veículo de fora dar 404.
         $veiculo = Veiculo::query()->findOrFail($dados['veiculo_id']);
 
-        // Reenvio da fila offline do celular: devolve o que já foi gravado.
+        // Reenvio da fila offline do celular: devolve o que o MESMO usuário já gravou.
+        // O mesmo envio gravado por outro usuário ou em outra filial não é devolvido
+        // (mesma regra do app de campo, Mobile\Defeito3DController).
         if (! empty($dados['client_uuid'])) {
-            $existente = Defeito::query()->where('client_uuid', $dados['client_uuid'])->first();
+            $existente = Defeito::withTrashed()
+                ->where('client_uuid', $dados['client_uuid'])
+                ->where('user_id', Auth::id())
+                ->first();
             if ($existente) {
                 return response()->json(['defeito' => $existente], 200);
             }
+            $usado = Defeito::withoutGlobalScopes()->withTrashed()
+                ->where('company_id', CompanyContext::id())
+                ->where('client_uuid', $dados['client_uuid'])
+                ->exists();
+            abort_if($usado, 409, 'Este envio já foi registrado por outro usuário ou em outra filial.');
         }
 
         $defeito = Defeito::create($dados + [
@@ -143,7 +154,18 @@ class Defeito3DController extends Controller
         $veiculo = Veiculo::query()->findOrFail($defeito->veiculo_id);
         $peca = $defeito->parte_nome ? $this->rotuloDaPeca($defeito) : null;
 
-        DB::transaction(function () use ($defeito, $veiculo, $peca) {
+        // Dois cliques (ou duas abas) ao mesmo tempo: as duas requisições passam pelas
+        // conferências acima antes de qualquer uma gravar. Por isso o defeito é travado
+        // e conferido de novo aqui dentro; a segunda espera a primeira e desiste.
+        $erro = DB::transaction(function () use ($defeito, $veiculo, $peca) {
+            $defeito = Defeito::query()->lockForUpdate()->findOrFail($defeito->id);
+            if ($defeito->manutencao_id) {
+                return 'Este defeito já tem uma manutenção.';
+            }
+            if (in_array($defeito->status, [Defeito::STATUS_RESOLVIDO, Defeito::STATUS_CANCELADO], true)) {
+                return 'Defeito resolvido ou cancelado não gera manutenção.';
+            }
+
             $manutencao = VeiculoManutencao::create([
                 'veiculo_id'       => $veiculo->id,
                 'id_obra'          => $veiculo->obra_id,
@@ -163,7 +185,13 @@ class Defeito3DController extends Controller
                 'lido'          => true,
                 'user_edit'     => Auth::user()?->email,
             ]);
+
+            return null;
         });
+
+        if ($erro) {
+            return back()->with('error', $erro);
+        }
 
         return back()->with('success', 'Manutenção corretiva aberta no veículo '.$veiculo->prefixo.'.');
     }

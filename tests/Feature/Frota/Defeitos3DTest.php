@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Frota;
 
+use App\Http\Controllers\Admin\Frota\Defeito3DController;
 use App\Models\Company;
 use App\Models\Frota\Defeito;
 use App\Models\Frota\Modelo3D;
@@ -9,6 +10,7 @@ use App\Models\Frota\VeiculoManutencao;
 use Inertia\Testing\AssertableInertia as Assert;
 use App\Models\Module;
 use App\Models\ModulePermission;
+use App\Models\Obra;
 use App\Models\User;
 use App\Services\Frota\BibliotecaModelos3D;
 use Illuminate\Http\UploadedFile;
@@ -143,6 +145,25 @@ class Defeitos3DTest extends IsolamentoTestCase
         $this->assertNotSoftDeleted('frota_modelos_3d', ['id' => $daB->id]);
     }
 
+    public function test_excluir_modelo_desvincula_os_veiculos_de_todas_as_filiais(): void
+    {
+        Storage::fake('local');
+        [$empresaA, $usuarioA] = $this->duasEmpresas();
+        $this->liberar($usuarioA, $empresaA, 'admin.frota.modelos-3d.index');
+        $filial1 = Obra::create(['company_id' => $empresaA->id, 'nome_fantasia' => 'Filial 1']);
+        $filial2 = Obra::create(['company_id' => $empresaA->id, 'nome_fantasia' => 'Filial 2']);
+        $usuarioA->obras()->attach([$filial1->id, $filial2->id]);
+        $daA = $this->modelo('Caminhão da A', $empresaA->id);
+        $naFilial1 = $this->criarVeiculo($empresaA, ['obra_id' => $filial1->id, 'modelo_3d_id' => $daA->id]);
+        $naFilial2 = $this->criarVeiculo($empresaA, ['obra_id' => $filial2->id, 'modelo_3d_id' => $daA->id]);
+
+        $this->comContexto($usuarioA, $empresaA)->withSession(['current_obra_id' => $filial1->id])
+            ->deleteJson("/admin/frota/modelos-3d/{$daA->id}")->assertOk();
+
+        $this->assertNull($naFilial1->fresh()->modelo_3d_id);
+        $this->assertNull($naFilial2->fresh()->modelo_3d_id);
+    }
+
     public function test_veiculo_so_recebe_modelo_que_a_empresa_ve(): void
     {
         Storage::fake('local');
@@ -210,6 +231,17 @@ class Defeitos3DTest extends IsolamentoTestCase
             ->assertOk()
             ->assertJsonPath('defeito.id', $id);
         $this->assertSame(1, Defeito::withoutGlobalScopes()->count());
+
+        // O mesmo client_uuid gravado por outro usuário: não devolve o defeito alheio.
+        $outroUuid = (string) Str::uuid();
+        $this->criarRegistro(Defeito::class, $empresaA, [
+            'veiculo_id' => $veiculoA->id, 'user_id' => $usuarioA->id + 1000, 'client_uuid' => $outroUuid,
+            'status' => 'aberto', 'lido' => false,
+        ]);
+        $this->comContexto($usuarioA, $empresaA)
+            ->postJson('/admin/frota/defeitos-3d', $dados($veiculoA) + ['client_uuid' => $outroUuid])
+            ->assertStatus(409);
+        $this->assertSame(1, Defeito::withoutGlobalScopes()->where('client_uuid', $outroUuid)->count());
     }
 
     public function test_defeito_de_outra_empresa_nao_aparece_nem_e_alterado(): void
@@ -317,6 +349,28 @@ class Defeitos3DTest extends IsolamentoTestCase
 
         $this->assertSame(1, VeiculoManutencao::withoutGlobalScopes()->count());
         $this->assertNull(Defeito::withoutGlobalScopes()->find($defeitoB->id)->manutencao_id);
+    }
+
+    public function test_dois_cliques_ao_mesmo_tempo_nao_abrem_duas_manutencoes(): void
+    {
+        [$empresaA, $usuarioA] = $this->duasEmpresas();
+        $this->liberar($usuarioA, $empresaA, 'admin.frota.defeitos-3d.index');
+        $veiculoA = $this->criarVeiculo($empresaA);
+        $defeito = $this->criarRegistro(Defeito::class, $empresaA, [
+            'veiculo_id' => $veiculoA->id, 'tipo' => 'Trinca', 'descricao' => 'Para-brisa trincado', 'status' => 'aberto', 'lido' => false,
+        ]);
+
+        // A segunda requisição já leu o defeito (sem manutenção) quando a primeira grava.
+        $lidoPelaSegunda = Defeito::withoutGlobalScopes()->findOrFail($defeito->id);
+        $this->comContexto($usuarioA, $empresaA)->post("/admin/frota/defeitos-3d/{$defeito->id}/manutencao")
+            ->assertSessionHas('success');
+
+        $this->actingAs($usuarioA);
+        Session::put('current_company_id', $empresaA->id);
+        $resposta = app(Defeito3DController::class)->gerarManutencao($lidoPelaSegunda);
+
+        $this->assertSame('Este defeito já tem uma manutenção.', $resposta->getSession()->get('error'));
+        $this->assertSame(1, VeiculoManutencao::withoutGlobalScopes()->count());
     }
 
     public function test_tela_da_biblioteca_abre_os_arquivos_com_a_permissao_da_biblioteca(): void
