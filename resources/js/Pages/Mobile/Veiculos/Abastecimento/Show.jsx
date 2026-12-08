@@ -11,7 +11,7 @@ import repo from '@/offline/repositories/abastecimentosRepo';
 import veiculosRepo from '@/offline/repositories/veiculosRepo';
 import { GrantedModules } from '@/offline/MobileContext';
 import { allows } from '@/offline/modulePermissions';
-import { patio, Aviso, FaixaVeiculo, RodapeDeAcoes } from '@/Components/Mobile/Patio';
+import { patio, Aviso, FaixaVeiculo, RodapeDeAcoes, Destaque, LinhaDeDetalhe as Linha } from '@/Components/Mobile/Patio';
 import { reais, litros } from '@/Components/Mobile/LinhaAbastecimento';
 import { trechoDoAbastecimento, formatarCo2, formatarConsumo } from '@/offline/indicadoresCombustivel';
 
@@ -143,24 +143,6 @@ export default function AbastecimentoShow({ veiculoId, abastecimentoId }) {
                 )}
             </RodapeDeAcoes>}
         </MobileLayout>
-    );
-}
-
-function Destaque({ rotulo, valor, amarelo = false }) {
-    return (
-        <div className="bg-[#262624] rounded-md px-3 py-2.5 min-w-0">
-            <p className="text-[12px] font-bold uppercase tracking-wider text-patio-claro">{rotulo}</p>
-            <p className={`font-patio-cond text-[26px] font-bold leading-tight truncate ${amarelo ? 'text-patio-amarelo' : ''}`}>{valor}</p>
-        </div>
-    );
-}
-
-function Linha({ rotulo, valor }) {
-    return (
-        <div className="flex items-baseline justify-between gap-3 px-4 py-3">
-            <span className="text-[14px] text-[#45453F]">{rotulo}</span>
-            <span className="text-[16px] font-bold text-right">{valor}</span>
-        </div>
     );
 }
 

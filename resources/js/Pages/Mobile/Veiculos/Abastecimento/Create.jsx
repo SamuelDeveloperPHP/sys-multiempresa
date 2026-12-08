@@ -26,7 +26,7 @@ import MoneyInput from '@/Components/Mobile/MoneyInput';
 import DecimalInput from '@/Components/Mobile/DecimalInput';
 import IntegerInput from '@/Components/Mobile/IntegerInput';
 import CameraCapture from '@/Components/Mobile/CameraCapture';
-import { patio, Campo, Opcoes, Aviso, FaixaVeiculo, RodapeDeAcoes } from '@/Components/Mobile/Patio';
+import { patio, Campo, Opcoes, Aviso, FaixaVeiculo, RodapeDeAcoes, FotoDoFormulario } from '@/Components/Mobile/Patio';
 import { conferirLeitura, formatarConsumo } from '@/offline/indicadoresCombustivel';
 import {
     currencyToNumber,
@@ -305,36 +305,13 @@ export default function AbastecimentoCreate({ veiculoId }) {
                     <p className="font-patio-cond text-[32px] font-bold leading-none">{form.valor_total || 'R$ 0,00'}</p>
                 </div>
 
-                {/* Foto do comprovante */}
-                <div>
-                    <p className={patio.rotulo}>Foto do comprovante</p>
-                    {form.arquivo_app?.dataUrl ? (
-                        <div className="space-y-2">
-                            <img
-                                src={form.arquivo_app.dataUrl}
-                                alt="Comprovante"
-                                className="w-full h-48 object-cover rounded-md border-2 border-patio-ink"
-                            />
-                            <div className="grid grid-cols-2 gap-2">
-                                <button type="button" onClick={() => setCameraOpen(true)} className={patio.botaoSecundario}>
-                                    <i className="fa-solid fa-camera-rotate" aria-hidden="true" /> Tirar outra
-                                </button>
-                                <button type="button" onClick={handleRemovePhoto} className={patio.botaoPerigo}>
-                                    <i className="fa-solid fa-trash" aria-hidden="true" /> Remover
-                                </button>
-                            </div>
-                        </div>
-                    ) : (
-                        <button
-                            type="button"
-                            onClick={() => setCameraOpen(true)}
-                            className="w-full h-20 border-2 border-dashed border-patio-ink rounded-md bg-white flex items-center justify-center gap-3 font-patio-cond text-[20px] font-bold uppercase active:bg-patio-painel"
-                        >
-                            <i className="fa-solid fa-camera text-[26px]" aria-hidden="true" />
-                            Tirar foto do comprovante
-                        </button>
-                    )}
-                </div>
+                <FotoDoFormulario
+                    rotulo="Foto do comprovante"
+                    textoDoBotao="Tirar foto do comprovante"
+                    foto={form.arquivo_app?.dataUrl}
+                    onTirar={() => setCameraOpen(true)}
+                    onRemover={handleRemovePhoto}
+                />
 
                 <Campo rotulo="Observação" htmlFor="abastecimento-observacao">
                     <textarea
