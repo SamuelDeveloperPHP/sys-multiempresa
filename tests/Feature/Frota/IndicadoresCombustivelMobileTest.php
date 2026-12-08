@@ -9,6 +9,8 @@ use App\Models\ModulePermission;
 use App\Models\User;
 use App\Services\Frota\CalculadorEmissoesCombustivel;
 use Database\Seeders\CombustivelSeeder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 
 /**
@@ -116,6 +118,42 @@ class IndicadoresCombustivelMobileTest extends AdminFrotaTestCase
         $this->assertNull($calc->calcular(null, 'Gasolina batizada', 100, '2026-11-29')['fossil']);
         $this->assertTrue($calc->naoECombustivel('ARLA 32'));
         $this->assertFalse($calc->naoECombustivel('Diesel S10'));
+    }
+
+    public function test_leitura_anterior_nao_le_o_historico_inteiro_do_veiculo(): void
+    {
+        $this->seed(CombustivelSeeder::class);
+        $empresa = $this->criarEmpresa();
+        $motorista = $this->criarUsuario($empresa, 'motorista');
+        $this->permitir($motorista, $empresa, 'frota.abastecimentos', ['list']);
+        $caminhao = $this->criarVeiculo($empresa);
+
+        // Anos de histórico de outros motoristas antes do que o app pede.
+        $inicio = Carbon::parse('2024-01-01 08:00');
+        for ($i = 0; $i < 60; $i++) {
+            $this->abastecer($empresa, $caminhao, 'outro@exemplo.test', $inicio->copy()->addDays($i * 10)->format('Y-m-d H:i'), 'Diesel S10', 50, ['km_atual' => 100 + $i]);
+        }
+        // Leitura mais recente antes da janela, depois um registro sem leitura (Arla).
+        $this->abastecer($empresa, $caminhao, 'outro@exemplo.test', '2026-11-20 08:00', 'Diesel S10', 50, ['km_atual' => 1000]);
+        $this->abastecer($empresa, $caminhao, 'outro@exemplo.test', '2026-11-25 08:00', 'Arla 32', 20, []);
+
+        $primeiro = $this->abastecer($empresa, $caminhao, $motorista->email, '2026-11-29 10:00', 'Diesel S10', 100, ['km_atual' => 1800]);
+        // Outro motorista abasteceu entre os dois do app, no mesmo horário do primeiro (vem depois pelo id).
+        $this->abastecer($empresa, $caminhao, 'outro@exemplo.test', '2026-11-29 10:00', 'Diesel S10', 30, ['km_atual' => 1850]);
+        $segundo = $this->abastecer($empresa, $caminhao, $motorista->email, '2026-11-30 10:00', 'Diesel S10', 90, ['km_atual' => 2400]);
+
+        $lidos = 0;
+        Event::listen('eloquent.retrieved: '.VeiculoAbastecimento::class, function () use (&$lidos) { $lidos++; });
+
+        $linhas = collect($this->comContexto($motorista, $empresa)->getJson('/api/mobile/abastecimentos')
+            ->assertOk()->json('data'))->keyBy('id');
+
+        $this->assertCount(2, $linhas);
+        $this->assertEquals(1000, $linhas[$primeiro->id]['leitura_anterior']);
+        $this->assertEquals(1850, $linhas[$segundo->id]['leitura_anterior']);
+        // 2 da lista do motorista + 1 da última leitura antes da janela + 3 da janela
+        // (os 2 dele e o do outro motorista). O histórico antigo tem 62 registros.
+        $this->assertLessThanOrEqual(6, $lidos, 'Leu o histórico antigo do veículo inteiro.');
     }
 
     private function abastecer(Company $empresa, $veiculo, string $email, string $data, string $combustivel, float $litros, array $leituras): VeiculoAbastecimento
