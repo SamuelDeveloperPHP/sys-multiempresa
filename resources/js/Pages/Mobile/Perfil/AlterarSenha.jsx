@@ -67,20 +67,20 @@ function BarraDeForca({ senha }) {
 
 export default function AlterarSenha() {
     const { online } = useOnlineStatus();
-    const [atual, setAtual] = useState('');
-    const [nova, setNova] = useState('');
-    const [confirmacao, setConfirmacao] = useState('');
+    const [senhaAtual, setSenhaAtual] = useState('');
+    const [novaSenha, setNovaSenha] = useState('');
+    const [confirmacaoSenha, setConfirmacaoSenha] = useState('');
     const [tentou, setTentou] = useState(false);
     const [loading, setLoading] = useState(false);
     const [erro, setErro] = useState(null);
     const [success, setSuccess] = useState(false);
     const [countdown, setCountdown] = useState(5);
 
-    const erros = useMemo(() => errosDaTroca({ atual, nova, confirmacao }), [atual, nova, confirmacao]);
+    const erros = useMemo(() => errosDaTroca({ atual: senhaAtual, nova: novaSenha, confirmacao: confirmacaoSenha }), [senhaAtual, novaSenha, confirmacaoSenha]);
     const errosNaTela = tentou ? erros : {};
     // "Confira os campos" some sozinho quando os campos ficam certos.
     const erroNoRodape = erro === CONFIRA_OS_CAMPOS && !Object.keys(erros).length ? null : erro;
-    const regras = regrasDaNovaSenha(nova);
+    const regras = regrasDaNovaSenha(novaSenha);
 
     // Contagem depois de trocar → sai da conta
     useEffect(() => {
@@ -108,9 +108,9 @@ export default function AlterarSenha() {
         setLoading(true);
         try {
             await apiClient.put('/users/change-password', {
-                current_password: atual,
-                password: nova,
-                password_confirmation: confirmacao,
+                current_password: senhaAtual,
+                password: novaSenha,
+                password_confirmation: confirmacaoSenha,
             });
             setSuccess(true);
             setCountdown(5);
@@ -144,16 +144,16 @@ export default function AlterarSenha() {
                 {!online && <Aviso tipo="atencao">Sem rede: a senha só pode ser trocada com internet.</Aviso>}
 
                 <div className={`${patio.cartao} p-4 space-y-4`}>
-                    <CampoDeSenha id="senha-atual" rotulo="Senha atual" valor={atual} onChange={setAtual}
+                    <CampoDeSenha id="senha-atual" rotulo="Senha atual" valor={senhaAtual} onChange={setSenhaAtual}
                         erro={errosNaTela.atual} autoComplete="current-password" desabilitado={travado} />
 
                     <div>
-                        <CampoDeSenha id="senha-nova" rotulo="Nova senha" valor={nova} onChange={setNova}
+                        <CampoDeSenha id="senha-nova" rotulo="Nova senha" valor={novaSenha} onChange={setNovaSenha}
                             erro={errosNaTela.nova} autoComplete="new-password" desabilitado={travado} />
-                        <BarraDeForca senha={nova} />
+                        <BarraDeForca senha={novaSenha} />
                     </div>
 
-                    <CampoDeSenha id="senha-confirmacao" rotulo="Repita a nova senha" valor={confirmacao} onChange={setConfirmacao}
+                    <CampoDeSenha id="senha-confirmacao" rotulo="Repita a nova senha" valor={confirmacaoSenha} onChange={setConfirmacaoSenha}
                         erro={errosNaTela.confirmacao} autoComplete="new-password" desabilitado={travado} />
                 </div>
 
