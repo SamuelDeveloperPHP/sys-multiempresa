@@ -2,9 +2,28 @@
 // -----------------------------------------------------------------------------
 // Peças do visual "Pátio" do app de campo: alto contraste para sol forte,
 // alvos grandes para mão de luva. As telas passam para este visual aos poucos
-// (início, veículos, abastecimento e diário de bordo já usam); as que ainda não passaram
+// (início, veículos, abastecimento, diário de bordo e checklist já usam); as que ainda não passaram
 // continuam com o estilo antigo.
 // -----------------------------------------------------------------------------
+
+// Botões em dois tamanhos. Não dá para encolher um botão acrescentando
+// h-12 / text-[17px] depois das classes dele: no CSS gerado vence a classe que
+// aparece por último na folha (h-14 vem depois de h-12), não a última da lista.
+const BOTAO_BASE = 'flex items-center justify-center gap-2 rounded-md border-2 font-patio-cond font-bold uppercase tracking-wide disabled:opacity-60';
+const BOTAO_TAMANHO = {
+    normal: 'h-14 px-4 text-[20px]',
+    compacto: 'h-12 px-3 text-[17px]',
+};
+const BOTAO_COR = {
+    principal: 'border-patio-ink bg-patio-amarelo text-patio-ink active:translate-y-px',
+    secundario: 'border-patio-ink bg-white text-patio-ink active:bg-patio-painel',
+    perigo: 'border-red-700 bg-white text-red-700 active:bg-red-50',
+};
+
+/** Classes de botão: tipo 'principal' | 'secundario' | 'perigo'; tamanho 'normal' | 'compacto'. */
+export function botao(tipo = 'secundario', tamanho = 'normal') {
+    return `${BOTAO_BASE} ${BOTAO_TAMANHO[tamanho] || BOTAO_TAMANHO.normal} ${BOTAO_COR[tipo] || BOTAO_COR.secundario}`;
+}
 
 // Classes prontas. O @tailwindcss/forms pinta borda e anel azuis no foco:
 // por isso focus:border-patio-ink e o anel amarelo explícito.
@@ -13,11 +32,13 @@ export const patio = {
     entrada: 'w-full h-14 px-4 rounded-md border-2 border-patio-ink bg-white text-[20px] font-semibold text-patio-ink placeholder:text-[#9A9A92] placeholder:font-normal focus:outline-none focus:border-patio-ink focus:ring-4 focus:ring-patio-amarelo disabled:bg-patio-painel disabled:text-patio-cinza',
     entradaComErro: 'border-red-700 focus:border-red-700 focus:ring-red-200',
     textoLongo: 'w-full px-4 py-3 rounded-md border-2 border-patio-ink bg-white text-[17px] text-patio-ink placeholder:text-[#9A9A92] focus:outline-none focus:border-patio-ink focus:ring-4 focus:ring-patio-amarelo resize-none',
+    // Mesmo campo, marcado como faltando (troca borda e fundo em vez de sobrepor).
+    textoLongoComErro: 'w-full px-4 py-3 rounded-md border-2 border-red-700 bg-red-50 text-[17px] text-patio-ink placeholder:text-[#9A9A92] focus:outline-none focus:border-red-700 focus:ring-4 focus:ring-red-200 resize-none',
     sufixo: 'absolute right-4 top-1/2 -translate-y-1/2 text-[16px] font-bold text-patio-cinza pointer-events-none',
     erroDoCampo: 'mt-1 text-[13px] font-semibold text-red-700',
-    botaoPrincipal: 'flex items-center justify-center gap-2 h-14 px-4 rounded-md border-2 border-patio-ink bg-patio-amarelo text-patio-ink font-patio-cond text-[20px] font-bold uppercase tracking-wide active:translate-y-px disabled:opacity-60',
-    botaoSecundario: 'flex items-center justify-center gap-2 h-14 px-4 rounded-md border-2 border-patio-ink bg-white text-patio-ink font-patio-cond text-[20px] font-bold uppercase tracking-wide active:bg-patio-painel disabled:opacity-60',
-    botaoPerigo: 'flex items-center justify-center gap-2 h-14 px-4 rounded-md border-2 border-red-700 bg-white text-red-700 font-patio-cond text-[20px] font-bold uppercase tracking-wide active:bg-red-50 disabled:opacity-60',
+    botaoPrincipal: botao('principal'),
+    botaoSecundario: botao('secundario'),
+    botaoPerigo: botao('perigo'),
     cartao: 'bg-white border-2 border-patio-ink rounded-lg',
     titulo: 'font-patio-cond text-[20px] font-bold uppercase leading-none',
 };
