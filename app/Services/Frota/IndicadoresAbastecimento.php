@@ -5,6 +5,7 @@ namespace App\Services\Frota;
 use App\Models\Frota\Combustivel;
 use App\Models\Frota\Veiculo;
 use App\Models\Frota\VeiculoAbastecimento;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -37,7 +38,7 @@ class IndicadoresAbastecimento
         // O veículo já foi conferido pela empresa antes de chegar aqui; só lê o tipo de medição.
         $porHora = Veiculo::withoutGlobalScopes()->whereIn('id', $veiculoIds)->pluck('tipo_hr', 'id')
             ->map(fn ($v) => (bool) $v);
-        $anteriores = $this->leiturasAnteriores($veiculoIds, $porHora, $abastecimentos->max('data_abastecimento'));
+        $anteriores = $this->leiturasAnteriores($abastecimentos, $porHora);
 
         $saida = [];
         foreach ($abastecimentos as $a) {
@@ -53,26 +54,45 @@ class IndicadoresAbastecimento
         return $saida;
     }
 
-    /** id do abastecimento => leitura (km ou hr) do abastecimento anterior do mesmo veículo. */
-    private function leiturasAnteriores(Collection $veiculoIds, Collection $porHora, $ate): array
+    /**
+     * id do abastecimento => leitura (km ou hr) do abastecimento anterior do mesmo veículo.
+     *
+     * Nunca lê o histórico inteiro: de cada veículo, só a janela que vai do
+     * abastecimento mais antigo ao mais novo da lista (de qualquer motorista) e
+     * a última leitura antes dela. As duas consultas usam o índice
+     * (veiculo_id, data_abastecimento).
+     */
+    private function leiturasAnteriores(Collection $abastecimentos, Collection $porHora): array
     {
         $saida = [];
-        VeiculoAbastecimento::query()
-            ->whereIn('veiculo_id', $veiculoIds)
-            ->when($ate, fn ($q) => $q->where('data_abastecimento', '<=', $ate))
-            ->orderBy('data_abastecimento')->orderBy('id')
-            ->get(['id', 'veiculo_id', 'data_abastecimento', 'km_atual', 'hr_atual'])
-            ->groupBy('veiculo_id')
-            ->each(function (Collection $lista, $veiculoId) use (&$saida, $porHora) {
-                $campo = ($porHora[$veiculoId] ?? false) ? 'hr_atual' : 'km_atual';
-                $ultima = null;
-                foreach ($lista as $a) {
+        $datas = $abastecimentos->filter(fn ($a) => $a->veiculo_id && $a->data_abastecimento)->groupBy('veiculo_id');
+
+        foreach ($datas as $veiculoId => $doVeiculo) {
+            $campo = ($porHora[$veiculoId] ?? false) ? 'hr_atual' : 'km_atual';
+            // Mesmo formato gravado pelo Eloquent: a comparação também vale no SQLite (texto).
+            $de = Carbon::parse($doVeiculo->min('data_abastecimento'))->format('Y-m-d H:i:s');
+            $ate = Carbon::parse($doVeiculo->max('data_abastecimento'))->format('Y-m-d H:i:s');
+
+            $ultima = VeiculoAbastecimento::query()
+                ->where('veiculo_id', $veiculoId)
+                ->where('data_abastecimento', '<', $de)
+                ->where($campo, '>', 0)
+                ->orderByDesc('data_abastecimento')->orderByDesc('id')
+                ->value($campo);
+            $ultima = $ultima !== null ? (float) $ultima : null;
+
+            VeiculoAbastecimento::query()
+                ->where('veiculo_id', $veiculoId)
+                ->whereBetween('data_abastecimento', [$de, $ate])
+                ->orderBy('data_abastecimento')->orderBy('id')
+                ->get(['id', $campo])
+                ->each(function (VeiculoAbastecimento $a) use (&$saida, &$ultima, $campo) {
                     $saida[$a->id] = $ultima;
                     if ((float) $a->{$campo} > 0) {
                         $ultima = (float) $a->{$campo};
                     }
-                }
-            });
+                });
+        }
 
         return $saida;
     }
