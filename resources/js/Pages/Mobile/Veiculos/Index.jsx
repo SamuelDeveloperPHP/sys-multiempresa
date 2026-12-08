@@ -140,7 +140,7 @@ export default function VeiculosIndex() {
                     className="w-full bg-[#557bbb] hover:bg-[#3a5a8c] active:scale-[0.98] text-white font-bold py-4 px-4 rounded-xl shadow-lg shadow-[#557bbb]/30 flex items-center justify-center gap-3 transition-all"
                 >
                     <i className="fa-solid fa-camera text-2xl" />
-                    <span className="text-base">Escanear Veículo</span>
+                    <span className="text-base">Escanear placa</span>
                 </button>
 
                 {/* Campo somente leitura mostrando resultado do scanner / busca */}
@@ -150,7 +150,7 @@ export default function VeiculosIndex() {
                         type="text"
                         value={searchQuery}
                         onChange={(e) => handleSearchManual(e.target.value.toUpperCase())}
-                        placeholder="Digite ou escaneie o prefixo…"
+                        placeholder="Digite a placa"
                         className="w-full pl-9 pr-9 py-3 text-sm bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:border-[#557bbb] focus:ring-1 focus:ring-[#557bbb] text-center uppercase font-mono"
                         autoCapitalize="characters"
                         spellCheck={false}
