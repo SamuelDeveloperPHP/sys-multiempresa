@@ -44,6 +44,25 @@ precacheAndRoute(self.__WB_MANIFEST);
 // Absoluto porque o sw.js é servido na raiz (/sw.js) pela rota Laravel.
 try { self.importScripts('/sw-bg-sync.js'); } catch (e) { /* ambiente sem suporte: segue sem BG sync */ }
 
+// Toque na notificação de "romaneio pronto" (gerada pelo app em
+// resources/js/offline/avisoNoCelular.js): traz o app para a frente e abre o
+// romaneio. Só aceita endereços do próprio app móvel.
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const url = event.notification.data?.url;
+    if (typeof url !== 'string' || !url.startsWith('/mobile/')) return;
+    event.waitUntil((async () => {
+        const janelas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        const janela = janelas.find((c) => new URL(c.url).origin === self.location.origin);
+        if (janela) {
+            await janela.focus();
+            // navigate() só funciona em janela controlada por este SW.
+            try { await janela.navigate(url); return; } catch (e) { /* abre uma nova abaixo */ }
+        }
+        await self.clients.openWindow(url);
+    })());
+});
+
 // -----------------------------------------------------------------------------
 // Constantes compartilhadas: cache das páginas /mobile/*, app-shell e offline.
 // -----------------------------------------------------------------------------
