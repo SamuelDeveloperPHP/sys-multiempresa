@@ -1,28 +1,46 @@
 // resources/js/Pages/Mobile/Veiculos/ChecklistFrota/Servicos/Show.jsx
-import { useEffect, useState } from 'react';
+// Checklist realizado, no visual "Pátio": quantos itens conformes e não
+// conformes, cada resposta com a descrição e a foto, e a observação geral.
+import { useContext, useEffect, useState } from 'react';
 import { router, Link, Head } from '@inertiajs/react';
 import MobileLayout from '@/Layouts/MobileLayout';
 import { formatWallClock } from '@/utils/datetime';
 import FotoEvidencia from '@/Components/Mobile/FotoEvidencia';
 import { alertDialog } from '@/utils/dialogs';
 import repo from '@/offline/repositories/checklistsRepo';
+import veiculosRepo from '@/offline/repositories/veiculosRepo';
+import { GrantedModules } from '@/offline/MobileContext';
+import { allows } from '@/offline/modulePermissions';
+import { patio, Aviso, FaixaVeiculo, RodapeDeAcoes, Destaque, LinhaDeDetalhe } from '@/Components/Mobile/Patio';
+import { resumoDoChecklist } from '@/offline/resumoChecklist';
+
+const br = (n) => Number(n || 0).toLocaleString('pt-BR');
 
 export default function ChecklistServicoShow({ veiculoId, servicoId }) {
     const parts = window.location.pathname.split('/');
     const id = veiculoId || parts[parts.indexOf('veiculos') + 1];
     const sId = servicoId || parts[parts.indexOf('servicos') + 1];
+    const voltar = `/mobile/veiculos/${id}/checklist`;
 
+    const grants = useContext(GrantedModules);
+    const podeEditar = allows(grants, 'frota.checklist-execucoes', 'edit');
+    const podeExcluir = allows(grants, 'frota.checklist-execucoes', 'delete');
     const [s, setS] = useState(null);
+    const [veiculo, setVeiculo] = useState(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [deleting, setDeleting] = useState(false);
 
     useEffect(() => { (async () => { setS(await repo.findServico(sId)); })(); }, [sId]);
 
+    useEffect(() => {
+        veiculosRepo.find(id).then((v) => setVeiculo(v?.veiculo || null)).catch(() => {});
+    }, [id]);
+
     const handleDelete = async () => {
         setDeleting(true);
         try {
             await repo.removeServico(sId);
-            router.visit(`/mobile/veiculos/${id}/checklist`);
+            router.visit(voltar);
         } catch (e) {
             await alertDialog({ title: 'Erro ao excluir', text: e.message, icon: 'error' });
             setDeleting(false);
@@ -31,115 +49,98 @@ export default function ChecklistServicoShow({ veiculoId, servicoId }) {
 
     if (!s) {
         return (
-            <MobileLayout header="Carregando…" backUrl={`/mobile/veiculos/${id}/checklist`}>
-                <div className="text-center py-12 text-gray-400">
-                    <i className="fa-solid fa-spinner fa-spin text-2xl" />
+            <MobileLayout header="Checklist" backUrl={voltar} hideBottomNav>
+                <div className="p-10 text-center text-patio-cinza">
+                    <i className="fa-solid fa-spinner fa-spin text-3xl" aria-hidden="true" />
                 </div>
             </MobileLayout>
         );
     }
 
-    const respostas = Array.isArray(s.respostas)
-        ? s.respostas
-        : (typeof s.respostas === 'string' ? JSON.parse(s.respostas || '[]') : []);
-
-    const conformes = respostas.filter(r => r.ok === true).length;
-    const naoConformes = respostas.filter(r => r.ok === false).length;
+    const r = resumoDoChecklist(s);
+    const enviado = !s._sync_status || s._sync_status === 'synced';
 
     return (
-        <MobileLayout header="Checklist realizado" backUrl={`/mobile/veiculos/${id}/checklist`} hideBottomNav>
+        <MobileLayout header="Checklist" backUrl={voltar} hideBottomNav>
             <Head title="Checklist" />
-            <div className="p-3 space-y-3">
-                {s._sync_status && s._sync_status !== 'synced' && (
-                    <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-lg p-2 text-xs">
-                        <i className="fa-solid fa-clock mr-1" /> Ainda não enviado ao servidor.
-                    </div>
+
+            <FaixaVeiculo veiculo={veiculo}>
+                <div>
+                    <p className="font-patio-cond text-[26px] font-bold uppercase leading-none">{s.template_nome || 'Checklist'}</p>
+                    <p className="text-[14px] text-patio-claro mt-1.5">{s.data ? formatWallClock(s.data).replace(',', '').slice(0, 16) : '—'}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                    <Destaque rotulo="Conformes" valor={`${r.conformes} de ${r.total}`} />
+                    <Destaque rotulo="Não conformes" valor={r.naoConformes} amarelo={r.naoConformes > 0} />
+                </div>
+            </FaixaVeiculo>
+
+            <div className="p-4 space-y-3">
+                {!enviado && <Aviso tipo="pendente">Ainda não foi enviado ao servidor.</Aviso>}
+
+                {(s.responsavel || s.km_atual != null || s.hr_atual != null) && (
+                    <section className={`${patio.cartao} divide-y-2 divide-patio-painel`}>
+                        {s.responsavel && <LinhaDeDetalhe rotulo="Responsável" valor={s.responsavel} />}
+                        {s.km_atual != null && <LinhaDeDetalhe rotulo="KM" valor={`${br(s.km_atual)} km`} />}
+                        {s.hr_atual != null && <LinhaDeDetalhe rotulo="Horímetro" valor={`${br(s.hr_atual)} h`} />}
+                    </section>
                 )}
 
-                <div className="bg-white rounded-xl p-4 shadow-sm space-y-2">
-                    <div className="flex items-center gap-2 pb-2 border-b border-gray-100">
-                        <i className="fa-solid fa-clipboard-check text-2xl text-[#0057a3]" />
-                        <div className="flex-1">
-                            <p className="font-bold text-gray-800">{s.template_nome || 'Checklist'}</p>
-                            <p className="text-xs text-gray-500">
-                                {formatWallClock(s.data)}
-                            </p>
-                        </div>
-                    </div>
-                    {s.responsavel && <Row label="Responsável" value={s.responsavel} />}
-                    {s.km_atual != null && <Row label="KM" value={Number(s.km_atual).toLocaleString('pt-BR')} />}
-                    {s.hr_atual != null && <Row label="Horímetro" value={Number(s.hr_atual).toLocaleString('pt-BR')} />}
-
-                    <div className="grid grid-cols-2 gap-2 pt-2 border-t border-gray-100">
-                        <div className="bg-emerald-50 rounded-lg p-2 text-center">
-                            <p className="text-xl font-bold text-emerald-700">{conformes}</p>
-                            <p className="text-[10px] text-emerald-600 font-medium uppercase">Conformes</p>
-                        </div>
-                        <div className="bg-red-50 rounded-lg p-2 text-center">
-                            <p className="text-xl font-bold text-red-700">{naoConformes}</p>
-                            <p className="text-[10px] text-red-600 font-medium uppercase">Não conformes</p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Respostas */}
-                <div className="space-y-2">
-                    {respostas.map((r, i) => (
-                        <div
-                            key={i}
-                            className={`bg-white rounded-lg p-2.5 shadow-sm border-l-4 ${
-                                r.ok ? 'border-emerald-500' : 'border-red-500'
-                            }`}
-                        >
-                            <div className="flex items-start gap-2">
-                                <i className={`fa-solid ${r.ok ? 'fa-check text-emerald-500' : 'fa-xmark text-red-500'} mt-0.5`} />
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-sm text-gray-800">{r.item_nome}</p>
-                                    {r.obs && (
-                                        <p className="text-[11px] text-gray-600 mt-1 italic">"{r.obs}"</p>
-                                    )}
-                                    {/* Foto: local (base64, pendente) ou do servidor (foto_url) */}
-                                    <FotoEvidencia src={r.foto_data_url || r.foto_url} />
+                <ul className="space-y-2.5">
+                    {r.respostas.map((resp, i) => {
+                        const naoConforme = resp.ok === false;
+                        return (
+                            <li key={resp.item_id ?? i} className={`bg-white border-2 ${naoConforme ? 'border-red-700' : 'border-patio-ink'} rounded-lg p-3`}>
+                                <div className="flex items-start gap-2.5">
+                                    <span
+                                        className={`w-8 h-8 flex-shrink-0 rounded-md flex items-center justify-center ${
+                                            resp.ok === true ? 'bg-patio-ink text-patio-amarelo' : naoConforme ? 'bg-red-700 text-white' : 'bg-patio-painel text-patio-cinza'
+                                        }`}
+                                    >
+                                        <i className={`fa-solid ${resp.ok === true ? 'fa-check' : naoConforme ? 'fa-xmark' : 'fa-minus'}`} aria-hidden="true" />
+                                        <span className="sr-only">{resp.ok === true ? 'Conforme' : naoConforme ? 'Não conforme' : 'Sem resposta'}</span>
+                                    </span>
+                                    <div className="flex-1 min-w-0 space-y-1">
+                                        <p className="text-[16px] font-semibold leading-snug">{resp.item_nome}</p>
+                                        {resp.obs && <p className={`text-[15px] ${naoConforme ? 'text-red-800' : 'text-[#45453F]'}`}>{resp.obs}</p>}
+                                        {/* Foto: local (base64, pendente) ou do servidor (foto_url) */}
+                                        <FotoEvidencia src={resp.foto_data_url || resp.foto_url} alt={`Foto do item ${resp.item_nome || i + 1}`} />
+                                    </div>
                                 </div>
-                            </div>
-                        </div>
-                    ))}
-                </div>
+                            </li>
+                        );
+                    })}
+                </ul>
 
                 {s.observacao_geral && (
-                    <div className="bg-white rounded-xl p-3 shadow-sm">
-                        <p className="text-xs text-gray-500 mb-1">Observação geral:</p>
-                        <p className="text-sm text-gray-700 whitespace-pre-line">{s.observacao_geral}</p>
-                    </div>
+                    <section className={`${patio.cartao} px-4 py-3`}>
+                        <p className={patio.rotulo}>Observação geral</p>
+                        <p className="text-[16px] whitespace-pre-line">{s.observacao_geral}</p>
+                    </section>
                 )}
-
-                <div className="flex gap-2">
-                    <Link href={`/mobile/veiculos/${id}/checklist/servicos/${sId}/editar`}
-                        className="flex-1 py-2.5 bg-[#557bbb] text-white rounded-lg font-semibold text-sm text-center">
-                        <i className="fa-solid fa-pen mr-1" /> Editar
-                    </Link>
-                    {!confirmDelete ? (
-                        <button onClick={() => setConfirmDelete(true)}
-                            className="flex-1 py-2.5 bg-red-50 text-red-700 border border-red-200 rounded-lg font-semibold text-sm">
-                            <i className="fa-solid fa-trash mr-1" /> Excluir
-                        </button>
-                    ) : (
-                        <button onClick={handleDelete} disabled={deleting}
-                            className="flex-1 py-2.5 bg-red-600 text-white rounded-lg font-semibold text-sm disabled:opacity-60">
-                            {deleting ? 'Excluindo…' : 'Confirmar?'}
-                        </button>
-                    )}
-                </div>
             </div>
-        </MobileLayout>
-    );
-}
 
-function Row({ label, value }) {
-    return (
-        <div className="flex justify-between text-sm">
-            <span className="text-gray-500">{label}:</span>
-            <span className="text-gray-800">{value}</span>
-        </div>
+            {(podeEditar || podeExcluir) && <RodapeDeAcoes>
+                {podeEditar && (
+                    <Link href={`${voltar}/servicos/${sId}/editar`} className={`${patio.botaoSecundario} flex-1`}>
+                        <i className="fa-solid fa-pen" aria-hidden="true" /> Editar
+                    </Link>
+                )}
+                {!podeExcluir ? null : !confirmDelete ? (
+                    <button type="button" onClick={() => setConfirmDelete(true)} className={`${patio.botaoPerigo} flex-1`}>
+                        <i className="fa-solid fa-trash" aria-hidden="true" /> Excluir
+                    </button>
+                ) : (
+                    <button
+                        type="button"
+                        onClick={handleDelete}
+                        disabled={deleting}
+                        className="flex-1 flex items-center justify-center gap-2 h-14 px-4 rounded-md border-2 border-red-700 bg-red-700 text-white font-patio-cond text-[20px] font-bold uppercase tracking-wide disabled:opacity-60"
+                    >
+                        {deleting ? 'Excluindo…' : 'Confirmar exclusão'}
+                    </button>
+                )}
+            </RodapeDeAcoes>}
+        </MobileLayout>
     );
 }
