@@ -1,22 +1,27 @@
 // resources/js/Pages/Mobile/Veiculos/Abastecimento/Index.jsx
-import { useEffect, useState, useCallback } from 'react';
+// Abastecimentos de um veículo guardados no aparelho, no visual "Pátio".
+import { useContext, useEffect, useState, useCallback } from 'react';
 import { Link, Head } from '@inertiajs/react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import MobileLayout from '@/Layouts/MobileLayout';
-import { formatWallClock } from '@/utils/datetime';
 import repo from '@/offline/repositories/abastecimentosRepo';
 import veiculosRepo from '@/offline/repositories/veiculosRepo';
 import useOnlineStatus from '@/offline/hooks/useOnlineStatus';
 import ClearCacheButton from '@/Components/Mobile/ClearCacheButton';
+import { patio, FaixaVeiculo } from '@/Components/Mobile/Patio';
+import LinhaAbastecimento from '@/Components/Mobile/LinhaAbastecimento';
+import { GrantedModules } from '@/offline/MobileContext';
+import { allows } from '@/offline/modulePermissions';
 
 export default function AbastecimentoIndex({ veiculoId }) {
     const id = veiculoId || window.location.pathname.split('/').reverse()[1];
     const { online } = useOnlineStatus();
+    const podeCriar = allows(useContext(GrantedModules), 'frota.abastecimentos', 'create');
     const [veiculo, setVeiculo] = useState(null);
     const [syncing, setSyncing] = useState(false);
 
     // Lista REATIVA (Dexie liveQuery): re-renderiza sozinha quando o sync ou
-    // o limpar cache mexem no banco local — o badge "Pendente" some na hora.
+    // o limpar cache mexem no banco local — o selo "Não enviado" some na hora.
     const items = useLiveQuery(() => repo.listByVeiculo(id), [id]);
     const loading = items === undefined;
 
@@ -37,95 +42,58 @@ export default function AbastecimentoIndex({ veiculoId }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
 
+    const total = (items || []).length;
+
     return (
-        <MobileLayout header={`Abastec. ${veiculo?.prefixo || ''}`} backUrl={`/mobile/veiculos/${id}`}>
+        <MobileLayout header="Abastecimentos" backUrl={`/mobile/veiculos/${id}`}>
             <Head title="Abastecimentos" />
 
-            <div className="p-3 space-y-3">
-                {/* Ações na mesma linha, CENTRALIZADAS; contagem logo abaixo */}
-                <div className="space-y-1.5">
-                    <div className="flex items-center justify-center gap-4 flex-wrap">
-                        {online && !syncing && (
-                            <button onClick={syncNow}
-                                className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-[#557bbb]/10 text-[#557bbb] border border-[#557bbb]/40 active:bg-[#557bbb]/20">
-                                <i className="fa-solid fa-rotate mr-1" /> Atualizar
-                            </button>
-                        )}
-                        {/* Limpa SÓ o cache deste módulo (lista é reativa — atualiza sozinha) */}
-                        <ClearCacheButton clearFn={() => repo.clearSyncedByVeiculo(id)} />
-                        <Link
-                            href={`/mobile/veiculos/${id}/abastecimentos/criar`}
-                            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-[#e67e22] text-white active:bg-[#cf6d15]"
-                        >
-                            <i className="fa-solid fa-plus mr-1" /> Novo
-                        </Link>
-                    </div>
-                    <h2 className="text-sm font-semibold text-gray-700">
-                        {(items || []).length} registro(s) em cache
-                    </h2>
+            <FaixaVeiculo veiculo={veiculo}>
+                <p className="text-[14px] text-patio-claro">
+                    {loading ? 'Carregando…' : `${total} ${total === 1 ? 'abastecimento guardado' : 'abastecimentos guardados'} no aparelho`}
+                    {syncing && <i className="fa-solid fa-rotate fa-spin ml-2 text-xs" aria-label="Atualizando" />}
+                </p>
+            </FaixaVeiculo>
+
+            <div className="p-4 space-y-3">
+                {podeCriar && (
+                    <Link href={`/mobile/veiculos/${id}/abastecimentos/criar`} className={`${patio.botaoPrincipal} w-full h-16 text-[22px]`}>
+                        <i className="fa-solid fa-gas-pump" aria-hidden="true" /> Novo abastecimento
+                    </Link>
+                )}
+
+                <div className="flex gap-2">
+                    {online && (
+                        <button type="button" onClick={syncNow} disabled={syncing} className={`${patio.botaoSecundario} flex-1 h-12 text-[17px]`}>
+                            <i className={`fa-solid fa-rotate ${syncing ? 'fa-spin' : ''}`} aria-hidden="true" /> Atualizar
+                        </button>
+                    )}
+                    {/* Limpa SÓ o cache deste módulo (lista é reativa — atualiza sozinha) */}
+                    <ClearCacheButton
+                        clearFn={() => repo.clearSyncedByVeiculo(id)}
+                        className={`${patio.botaoPerigo} flex-1 h-12 text-[17px]`}
+                    />
                 </div>
 
                 {loading ? (
-                    <div className="text-center py-12 text-gray-400">
-                        <i className="fa-solid fa-spinner fa-spin text-2xl" />
+                    <div className="text-center py-12 text-patio-cinza">
+                        <i className="fa-solid fa-spinner fa-spin text-3xl" aria-hidden="true" />
                     </div>
                 ) : items.length === 0 ? (
-                    <div className="text-center py-12 text-gray-400">
-                        <i className="fa-solid fa-gas-pump text-3xl mb-2" />
-                        <p className="text-sm">Nenhum abastecimento ainda.</p>
+                    <div className="text-center py-12 text-patio-cinza space-y-2">
+                        <i className="fa-solid fa-gas-pump text-4xl" aria-hidden="true" />
+                        <p className="text-[16px]">Nenhum abastecimento deste veículo no aparelho.</p>
                     </div>
                 ) : (
-                    <ul className="space-y-2">
+                    <ul className="space-y-2.5">
                         {items.map((a) => (
                             <li key={a.id || a._local_id}>
-                                <Link
-                                    href={`/mobile/veiculos/${id}/abastecimentos/${a.id || a._local_id}`}
-                                    className="block bg-white rounded-xl p-3 shadow-sm border border-gray-100 active:bg-gray-50"
-                                >
-                                    <div className="flex items-center justify-between mb-1">
-                                        <span className="text-sm font-semibold text-gray-800">
-                                            {formatWallClock(a.data)}
-                                        </span>
-                                        {a._sync_status && a._sync_status !== 'synced' && (
-                                            <SyncBadge status={a._sync_status} />
-                                        )}
-                                    </div>
-                                    <div className="text-xs text-gray-600 grid grid-cols-2 gap-1">
-                                        <span>
-                                            <i className="fa-solid fa-droplet text-amber-500 mr-1" />
-                                            {a.quantidade || 0}L de {a.combustivel || '—'}
-                                        </span>
-                                        <span className="text-right font-medium text-gray-800">
-                                            R$ {Number(a.valor_total || 0).toFixed(2)}
-                                        </span>
-                                    </div>
-                                    {a.fornecedor && (
-                                        <p className="text-[11px] text-gray-500 mt-1 truncate">
-                                            🏪 {a.fornecedor}
-                                        </p>
-                                    )}
-                                </Link>
+                                <LinhaAbastecimento a={a} href={`/mobile/veiculos/${id}/abastecimentos/${a.id || a._local_id}`} />
                             </li>
                         ))}
                     </ul>
                 )}
             </div>
         </MobileLayout>
-    );
-}
-
-function SyncBadge({ status }) {
-    const map = {
-        pending_create: { label: 'Pendente', color: 'bg-amber-100 text-amber-700' },
-        pending_update: { label: 'Editado', color: 'bg-blue-100 text-blue-700' },
-        pending_delete: { label: 'A excluir', color: 'bg-red-100 text-red-700' },
-        rejected:       { label: 'Rejeitado', color: 'bg-red-100 text-red-700' },
-    };
-    const m = map[status];
-    if (!m) return null;
-    return (
-        <span className={`text-[9px] px-1.5 py-0.5 rounded ${m.color} font-medium`}>
-            {m.label}
-        </span>
     );
 }

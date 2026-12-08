@@ -1,6 +1,7 @@
 // resources/js/Pages/Mobile/Veiculos/Abastecimento/Create.jsx
 // -----------------------------------------------------------------------------
-// Cadastro de Abastecimento — port das regras do legado (legado RN).
+// Cadastro de Abastecimento — port das regras do legado (legado RN), no
+// visual "Pátio" (alto contraste, alvos grandes).
 //
 // CARACTERÍSTICAS:
 //   - Máscara BRL (R$ X,YZ) em valor_do_litro e valor_total
@@ -12,6 +13,8 @@
 //       * km_atual >= km_anterior
 //       * hr_atual >= hr_anterior
 //   - Hodômetro/horímetro anterior calculado do último abastecimento
+//   - Aviso (sem bloquear) quando a leitura daria consumo impossível: esse
+//     abastecimento ficaria fora das médias de consumo.
 // -----------------------------------------------------------------------------
 
 import { useEffect, useState, useCallback } from 'react';
@@ -23,18 +26,21 @@ import MoneyInput from '@/Components/Mobile/MoneyInput';
 import DecimalInput from '@/Components/Mobile/DecimalInput';
 import IntegerInput from '@/Components/Mobile/IntegerInput';
 import CameraCapture from '@/Components/Mobile/CameraCapture';
+import { patio, Campo, Opcoes, Aviso, FaixaVeiculo, RodapeDeAcoes } from '@/Components/Mobile/Patio';
+import { conferirLeitura, formatarConsumo } from '@/offline/indicadoresCombustivel';
 import {
     currencyToNumber,
     decimalToNumber,
     integerNumberValue,
-    formatBRL,
 } from '@/utils/numberInput';
 import { nowLocalDMYHM, nowLocalTimestamp } from '@/utils/datetime';
 
 const COMBUSTIVEIS = ['Diesel S10', 'Diesel S500', 'Gasolina', 'Etanol', 'GNV', 'Arla 32'];
+const br = (n) => Number(n || 0).toLocaleString('pt-BR');
 
 export default function AbastecimentoCreate({ veiculoId }) {
     const id = veiculoId || window.location.pathname.split('/').reverse()[2];
+    const voltar = `/mobile/veiculos/${id}/abastecimentos`;
     const [veiculo, setVeiculo] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -185,7 +191,7 @@ export default function AbastecimentoCreate({ veiculoId }) {
                 arquivo_app_data_url: form.arquivo_app?.dataUrl || null,
             };
             await repo.create(payload);
-            router.visit(`/mobile/veiculos/${id}/abastecimentos`);
+            router.visit(voltar);
         } catch (e) {
             setError(e.message || 'Erro ao salvar.');
             setSaving(false);
@@ -194,135 +200,86 @@ export default function AbastecimentoCreate({ veiculoId }) {
 
     if (loading) {
         return (
-            <MobileLayout header="Novo abastecimento" backUrl={`/mobile/veiculos/${id}/abastecimentos`} hideBottomNav>
-                <div className="p-8 text-center text-gray-400">
-                    <i className="fa-solid fa-spinner fa-spin text-2xl mb-2" />
-                    <p className="text-sm">Carregando…</p>
+            <MobileLayout header="Abastecer" backUrl={voltar} hideBottomNav>
+                <div className="p-10 text-center text-patio-cinza">
+                    <i className="fa-solid fa-spinner fa-spin text-3xl mb-2" aria-hidden="true" />
+                    <p className="text-[15px]">Carregando…</p>
                 </div>
             </MobileLayout>
         );
     }
 
     const isMaquina = veiculo?.tipo == 4 || veiculo?.tipo_hr == 1;
+    const anterior = isMaquina ? valoresAnteriores.hr : valoresAnteriores.km;
+    const conferencia = conferirLeitura({
+        unidade: isMaquina ? 'hr' : 'km',
+        anterior,
+        atual: integerNumberValue(isMaquina ? form.hr_atual : form.km_atual),
+        litros: decimalToNumber(form.quantidade),
+        combustivel: form.combustivel,
+    });
+    const unidade = isMaquina ? 'h' : 'km';
 
     return (
-        <MobileLayout header="Novo abastecimento" backUrl={`/mobile/veiculos/${id}/abastecimentos`} hideBottomNav>
+        <MobileLayout header="Abastecer" backUrl={voltar} hideBottomNav>
             <Head title="Novo abastecimento" />
 
-            <div className="p-3 space-y-4">
-                {/* Header info */}
-                {veiculo && (
-                    <div className="bg-[#557bbb]/10 border border-[#557bbb]/20 rounded-lg px-3 py-2 text-xs text-gray-700">
-                        Veículo: <strong>{veiculo.prefixo}</strong>
-                        {veiculo.marca && ` — ${veiculo.marca}`}
-                        {veiculo.modelo && ` ${veiculo.modelo}`}
-                    </div>
-                )}
+            <FaixaVeiculo veiculo={veiculo}>
+                <p className="text-[14px] text-patio-claro">
+                    <i className="fa-solid fa-clock mr-1.5" aria-hidden="true" />
+                    Registrado agora: {nowLocalDMYHM()}
+                </p>
+            </FaixaVeiculo>
 
-                {error && (
-                    <div className="bg-red-50 border border-red-200 text-red-700 rounded-lg p-2 text-xs">
-                        <i className="fa-solid fa-circle-exclamation mr-1" /> {error}
-                    </div>
-                )}
-
-                {/* Data (read-only) */}
-                <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Data e hora</label>
-                    <input
-                        type="text"
-                        readOnly
-                        value={nowLocalDMYHM()}
-                        className="w-full px-3 py-2.5 rounded-lg border border-gray-200 bg-gray-50 text-gray-600 text-sm cursor-not-allowed"
+            {/* pb extra: o rodapé fixo com o erro cresce acima do espaço da barra de baixo. */}
+            <div className="p-4 pb-16 space-y-5">
+                {/* Leitura do painel do veículo */}
+                <div className="space-y-2">
+                    <IntegerInput
+                        variant="patio"
+                        label={isMaquina ? 'Horímetro atual' : 'KM atual'}
+                        required
+                        value={isMaquina ? form.hr_atual : form.km_atual}
+                        onChange={(v) => handleField(isMaquina ? 'hr_atual' : 'km_atual', v)}
+                        suffix={unidade}
+                        placeholder={anterior ? String(anterior) : '0'}
                     />
+                    <p className="text-[14px] text-[#45453F]">
+                        Anterior: <strong>{anterior ? `${br(anterior)} ${unidade}` : 'sem registro no aparelho'}</strong>
+                        {conferencia && <> · {isMaquina ? 'trabalhou' : 'rodou'} <strong>{br(conferencia.trecho)} {unidade}</strong></>}
+                    </p>
+                    {conferencia && !conferencia.plausivel && (
+                        <Aviso tipo="atencao">
+                            Confira {isMaquina ? 'o horímetro' : 'o KM'} e os litros: daria {formatarConsumo(conferencia.consumo)} {isMaquina ? 'L/h' : 'km/L'}.
+                            Assim este abastecimento fica fora da média de consumo.
+                        </Aviso>
+                    )}
                 </div>
 
-                {/* km/hr anterior (read-only) + atual */}
-                {isMaquina ? (
-                    <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 space-y-3">
-                        <div className="flex items-center gap-2 text-amber-800 text-xs font-semibold">
-                            <i className="fa-solid fa-gauge" />
-                            <span>Horímetro</span>
-                        </div>
-                        <div>
-                            <label className="block text-xs font-medium text-gray-600 mb-1">
-                                Horímetro Anterior
-                            </label>
-                            <input
-                                type="text"
-                                readOnly
-                                value={valoresAnteriores.hr || '0'}
-                                className="w-full px-3 py-2.5 rounded-lg border border-gray-200 bg-gray-100 text-gray-600 text-sm cursor-not-allowed"
-                            />
-                        </div>
-                        <IntegerInput
-                            label="Horímetro Atual"
-                            required
-                            value={form.hr_atual}
-                            onChange={(v) => handleField('hr_atual', v)}
-                            suffix="h"
-                            placeholder={String(valoresAnteriores.hr || 0)}
-                        />
-                    </div>
-                ) : (
-                    <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 space-y-3">
-                        <div className="flex items-center gap-2 text-blue-800 text-xs font-semibold">
-                            <i className="fa-solid fa-road" />
-                            <span>Quilometragem</span>
-                        </div>
-                        <div>
-                            <label className="block text-xs font-medium text-gray-600 mb-1">
-                                Hodômetro Anterior
-                            </label>
-                            <input
-                                type="text"
-                                readOnly
-                                value={valoresAnteriores.km || '0'}
-                                className="w-full px-3 py-2.5 rounded-lg border border-gray-200 bg-gray-100 text-gray-600 text-sm cursor-not-allowed"
-                            />
-                        </div>
-                        <IntegerInput
-                            label="Hodômetro Atual"
-                            required
-                            value={form.km_atual}
-                            onChange={(v) => handleField('km_atual', v)}
-                            suffix="km"
-                            placeholder={String(valoresAnteriores.km || 0)}
-                        />
-                    </div>
-                )}
-
-                {/* Fornecedor */}
-                <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">
-                        Fornecedor / Posto <span className="text-red-500">*</span>
-                    </label>
+                <Campo rotulo="Posto / fornecedor" obrigatorio htmlFor="abastecimento-fornecedor">
                     <input
+                        id="abastecimento-fornecedor"
                         type="text"
                         value={form.fornecedor}
                         onChange={(e) => handleField('fornecedor', e.target.value)}
-                        placeholder="Ex: Posto Shell BR-101"
-                        className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#557bbb] focus:ring-1 focus:ring-[#557bbb]"
+                        placeholder="Ex.: Posto Shell BR-101"
+                        autoComplete="off"
+                        className={patio.entrada}
                     />
-                </div>
+                </Campo>
 
-                {/* Combustível */}
-                <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">
-                        Combustível <span className="text-red-500">*</span>
-                    </label>
-                    <select
-                        value={form.combustivel}
-                        onChange={(e) => handleField('combustivel', e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm bg-white focus:outline-none focus:border-[#557bbb] focus:ring-1 focus:ring-[#557bbb]"
-                    >
-                        {COMBUSTIVEIS.map((c) => <option key={c}>{c}</option>)}
-                    </select>
-                </div>
+                <Opcoes
+                    rotulo="Combustível"
+                    obrigatorio
+                    opcoes={COMBUSTIVEIS}
+                    valor={form.combustivel}
+                    onChange={(c) => handleField('combustivel', c)}
+                />
 
-                {/* Quantidade + Valor por litro */}
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-3">
                     <DecimalInput
-                        label="Quantidade"
+                        variant="patio"
+                        label="Litros"
                         required
                         value={form.quantidade}
                         onChange={(v) => handleField('quantidade', v)}
@@ -330,7 +287,8 @@ export default function AbastecimentoCreate({ veiculoId }) {
                         placeholder="0,0"
                     />
                     <MoneyInput
-                        label="Valor por Litro"
+                        variant="patio"
+                        label="Preço do litro"
                         required
                         value={form.valor_do_litro}
                         onChange={(v) => handleField('valor_do_litro', v)}
@@ -339,100 +297,72 @@ export default function AbastecimentoCreate({ veiculoId }) {
                 </div>
 
                 {/* Valor total (calculado automaticamente) */}
-                <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">
-                        Valor Total <span className="text-[10px] text-gray-400">(automático)</span>
-                    </label>
-                    <input
-                        type="text"
-                        readOnly
-                        value={form.valor_total || 'R$ 0,00'}
-                        className="w-full px-3 py-2.5 rounded-lg border-2 border-emerald-300 bg-emerald-50 text-emerald-800 font-bold text-base text-center cursor-not-allowed"
-                    />
+                <div className="flex items-center justify-between gap-3 bg-patio-painel rounded-md px-4 py-3" aria-live="polite">
+                    <div>
+                        <p className="text-[13px] font-bold uppercase tracking-wide text-[#45453F]">Total</p>
+                        <p className="text-[12px] text-patio-cinza">litros × preço do litro</p>
+                    </div>
+                    <p className="font-patio-cond text-[32px] font-bold leading-none">{form.valor_total || 'R$ 0,00'}</p>
                 </div>
 
                 {/* Foto do comprovante */}
                 <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">
-                        Foto do comprovante
-                    </label>
-
+                    <p className={patio.rotulo}>Foto do comprovante</p>
                     {form.arquivo_app?.dataUrl ? (
-                        <div className="relative">
+                        <div className="space-y-2">
                             <img
                                 src={form.arquivo_app.dataUrl}
                                 alt="Comprovante"
-                                className="w-full h-48 object-cover rounded-lg border border-gray-200"
+                                className="w-full h-48 object-cover rounded-md border-2 border-patio-ink"
                             />
-                            <button
-                                type="button"
-                                onClick={handleRemovePhoto}
-                                className="absolute top-2 right-2 w-8 h-8 flex items-center justify-center rounded-full bg-red-600 text-white shadow-lg active:scale-95"
-                                aria-label="Remover foto"
-                            >
-                                <i className="fa-solid fa-trash text-xs" />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setCameraOpen(true)}
-                                className="absolute bottom-2 right-2 w-10 h-10 flex items-center justify-center rounded-full bg-[#557bbb] text-white shadow-lg active:scale-95"
-                                aria-label="Refazer foto"
-                            >
-                                <i className="fa-solid fa-camera-rotate" />
-                            </button>
+                            <div className="grid grid-cols-2 gap-2">
+                                <button type="button" onClick={() => setCameraOpen(true)} className={patio.botaoSecundario}>
+                                    <i className="fa-solid fa-camera-rotate" aria-hidden="true" /> Tirar outra
+                                </button>
+                                <button type="button" onClick={handleRemovePhoto} className={patio.botaoPerigo}>
+                                    <i className="fa-solid fa-trash" aria-hidden="true" /> Remover
+                                </button>
+                            </div>
                         </div>
                     ) : (
                         <button
                             type="button"
                             onClick={() => setCameraOpen(true)}
-                            className="w-full py-3 border-2 border-dashed border-[#e67e22] text-[#e67e22] rounded-lg font-semibold text-sm hover:bg-orange-50 transition-colors flex items-center justify-center gap-2"
+                            className="w-full h-20 border-2 border-dashed border-patio-ink rounded-md bg-white flex items-center justify-center gap-3 font-patio-cond text-[20px] font-bold uppercase active:bg-patio-painel"
                         >
-                            <i className="fa-solid fa-camera text-lg" />
-                            Tirar Foto do Comprovante
+                            <i className="fa-solid fa-camera text-[26px]" aria-hidden="true" />
+                            Tirar foto do comprovante
                         </button>
                     )}
                 </div>
 
-                {/* Observação */}
-                <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">Observação</label>
+                <Campo rotulo="Observação" htmlFor="abastecimento-observacao">
                     <textarea
+                        id="abastecimento-observacao"
                         rows={3}
                         value={form.observacao}
                         onChange={(e) => handleField('observacao', e.target.value)}
-                        placeholder="Observações adicionais (opcional)"
-                        className="w-full px-3 py-2.5 rounded-lg border border-gray-200 text-sm focus:outline-none focus:border-[#557bbb] focus:ring-1 focus:ring-[#557bbb] resize-none"
+                        placeholder="Opcional"
+                        className={patio.textoLongo}
                     />
-                </div>
+                </Campo>
 
-                {/* Botões */}
-                <div className="flex gap-2 pt-2">
-                    <button
-                        type="button"
-                        onClick={() => router.visit(`/mobile/veiculos/${id}/abastecimentos`)}
-                        className="flex-1 py-2.5 bg-gray-100 text-gray-700 rounded-lg font-medium text-sm"
-                    >
-                        Cancelar
-                    </button>
-                    <button
-                        type="button"
-                        onClick={handleSave}
-                        disabled={saving}
-                        className="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-sm disabled:opacity-60"
-                    >
-                        {saving ? (
-                            <><i className="fa-solid fa-spinner fa-spin mr-1" /> Salvando…</>
-                        ) : (
-                            <><i className="fa-solid fa-save mr-1" /> Salvar localmente</>
-                        )}
-                    </button>
-                </div>
-
-                <p className="text-[11px] text-gray-400 text-center pt-1">
-                    <i className="fa-solid fa-circle-info mr-1" />
-                    Os dados são salvos no celular. Toque em "Sincronizar" no menu para enviar ao servidor.
+                <p className="text-[13px] text-patio-cinza">
+                    <i className="fa-solid fa-mobile-screen mr-1" aria-hidden="true" />
+                    Fica salvo no celular e vai para o servidor quando você sincronizar.
                 </p>
             </div>
+
+            <RodapeDeAcoes erro={error}>
+                <button type="button" onClick={() => router.visit(voltar)} className={`${patio.botaoSecundario} flex-1`}>
+                    Cancelar
+                </button>
+                <button type="button" onClick={handleSave} disabled={saving} className={`${patio.botaoPrincipal} flex-[2]`}>
+                    {saving
+                        ? <><i className="fa-solid fa-spinner fa-spin" aria-hidden="true" /> Salvando…</>
+                        : <><i className="fa-solid fa-check" aria-hidden="true" /> Salvar</>}
+                </button>
+            </RodapeDeAcoes>
 
             {/* Camera modal */}
             <CameraCapture

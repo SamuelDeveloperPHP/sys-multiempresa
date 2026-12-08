@@ -16,6 +16,7 @@ import { Link } from '@inertiajs/react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import useOnlineStatus from '@/offline/hooks/useOnlineStatus';
 import db from '@/offline/db';
+import { patio } from '@/Components/Mobile/Patio';
 
 export default function GlobalRecentList({
     title,
@@ -25,6 +26,8 @@ export default function GlobalRecentList({
     detailHrefBuilder, // (item, veiculo) => '/mobile/veiculos/{id}/{tipo}/{itemId}'
     renderSummary,     // (item) => JSX dentro do card
     emptyLabel = 'Nenhum registro ainda.',
+    variant = 'padrao', // 'patio': visual novo (só abastecimentos por enquanto)
+    renderItem = null, // (item, veiculo, href) => JSX da linha inteira, no lugar do card padrão
 }) {
     const { online } = useOnlineStatus();
     const [syncing, setSyncing] = useState(false);
@@ -76,6 +79,61 @@ export default function GlobalRecentList({
             return prefixo.includes(q) || placa.includes(q);
         });
     }, [items, query, veiculosMap]);
+
+    if (variant === 'patio') {
+        return (
+            <div className="p-4 space-y-3">
+                <div className={`${patio.cartao} p-3 space-y-3`}>
+                    <div className="flex items-center gap-3">
+                        <span className="w-11 h-11 flex items-center justify-center rounded-md bg-patio-ink text-patio-amarelo flex-shrink-0">
+                            <i className={`fa-solid ${icon} text-lg`} aria-hidden="true" />
+                        </span>
+                        <div className="flex-1 min-w-0">
+                            <h1 className={patio.titulo}>{title}</h1>
+                            <p className="text-[13px] text-patio-cinza mt-1">{items?.length ?? 0} no aparelho</p>
+                        </div>
+                        {online && (
+                            <button type="button" onClick={syncNow} disabled={syncing} className={`${patio.botaoSecundario} h-11 text-[16px] px-3`}>
+                                <i className={`fa-solid fa-rotate ${syncing ? 'fa-spin' : ''}`} aria-hidden="true" /> Atualizar
+                            </button>
+                        )}
+                    </div>
+                    <div className="relative">
+                        <i className="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-patio-cinza" aria-hidden="true" />
+                        <input
+                            type="search"
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            placeholder="Placa ou prefixo"
+                            aria-label="Filtrar pela placa ou prefixo"
+                            className={`${patio.entrada} pl-11 text-[18px] uppercase placeholder:normal-case`}
+                            autoCapitalize="characters"
+                        />
+                    </div>
+                </div>
+
+                {loading ? (
+                    <div className="text-center py-12 text-patio-cinza">
+                        <i className="fa-solid fa-spinner fa-spin text-3xl" aria-hidden="true" />
+                    </div>
+                ) : filtered.length === 0 ? (
+                    <div className="text-center py-12 text-patio-cinza space-y-2">
+                        <i className={`fa-solid ${icon} text-4xl`} aria-hidden="true" />
+                        <p className="text-[16px]">{query ? `Nada encontrado para "${query}".` : emptyLabel}</p>
+                    </div>
+                ) : (
+                    <ul className="space-y-2.5">
+                        {filtered.map(it => {
+                            const veiculoId = it.veiculo_id ?? it.id_veiculo;
+                            const v = veiculosMap[veiculoId];
+                            const href = detailHrefBuilder(it, v);
+                            return <li key={it.id || it._local_id}>{renderItem ? renderItem(it, v, href) : null}</li>;
+                        })}
+                    </ul>
+                )}
+            </div>
+        );
+    }
 
     return (
         <div className="p-3 space-y-3">

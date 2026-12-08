@@ -14,7 +14,7 @@
 import { useState } from 'react';
 import { confirmDialog, alertDialog } from '@/utils/dialogs';
 
-export default function ClearCacheButton({ clearFn, onCleared }) {
+export default function ClearCacheButton({ clearFn, onCleared, className = null }) {
     const [clearing, setClearing] = useState(false);
 
     const handleClear = async () => {
@@ -49,9 +49,10 @@ export default function ClearCacheButton({ clearFn, onCleared }) {
                 type="button"
                 onClick={handleClear}
                 disabled={clearing}
-                className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-red-50 text-red-600 border border-red-300 active:bg-red-100 disabled:opacity-50"
+                // className substitui o estilo padrão (telas no visual Pátio).
+                className={className || 'px-3 py-1.5 rounded-lg text-sm font-semibold bg-red-50 text-red-600 border border-red-300 active:bg-red-100 disabled:opacity-50'}
             >
-                <i className="fa-solid fa-broom mr-1" /> Limpar cache
+                <i className="fa-solid fa-broom mr-1" aria-hidden="true" /> Limpar cache
             </button>
 
             {/* Overlay bloqueante durante a limpeza */}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { indicadoresCombustivel, trechoDoAbastecimento, formatarCo2, formatarConsumo } from '../../resources/js/offline/indicadoresCombustivel.js';
+import { indicadoresCombustivel, trechoDoAbastecimento, conferirLeitura, formatarCo2, formatarConsumo } from '../../resources/js/offline/indicadoresCombustivel.js';
 
 const sincronizado = (dados) => ({ _sync_status: 'synced', co2_status: 'calculado', ...dados });
 
@@ -62,6 +62,22 @@ test('Arla 32 e excluídos ficam fora; pendentes e sem fator são contados à pa
     assert.equal(r.comCo2, 0);
     assert.equal(r.co2Fossil, 0);
     assert.equal(r.kmPorLitro, null);
+});
+
+test('conferência da leitura no formulário avisa consumo impossível', () => {
+    assert.equal(conferirLeitura({ anterior: 0, atual: 1500, litros: 50 }), null, 'Sem leitura anterior não há trecho.');
+    assert.equal(conferirLeitura({ anterior: 1000, atual: 900, litros: 50 }), null);
+    assert.deepEqual(conferirLeitura({ anterior: 41580, atual: 42180 }), { trecho: 600, consumo: null, plausivel: true });
+    const certo = conferirLeitura({ anterior: 41580, atual: 42180, litros: 92 });
+    assert.equal(certo.plausivel, true);
+    assert.ok(Math.abs(certo.consumo - 600 / 92) < 1e-12);
+    // Um dígito a mais no KM: 6.000 km com 92 L.
+    assert.equal(conferirLeitura({ anterior: 41580, atual: 47580, litros: 92 }).plausivel, false);
+    // Máquina: 140 L em 11 h = 12,7 L/h; em 0,1 h seriam 1.400 L/h.
+    assert.equal(conferirLeitura({ unidade: 'hr', anterior: 1502, atual: 1513, litros: 140 }).plausivel, true);
+    assert.equal(conferirLeitura({ unidade: 'hr', anterior: 15020, atual: 15021, litros: 600 }).plausivel, false);
+    // Arla não é consumo de combustível: só o trecho.
+    assert.deepEqual(conferirLeitura({ anterior: 100, atual: 50000, litros: 20, combustivel: 'Arla 32' }), { trecho: 49900, consumo: null, plausivel: true });
 });
 
 test('formatos em português', () => {
