@@ -153,4 +153,113 @@ class DiarioBordoApiTest extends MobileTestCase
         Storage::disk('local')->assertExists('empresas/' . $c['company']->id . '/' . 'uploads/aplicativo/diario_bordo/' . $rec->arquivo_fechamento_app);
         $this->assertStringStartsWith('priv-', (string) $rec->arquivo_fechamento_app);
     }
+
+    /**
+     * Abrir E fechar sem internet: o syncQueue.localUpdate funde o fechamento
+     * no CREATE da fila, e o diário chega ao servidor já FECHADO num único POST.
+     * Antes, StoreDiarioBordoRequest descartava os campos do encerramento e o
+     * registro nascia FECHADO sem horário final, tempo, observação e foto.
+     */
+    public function test_create_offline_ja_fechado_persiste_dados_do_encerramento(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+        $c = $this->cenarioBase();
+        $inicio = now()->subHours(8);
+
+        $resp = $this->comContexto($c['user'], $c['company'])
+            ->postJson('/api/mobile/diario-bordo', [
+                // Payload do Create.jsx…
+                'client_uuid'          => 'local_' . fake()->uuid(),
+                'veiculo_id'           => $c['veiculo']->id,
+                'data'                 => $inicio->toIso8601String(),
+                'horario_inicial'      => $inicio->toIso8601String(),
+                'descricao_atividade'  => 'Turno inteiro sem sinal',
+                'km_inicial'           => 12000,
+                'arquivo_app_data_url' => self::PNG_1X1,
+                // …com o do Close.jsx fundido por cima
+                'ciclo_status'                => 'FECHADO',
+                'horario_final'               => now()->toIso8601String(),
+                'horas_trabalhadas_minutos'   => 480,
+                'km_final'                    => 12180,
+                'observacao_fechamento'       => 'Fechado ainda offline',
+                'arquivo_fechamento_data_url' => self::PNG_1X1,
+            ]);
+
+        $resp->assertStatus(201)
+            ->assertJsonPath('data.ciclo_status', 'FECHADO')
+            ->assertJsonPath('data.horas_trabalhadas_minutos', 480)
+            ->assertJsonPath('data.observacao_fechamento', 'Fechado ainda offline');
+
+        $rec = VeiculoDiarioBordo::withoutGlobalScopes()->firstOrFail();
+        $this->assertSame('FECHADO', $rec->ciclo_status);
+        $this->assertNotNull($rec->horario_final, 'horario_final deve ser persistido');
+        $this->assertSame(480, (int) $rec->horas_trabalhadas_minutos);
+        $this->assertSame('Fechado ainda offline', $rec->descricao_encerramento);
+        $this->assertSame(12180.0, (float) $rec->km_atual);
+
+        // As duas fotos, cada uma na sua coluna
+        $pasta = 'empresas/' . $c['company']->id . '/uploads/aplicativo/diario_bordo/';
+        $this->assertNotNull($rec->arquivo_app);
+        $this->assertNotNull($rec->arquivo_fechamento_app, 'foto do fechamento deve ser persistida');
+        $this->assertNotSame($rec->arquivo_app, $rec->arquivo_fechamento_app);
+        $this->assertStringContainsString('/evidencias-frota/diario_bordo/', (string) $rec->arquivo_fechamento_servidor);
+        Storage::disk('local')->assertExists($pasta . $rec->arquivo_app);
+        Storage::disk('local')->assertExists($pasta . $rec->arquivo_fechamento_app);
+    }
+
+    public function test_create_ja_fechado_nao_esbarra_em_ciclo_aberto_de_outro_veiculo(): void
+    {
+        // Um diário que nasce FECHADO não abre ciclo; não pode ser barrado pela
+        // regra "1 ciclo aberto por motorista" (o ciclo aberto em outro veículo
+        // continua sendo o único).
+        $c = $this->cenarioBase();
+        $veiculoB = $this->criarVeiculo($c['company'], 'VT-02');
+        VeiculoDiarioBordo::forceCreate([
+            'company_id'    => $c['company']->id,
+            'id_veiculo'    => $veiculoB->id,
+            'id_user'       => $c['user']->id,
+            'ciclo_status'  => 'ABERTO',
+            'data_cadastro' => now()->subDay(),
+            'descricao_atividade' => 'Ciclo aberto no outro veículo',
+        ]);
+
+        $this->comContexto($c['user'], $c['company'])
+            ->postJson('/api/mobile/diario-bordo', [
+                'veiculo_id'          => $c['veiculo']->id,
+                'data'                => now()->subHours(2)->toIso8601String(),
+                'descricao_atividade' => 'Turno curto, aberto e fechado offline',
+                'ciclo_status'        => 'FECHADO',
+                'horario_final'       => now()->toIso8601String(),
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.ciclo_status', 'FECHADO');
+
+        // Já um create ABERTO nesse cenário continua barrado
+        $this->comContexto($c['user'], $c['company'])
+            ->postJson('/api/mobile/diario-bordo', [
+                'veiculo_id'          => $c['veiculo']->id,
+                'data'                => now()->toIso8601String(),
+                'descricao_atividade' => 'Tentativa de segundo ciclo',
+                'ciclo_status'        => 'ABERTO',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.ciclo_aberto.id_veiculo', $veiculoB->id);
+    }
+
+    public function test_create_com_horario_final_sem_ciclo_status_nasce_fechado(): void
+    {
+        // Mesmo critério implícito do update: horário final informado = encerrado.
+        $c = $this->cenarioBase();
+
+        $this->comContexto($c['user'], $c['company'])
+            ->postJson('/api/mobile/diario-bordo', [
+                'veiculo_id'          => $c['veiculo']->id,
+                'data'                => now()->subHours(3)->toIso8601String(),
+                'descricao_atividade' => 'Cliente antigo sem ciclo_status',
+                'horario_final'       => now()->toIso8601String(),
+            ])
+            ->assertStatus(201)
+            ->assertJsonPath('data.ciclo_status', 'FECHADO');
+    }
 }

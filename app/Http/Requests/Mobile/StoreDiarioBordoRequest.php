@@ -45,6 +45,18 @@ class StoreDiarioBordoRequest extends FormRequest
                 'nullable', 'string', 'max:' . StoreChecklistServicoRequest::FOTO_MAX_CHARS,
                 'regex:/^data:image\/(jpeg|jpg|png|webp);base64,/',
             ],
+            // ===== Campos do ENCERRAMENTO (Close.jsx) já no create =====
+            // Diário aberto E fechado sem internet: o syncQueue.localUpdate funde
+            // o fechamento no CREATE da fila e o registro chega aqui já FECHADO.
+            // Mesmas regras do UpdateDiarioBordoRequest — sem elas, validated()
+            // descartava horário final, tempo, observação e foto do fechamento.
+            'horario_final'             => ['nullable', 'date'],
+            'horas_trabalhadas_minutos' => ['nullable', 'integer', 'min:0', 'max:14400'],
+            'observacao_fechamento'     => ['nullable', 'string', 'max:2000'],
+            'arquivo_fechamento_data_url' => [
+                'nullable', 'string', 'max:' . StoreChecklistServicoRequest::FOTO_MAX_CHARS,
+                'regex:/^data:image\/(jpeg|jpg|png|webp);base64,/',
+            ],
         ];
     }
 
@@ -60,6 +72,8 @@ class StoreDiarioBordoRequest extends FormRequest
             '*.exists'      => 'O veículo informado não pertence à sua empresa.',
             'arquivo_app_data_url.regex' => 'Foto em formato inválido (esperado data URL de imagem).',
             'arquivo_app_data_url.max'   => 'Foto excede o tamanho máximo permitido.',
+            'arquivo_fechamento_data_url.regex' => 'Foto em formato inválido (esperado data URL de imagem).',
+            'arquivo_fechamento_data_url.max'   => 'Foto excede o tamanho máximo permitido.',
         ];
     }
 }

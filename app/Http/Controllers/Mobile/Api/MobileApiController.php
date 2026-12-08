@@ -522,14 +522,21 @@ class MobileApiController extends Controller
         }
 
         $user = Auth::user();
-        // Abrir diário = abrir ciclo (default ABERTO). Valida regra "1 ciclo por motorista".
-        if ($ciclo->ehAbertura($request->input('ciclo_status'))) {
+        // Status do ciclo: explícito (ciclo_status) ou implícito — com horário
+        // final o diário já chega encerrado (aberto E fechado offline, ver
+        // syncQueue.localUpdate). Sem nenhum dos dois: ABERTO (legado).
+        $cicloStatus = $request->filled('ciclo_status')
+            ? strtoupper((string) $request->input('ciclo_status'))
+            : ($request->filled('horario_final') ? CicloAbertoService::STATUS_FECHADO : CicloAbertoService::STATUS_ABERTO);
+        // Abrir diário = abrir ciclo. Valida regra "1 ciclo por motorista"; um
+        // diário que já nasce FECHADO não deixa ciclo aberto e não passa por ela.
+        if ($ciclo->ehAbertura($cicloStatus)) {
             $ciclo->assertPodeAbrir((int) $user->id, $veiculoId, $user->email);
         }
 
         $payload = $this->normalizeDiario($request->validated());
         $payload['company_id'] = $this->companyId();
-        $payload['ciclo_status'] = strtoupper($request->input('ciclo_status', CicloAbertoService::STATUS_ABERTO));
+        $payload['ciclo_status'] = $cicloStatus;
         // AUTORITATIVO: o responsável é quem abriu o diário (usuário autenticado).
         // Qualquer 'responsavel' vindo do cliente é ignorado — o app exibe o
         // campo somente-leitura; ajustes são prerrogativa do admin (painel web).
@@ -542,6 +549,12 @@ class MobileApiController extends Controller
         if ($foto) {
             $payload['arquivo_app'] = $foto['nome'];
             $payload['arquivo_servidor'] = $foto['url'];
+        }
+        // Foto do FECHAMENTO, quando o diário já chega encerrado — coluna própria
+        $fotoFech = $this->salvarFotoBase64($request->validated()['arquivo_fechamento_data_url'] ?? null, 'diario_bordo');
+        if ($fotoFech) {
+            $payload['arquivo_fechamento_app'] = $fotoFech['nome'];
+            $payload['arquivo_fechamento_servidor'] = $fotoFech['url'];
         }
         [$rec, $jaExistia] = $this->createComClientUuid(VeiculoDiarioBordo::class, $payload);
 
