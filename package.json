@@ -19,6 +19,8 @@
         "vite": "^7.0.7"
     },
     "dependencies": {
+        "@fontsource/barlow": "^5.3.1",
+        "@fontsource/barlow-condensed": "^5.3.1",
         "@fortawesome/fontawesome-free": "^7.2.0",
         "@headlessui/react": "^2.2.10",
         "@imgly/background-removal": "^1.7.0",

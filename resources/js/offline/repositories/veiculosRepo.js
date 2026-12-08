@@ -11,6 +11,7 @@
 import db, { setLastSync } from '../db';
 import apiClient from '../api/client';
 import ENDPOINTS from '../api/endpoints';
+import { chaveDeBusca } from '@/Components/Mobile/lerPlacaOuPrefixo';
 
 const PAGE_SIZE = 20;
 
@@ -79,12 +80,15 @@ export async function list({ query = '', page = 0 } = {}) {
     let coll = db.veiculos.orderBy('prefixo');
 
     if (q) {
+        // Placa e prefixo comparam só letras e números: "ABC1234" acha "ABC-1234".
+        const chave = chaveDeBusca(q);
         coll = db.veiculos.filter(v => {
             const prefixo = String(v.prefixo || '').toUpperCase();
             const placa = String(v.placa || '').toUpperCase();
             const marca = String(v.marca || '').toUpperCase();
             const modelo = String(v.modelo || '').toUpperCase();
-            return prefixo.includes(q) || placa.includes(q) || marca.includes(q) || modelo.includes(q);
+            return prefixo.includes(q) || placa.includes(q) || marca.includes(q) || modelo.includes(q)
+                || (chave !== '' && (chaveDeBusca(prefixo).includes(chave) || chaveDeBusca(placa).includes(chave)));
         });
     }
 
@@ -123,7 +127,8 @@ export function processarPreventivas(veiculo, preventivasItens = [], servicosPre
 
     const formatarData = (isoDate) => {
         if (!isoDate || isoDate === '0000-00-00' || isoDate === '0000-00-00 00:00:00') return '--';
-        const [y, m, d] = isoDate.split(' ')[0].split('-');
+        // Vem "2026-09-01 00:00:00" ou "2026-09-01T00:00:00.000000Z" (cast de data do Laravel).
+        const [y, m, d] = String(isoDate).split(/[ T]/)[0].split('-');
         if (!y || !m || !d) return '--';
         return `${d}/${m}/${y}`;
     };

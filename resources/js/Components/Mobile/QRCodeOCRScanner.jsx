@@ -21,6 +21,7 @@
 
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { Html5Qrcode } from 'html5-qrcode';
+import { extrairPlacaOuPrefixo, PREFIXO_PADRAO } from './lerPlacaOuPrefixo';
 
 // Lazy import pra não inflar o bundle inicial. tesseract.js só carrega ao primeiro OCR.
 const loadTesseract = () => import('tesseract.js');
@@ -34,25 +35,18 @@ const STATUS = {
     ERROR: 'error',
 };
 
-const DEFAULT_PREFIX_REGEX = /[A-Z]{2,3}\s*-?\s*\d{3}/i;
 const OCR_INTERVAL_MS = 1500;
 const SCANNER_ID = 'ocr-scanner-region';
 
-// Mira: faixa central onde o motorista alinha o prefixo. O recorte do OCR usa
+// Mira: faixa central onde o motorista alinha a placa ou o prefixo. O recorte do OCR usa
 // EXATAMENTE estas proporções (o que está na moldura é o que é lido).
 const RETICLE = { wPct: 0.72, hPct: 0.20 };
-
-// Confusões clássicas de OCR na parte NUMÉRICA do prefixo.
-const DIGIT_FIX = {
-    O: '0', Q: '0', D: '0', I: '1', L: '1', '|': '1',
-    Z: '2', S: '5', G: '6', T: '7', B: '8',
-};
 
 export default function QRCodeOCRScanner({
     isOpen,
     onClose,
     onResult,
-    prefixRegex = DEFAULT_PREFIX_REGEX,
+    prefixRegex = PREFIXO_PADRAO,
     maxLength = 7,
 }) {
     const [status, setStatus] = useState(STATUS.IDLE);
@@ -66,35 +60,12 @@ export default function QRCodeOCRScanner({
     const videoElRef = useRef(null);
 
     // -------------------------------------------------------------------------
-    // Extrai prefixo formatado (LL-NNN ou LLL-NNN), tolerante a erros de OCR.
+    // Placa (antiga ou Mercosul) ou prefixo, tolerante a erros de OCR.
     // -------------------------------------------------------------------------
-    const extractPrefix = useCallback((rawText) => {
-        if (!rawText) return null;
-        const up = String(rawText).toUpperCase().replace(/[–—]/g, '-');
-
-        let letras = null;
-        let num = null;
-
-        // 1) tentativa ESTRITA (regex configurável)
-        const strict = up.match(prefixRegex);
-        if (strict) {
-            const clean = strict[0].replace(/\s+/g, '').replace('-', '');
-            letras = clean.replace(/[0-9]/g, '');
-            num = clean.replace(/[^0-9]/g, '');
-        } else {
-            // 2) TOLERANTE: 2-3 letras + separador + 3 chars alfanum → corrige dígitos
-            const loose = up.match(/([A-Z]{2,3})\s*-?\s*([A-Z0-9]{3})/);
-            if (!loose) return null;
-            letras = loose[1];
-            num = loose[2].split('').map((c) => DIGIT_FIX[c] ?? c).join('');
-        }
-
-        if (!/^[A-Z]{2,3}$/.test(letras) || !/^\d{3}$/.test(num)) return null;
-
-        let prefixo = `${letras}-${num}`;
-        if (prefixo.length > maxLength) prefixo = prefixo.substring(0, maxLength);
-        return prefixo;
-    }, [prefixRegex, maxLength]);
+    const extractPrefix = useCallback(
+        (rawText) => extrairPlacaOuPrefixo(rawText, { prefixRegex, maxLength }),
+        [prefixRegex, maxLength],
+    );
 
     // -------------------------------------------------------------------------
     // Abre a câmera (via html5-qrcode). O stream é só fonte de vídeo p/ o OCR —
@@ -296,9 +267,9 @@ export default function QRCodeOCRScanner({
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 bg-black/80 backdrop-blur text-white">
                 <div>
-                    <h2 className="text-base font-semibold">Ler prefixo</h2>
+                    <h2 className="text-base font-semibold">Ler placa</h2>
                     <p className="text-xs text-gray-300">
-                        Centralize o prefixo na moldura (ex: AC-001)
+                        Centralize a placa ou o prefixo na moldura (ex: ABC1D23 ou AC-001)
                     </p>
                 </div>
                 <button
@@ -370,7 +341,7 @@ export default function QRCodeOCRScanner({
                         {!ocrLoading && !ocrText && (
                             <p className="text-gray-400">
                                 <i className="fa-solid fa-magnifying-glass mr-1" />
-                                Procurando prefixo…
+                                Procurando placa…
                             </p>
                         )}
                     </div>

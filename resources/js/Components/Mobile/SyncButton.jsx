@@ -127,7 +127,8 @@ export default function SyncButton({ compact = false }) {
                     hasPending ? `${pendingCount} item(ns) pendente(s)` :
                     'Tudo sincronizado'
                 }
-                className={`relative p-3 rounded-full transition-colors ${buttonColor}`}
+                aria-label="Sincronizar"
+                className={`relative w-11 h-11 flex items-center justify-center rounded-md transition-colors ${buttonColor}`}
             >
                 {/* Spinner animado enquanto envia (feedback claro de progresso) */}
                 <i className={`fa-solid ${syncing ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-up'} text-lg`} />

@@ -36,7 +36,7 @@ abstract class MobileTestCase extends TestCase
             'veiculo_checklist', 'veiculo_checklist_itens',
             'veiculo_checklist_itens_realizados', 'veiculo_checklist_itens_servicos', 'veiculos_diario_bordo',
             'veiculo_abastecimentos', 'veiculos_locacaos',
-            'audit_logs', 'modules', 'module_permissions',
+            'audit_logs', 'modules', 'module_permissions', 'combustiveis',
         ] as $tabela) {
             Schema::dropIfExists($tabela);
         }
@@ -265,6 +265,23 @@ abstract class MobileTestCase extends TestCase
             $t->integer('sync_attempts')->nullable();
             $t->dateTime('synced_at')->nullable();
             $t->string('client_uuid', 64)->nullable()->unique();
+            $t->timestamps();
+            $t->softDeletes();
+        });
+
+        // Catálogo de combustíveis: a API de abastecimentos calcula o CO₂ de
+        // cada registro. Vazio, os abastecimentos saem com co2_status "sem_fator".
+        Schema::create('combustiveis', function (Blueprint $t) {
+            $t->id();
+            $t->string('nome', 60)->unique();
+            $t->decimal('fator_fossil', 8, 4)->default(0);
+            $t->decimal('fator_biogenico', 8, 4)->default(0);
+            $t->decimal('perc_biogenico', 6, 4)->default(0);
+            $t->string('perfil_emissao', 30)->nullable();
+            $t->string('fonte_fatores', 500)->nullable();
+            $t->string('referencia_fatores', 191)->nullable();
+            $t->boolean('ativo')->default(true);
+            $t->unsignedInteger('ordem')->default(0);
             $t->timestamps();
             $t->softDeletes();
         });

@@ -10,6 +10,15 @@ return [
         'https://www.gov.br/anp/pt-br/canais_atendimento/imprensa/noticias-comunicados/revendedores-de-combustiveis-anp-divulga-orientacoes-devido-a-chegada-do-e30-e-b15',
         'https://www.gov.br/anp/pt-br/canais_atendimento/imprensa/noticias-comunicados/e32-gasolina-com-32-de-etanol-passa-a-valer-temporariamente-a-partir-de-amanha-1-8',
     ],
+    // O app de campo grava o NOME escolhido numa lista fechada
+    // (Pages/Mobile/Veiculos/Abastecimento/Create.jsx). Só esses nomes exatos
+    // são traduzidos para o catálogo; texto livre continua sem fator.
+    'nomes_do_app' => [
+        'gasolina' => 'Gasolina comum',
+        'etanol' => 'Etanol hidratado',
+    ],
+    // Não é combustível: fica fora do consumo e do CO₂ de combustão.
+    'nao_combustiveis' => ['arla 32'],
     'perfis' => [
         'diesel' => ['label' => 'Diesel rodoviário — mistura ANP', 'periodos' => [
             ['inicio' => '2023-04-01', 'fim' => '2024-02-29', 'fracao' => .12],
