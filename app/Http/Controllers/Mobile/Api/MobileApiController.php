@@ -206,7 +206,7 @@ class MobileApiController extends Controller
     {
         $companyId = $this->companyId();
         $query = Veiculo::query()
-            ->select(['id', 'company_id', 'obra_id', 'prefixo', 'placa', 'marca', 'modelo',
+            ->select(['id', 'company_id', 'obra_id', 'prefixo', 'placa', 'marca', 'modelo', 'modelo_3d_id',
                 'imagem', 'tipo', 'tipo_km', 'tipo_hr',
                 'quilometragem_inicial', 'horimetro_inicial'])
             ->orderBy('prefixo');

@@ -18,10 +18,13 @@ import { syncAllRecent as pullDiario } from './repositories/diarioBordoRepo';
 import { syncChecklists, syncAllRecentServicos } from './repositories/checklistsRepo';
 import { syncAllRecent as pullLocacoes } from './repositories/locacoesRepo';
 import { downloadRomaneios } from './repositories/romaneiosRepo';
+import { baixarModelosDosVeiculos } from './repositories/defeitos3dRepo';
 
 export async function refreshAll(onProgress = null) {
     const etapas = [
         ['Veículos', pullVeiculos],
+        // Modelos 3D dos veículos (só quem registra defeito 3D): para tocar a peça sem rede.
+        ['Modelos 3D', baixarModelosDosVeiculos],
         ['Abastecimentos', pullAbastecimentos],
         ['Diário de Bordo', pullDiario],
         ['Checklists', syncChecklists],

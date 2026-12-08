@@ -132,6 +132,7 @@ abstract class MobileTestCase extends TestCase
             $t->string('placa')->nullable();
             $t->string('marca')->nullable();
             $t->string('modelo')->nullable();
+            $t->unsignedBigInteger('modelo_3d_id')->nullable();
             $t->string('imagem')->nullable();
             $t->string('tipo')->nullable();
             $t->integer('tipo_km')->nullable();

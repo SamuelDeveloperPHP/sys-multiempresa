@@ -20,6 +20,7 @@ const TABLE_LABELS = {
     diario_bordo: 'Diário de Bordo',
     checklist_servicos: 'Checklist',
     checklist_execucoes: 'Checklist',
+    defeitos_3d: 'Defeito 3D',
 };
 
 export default function SyncButton({ compact = false }) {

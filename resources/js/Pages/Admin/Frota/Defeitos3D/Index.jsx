@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import SearchableSelect from '@/Components/SearchableSelect';
 import Visualizador3D from '@/Components/Frota/Visualizador3D';
+import { atualizarAvisosDefeitos3D } from '@/Components/Avisos/useAvisosDefeitos3D';
 import { safeLabel } from '@/utils/sanitize';
 
 const STATUS = {
@@ -22,16 +23,23 @@ const mensagemDeErro = (e, padrao) => {
 
 export default function Defeitos3DIndex({ defeitos, filtros = {}, contagem = {}, naoLidos = 0, veiculos = [], modelos = [], tipos = [] }) {
   const [modo, setModo] = useState('ver'); // ver | novo
-  const [selecionadoId, setSelecionadoId] = useState(defeitos.data[0]?.id ?? null);
+  // ?abrir=ID (link do sino de avisos) abre esse defeito; senão, o primeiro da lista.
+  const pedido = defeitos.data.find((d) => d.id === Number(filtros.abrir)) ?? null;
+  const [selecionadoId, setSelecionadoId] = useState(pedido?.id ?? defeitos.data[0]?.id ?? null);
   const [q, setQ] = useState(filtros.q ?? '');
+  // Com o filtro "não lidos", o defeito aberto sai da lista ao ser lido; o detalhe continua na tela.
+  const ultimoAberto = useRef(null);
 
-  const selecionado = defeitos.data.find((d) => d.id === selecionadoId) ?? null;
+  const selecionado = defeitos.data.find((d) => d.id === selecionadoId)
+    ?? (ultimoAberto.current?.id === selecionadoId ? ultimoAberto.current : null);
+  if (selecionado) ultimoAberto.current = selecionado;
   const opcoesVeiculos = useMemo(() => veiculos.map((v) => ({
     value: v.id, label: [v.prefixo, v.placa, v.modelo].filter(Boolean).join(' · '),
   })), [veiculos]);
 
   const filtrar = (extra = {}) => router.get(route('admin.frota.defeitos-3d.index'), {
-    q: q || undefined, status: filtros.status || undefined, veiculo_id: filtros.veiculo_id || undefined, ...extra,
+    q: q || undefined, status: filtros.status || undefined, veiculo_id: filtros.veiculo_id || undefined,
+    nao_lidos: filtros.nao_lidos ? 1 : undefined, ...extra,
   }, { preserveState: true, preserveScroll: true, replace: true });
 
   const primeira = useRef(true);
@@ -43,11 +51,27 @@ export default function Defeitos3DIndex({ defeitos, filtros = {}, contagem = {},
 
   const recarregar = () => router.reload({ only: ['defeitos', 'contagem', 'naoLidos'], preserveScroll: true });
 
+  const marcarLido = (d) => axios.patch(route('admin.frota.defeitos-3d.update', d.id), { lido: true })
+    .then(() => { recarregar(); atualizarAvisosDefeitos3D(); })
+    .catch(() => {});
+
   const abrir = (d) => {
     setModo('ver');
     setSelecionadoId(d.id);
-    if (!d.lido) axios.patch(route('admin.frota.defeitos-3d.update', d.id), { lido: true }).then(recarregar).catch(() => {});
+    if (!d.lido) marcarLido(d);
   };
+
+  // Veio pelo sino: o defeito pedido já abre lido.
+  useEffect(() => {
+    if (pedido && !pedido.lido) marcarLido(pedido);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Defeito novo registrado (pelo celular ou por outra pessoa): a lista se atualiza sozinha.
+  useEffect(() => {
+    const aoChegar = () => recarregar();
+    window.addEventListener('avisos:defeitos3d', aoChegar);
+    return () => window.removeEventListener('avisos:defeitos3d', aoChegar);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const Cartao = ({ label, valor, cls, status }) => (
     <button type="button" onClick={() => filtrar({ status: filtros.status === status ? undefined : status })}
@@ -80,10 +104,11 @@ export default function Defeitos3DIndex({ defeitos, filtros = {}, contagem = {},
           <Cartao label="Abertos" valor={contagem.aberto} cls="bg-red-50 border-red-200" status="aberto" />
           <Cartao label="Em andamento" valor={contagem.em_andamento} cls="bg-amber-50 border-amber-200" status="em_andamento" />
           <Cartao label="Resolvidos" valor={contagem.resolvido} cls="bg-green-50 border-green-200" status="resolvido" />
-          <div className="rounded-lg border p-3 bg-white">
+          <button type="button" onClick={() => filtrar({ nao_lidos: filtros.nao_lidos ? undefined : 1 })}
+            className={`rounded-lg border p-3 text-left transition bg-white ${filtros.nao_lidos ? 'ring-2 ring-rise-500' : ''}`}>
             <p className="text-xs uppercase opacity-70">Não lidos</p>
             <p className="text-2xl font-bold">{naoLidos}</p>
-          </div>
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 mb-4">

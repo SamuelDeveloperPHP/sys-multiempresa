@@ -115,6 +115,16 @@ class HandleInertiaRequests extends Middleware
             }
         }
 
+        // Avisos do sino do painel (o app de campo /mobile não mostra o sino).
+        $avisos = null;
+        if ($user instanceof \App\Models\User && $company && ! $request->is('mobile', 'mobile/*')) {
+            try {
+                $avisos = ['defeitos3d' => \App\Services\Frota\AvisosDefeitos3D::contar($user)];
+            } catch (\Throwable $e) {
+                // Sem a tabela do módulo (migration pendente): o painel abre sem o aviso.
+            }
+        }
+
         $twoFactor = null;
         if ($user instanceof \App\Models\User) {
             $twoFactor = [
@@ -132,6 +142,7 @@ class HandleInertiaRequests extends Middleware
             'menuSections' => $menuSections,
             'biometric_status' => $biometricStatus,
             'two_factor' => $twoFactor,
+            'avisos' => $avisos,
         ];
     }
     private function contextChoices($user, $company): array

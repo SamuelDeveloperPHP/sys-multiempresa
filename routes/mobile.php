@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Mobile\Defeito3DController;
 use App\Http\Controllers\Mobile\PagesController;
 use App\Http\Controllers\Mobile\Api\MobileApiController;
 use App\Http\Middleware\FleetModuleAccess;
@@ -64,6 +65,9 @@ Route::middleware(['auth', 'mobile.access', 'company'])->prefix('mobile')->name(
     // Locações (por veículo)
     Route::get('/veiculos/{id}/locacoes',                  [PagesController::class, 'locacoesIndex'])->name('locacoes.index')->middleware(FleetModuleAccess::class.':frota.locacoes,list');
 
+    // Defeitos 3D (por veículo): tocar a peça no modelo 3D e registrar o defeito
+    Route::get('/veiculos/{id}/defeitos',                  [PagesController::class, 'defeitosCreate'])->whereNumber('id')->name('defeitos.create')->middleware(FleetModuleAccess::class.':frota.defeitos-3d,create');
+
     // ====== LISTAS GLOBAIS (atalhos do drawer/bottom nav) ======
     Route::get('/abastecimentos',  [PagesController::class, 'abastecimentosGlobalIndex'])->name('abastecimentos.global')->middleware(FleetModuleAccess::class.':frota.abastecimentos,list');
     Route::get('/diario-bordo',    [PagesController::class, 'diarioGlobalIndex'])->name('diario.global')->middleware(FleetModuleAccess::class.':frota.diario,list');
@@ -117,6 +121,13 @@ Route::middleware(['auth', 'mobile.access', 'company', 'throttle:120,1'])->prefi
 
     // Locações
     Route::get('/veiculos/{veiculoId}/locacoes',           [MobileApiController::class, 'locacoesByVeiculo'])->middleware(FleetModuleAccess::class.':frota.locacoes,list');
+
+    // Defeitos 3D — modelo e nomes das peças (guardados no aparelho), defeitos do veículo e registro.
+    // O registro deduplica pelo client_uuid: o reenvio da fila offline nunca duplica o defeito.
+    Route::get('/defeitos-3d/modelos/{modelo3d}',          [Defeito3DController::class, 'modelo'])->whereNumber('modelo3d')->middleware(FleetModuleAccess::class.':frota.defeitos-3d,create')->name('defeitos-3d.modelo');
+    Route::get('/defeitos-3d/modelos/{modelo3d}/arquivo',  [Defeito3DController::class, 'arquivo'])->whereNumber('modelo3d')->middleware(FleetModuleAccess::class.':frota.defeitos-3d,create')->name('defeitos-3d.arquivo');
+    Route::get('/veiculos/{veiculoId}/defeitos-3d',        [Defeito3DController::class, 'index'])->whereNumber('veiculoId')->middleware(FleetModuleAccess::class.':frota.defeitos-3d,list')->name('defeitos-3d.index');
+    Route::post('/defeitos-3d',                            [Defeito3DController::class, 'store'])->middleware(FleetModuleAccess::class.':frota.defeitos-3d,create')->name('defeitos-3d.store');
 
     // ====== LISTAS GLOBAIS (cross-veículo) ======
     Route::get('/abastecimentos',     [MobileApiController::class, 'abastecimentosAll'])->middleware(FleetModuleAccess::class.':frota.abastecimentos,list');

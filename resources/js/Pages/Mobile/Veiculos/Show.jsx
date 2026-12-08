@@ -4,14 +4,21 @@
 // (Abastecimento / Diário / Checklist), Dashboard de Preventivas.
 // -----------------------------------------------------------------------------
 
-import { useState, useEffect, useCallback } from 'react';
-import { Link, Head } from '@inertiajs/react';
+import { useState, useEffect, useCallback, useContext } from 'react';
+import { Link, Head, usePage } from '@inertiajs/react';
 import MobileLayout from '@/Layouts/MobileLayout';
 import veiculosRepo from '@/offline/repositories/veiculosRepo';
+import { baixarModelo } from '@/offline/repositories/defeitos3dRepo';
 import useOnlineStatus from '@/offline/hooks/useOnlineStatus';
+import { GrantedModules } from '@/offline/MobileContext';
+import { allows } from '@/offline/modulePermissions';
+import { aquecerPagina } from '@/offline/warmupCache';
 
 export default function VeiculoShow({ veiculoId }) {
     const { online } = useOnlineStatus();
+    const { version } = usePage();
+    const grants = useContext(GrantedModules);
+    const podeApontarDefeito = allows(grants, 'frota.defeitos-3d', 'create');
     const [data, setData] = useState(null);
     const [preventivas, setPreventivas] = useState([]);
     const [medicaoAtual, setMedicaoAtual] = useState(0);
@@ -72,6 +79,15 @@ export default function VeiculoShow({ veiculoId }) {
         })();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [id]);
+
+    // Com rede, já deixa o modelo 3D e a tela de defeitos guardados no celular:
+    // assim o defeito pode ser apontado depois, no pátio ou na estrada, sem sinal.
+    const modelo3dId = data?.veiculo?.modelo_3d_id;
+    useEffect(() => {
+        if (!online || !podeApontarDefeito || !id) return;
+        if (modelo3dId) baixarModelo(modelo3dId).catch(() => {});
+        aquecerPagina(`/mobile/veiculos/${id}/defeitos`, version).catch(() => {});
+    }, [online, podeApontarDefeito, modelo3dId, id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     if (loading) {
         return (
@@ -167,6 +183,22 @@ export default function VeiculoShow({ veiculoId }) {
                         label="Checklist"
                     />
                 </div>
+
+                {podeApontarDefeito && (
+                    <Link
+                        href={`/mobile/veiculos/${v.id}/defeitos`}
+                        className="flex items-center gap-3 bg-white rounded-xl border-l-4 border-red-500 shadow-sm p-3 active:scale-[0.99] transition-transform"
+                    >
+                        <i className="fa-solid fa-cube text-2xl text-red-500 w-8 text-center" />
+                        <span className="flex-1 min-w-0">
+                            <span className="block text-sm font-semibold text-gray-800">Apontar defeito</span>
+                            <span className="block text-[11px] text-gray-500">
+                                {v.modelo_3d_id ? 'Toque na peça com defeito no modelo 3D' : 'Sem modelo 3D: registro só com a descrição'}
+                            </span>
+                        </span>
+                        <i className="fa-solid fa-chevron-right text-gray-300" />
+                    </Link>
+                )}
 
                 {/* Dashboard de Preventivas */}
                 <div className="bg-white rounded-xl shadow-sm p-3">
