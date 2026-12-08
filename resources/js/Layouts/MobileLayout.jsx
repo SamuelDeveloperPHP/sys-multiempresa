@@ -34,9 +34,9 @@ import { warmupMobileCache } from '@/offline/warmupCache';
 import { setAuthMarker } from '@/offline/authMarker';
 import { ensurePersistentStorage } from '@/offline/offlineAuth';
 import { logoutSafely } from '@/offline/logout';
-import RomaneioInboxLink from '@/Components/Mobile/RomaneioInboxLink';
+import AvisoRomaneioPronto from '@/Components/Mobile/AvisoRomaneioPronto';
 
-export default function MobileLayout({ header, backUrl, children, hideBottomNav = false, hideCyclesBanner = false, hideBack = false }) {
+export default function MobileLayout({ header, backUrl, children, hideBottomNav = false, hideCyclesBanner = false, hideRomaneioAviso = false, hideBack = false }) {
     const grants = useContext(GrantedModules);
     const { auth } = usePage().props;
     const { user } = auth || {};
@@ -105,9 +105,12 @@ export default function MobileLayout({ header, backUrl, children, hideBottomNav 
             {/* ============= BANNER DE CICLOS ABERTOS ============= */}
             {allows(grants, 'frota.diario', 'list') && !hideCyclesBanner && <OpenCyclesBanner />}
 
+            {/* ============= ROMANEIO PRONTO ============= */}
+            {/* Busca romaneios novos sozinho e avisa o motorista (faixa + celular). */}
+            {allows(grants, 'frota.romaneios-recebimentos', 'list') && !hideRomaneioAviso && <AvisoRomaneioPronto />}
+
             {/* ============= MAIN ============= */}
             <main className="flex-1 overflow-y-auto pb-28">
-                {allows(grants, 'frota.romaneios-recebimentos', 'list') && <div className="px-4 pt-4"><RomaneioInboxLink /></div>}
                 {children}
             </main>
 
@@ -163,6 +166,7 @@ export default function MobileLayout({ header, backUrl, children, hideBottomNav 
                             <DrawerLink href="/mobile/diario-bordo" icon="fa-book" label="Diário de Bordo" />
                             <DrawerLink href="/mobile/checklists" icon="fa-clipboard-check" label="Checklists" />
                             <DrawerLink href="/mobile/locacoes" icon="fa-handshake" label="Locações" />
+                            {allows(grants, 'frota.romaneios-recebimentos', 'list') && <DrawerLink href="/mobile/romaneios" icon="fa-truck-ramp-box" label="Romaneios" />}
                             <div className="border-t border-gray-200 my-2" />
                             <DrawerLink href="/mobile/perfil" icon="fa-user-gear" label="Meu Perfil" />
                             <DrawerLink href="/dashboard" icon="fa-desktop" label="Versão Desktop" />

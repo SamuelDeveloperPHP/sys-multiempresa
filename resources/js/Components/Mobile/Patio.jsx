@@ -2,7 +2,7 @@
 // -----------------------------------------------------------------------------
 // Peças do visual "Pátio" do app de campo: alto contraste para sol forte,
 // alvos grandes para mão de luva. As telas passam para este visual aos poucos
-// (início, veículos, abastecimento, diário de bordo e checklist já usam); as que ainda não passaram
+// (início, veículos, abastecimento, diário de bordo, checklist e romaneio já usam); as que ainda não passaram
 // continuam com o estilo antigo.
 // -----------------------------------------------------------------------------
 
@@ -122,6 +122,7 @@ const AVISOS = {
     pendente: { caixa: 'bg-[#FFF4CC] border-patio-ink text-patio-ink', icone: 'fa-cloud-arrow-up' },
     atencao: { caixa: 'bg-[#FFF4CC] border-patio-ink text-patio-ink', icone: 'fa-triangle-exclamation' },
     info: { caixa: 'bg-white border-patio-claro text-[#45453F]', icone: 'fa-circle-info' },
+    ok: { caixa: 'bg-white border-patio-ink text-patio-ink', icone: 'fa-circle-check' },
 };
 
 /** Faixa de aviso. Erros são anunciados ao leitor de tela. */

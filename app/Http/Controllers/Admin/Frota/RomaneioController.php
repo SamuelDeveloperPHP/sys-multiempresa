@@ -77,11 +77,20 @@ class RomaneioController extends Controller
         $approval = $this->approval($request);
         app(RomaneioAccess::class)->manager($request->user(), 'view', $romaneio, $approval);
         $romaneio->load('versoes.recebimentos', 'eventos');
-        return Inertia::render('Admin/Frota/Romaneios/Show', ['record' => $romaneio, 'approval' => $approval,
+        // Datas com fuso (ISO 8601): cruas, "Y-m-d H:i:s" em UTC eram lidas como hora local no navegador.
+        $delivery = DB::table('romaneio_destinatarios')->whereIn('version_id', $romaneio->versoes->pluck('id'))->get()->map(function ($d) {
+            foreach (['disponibilizado_em', 'visualizado_em'] as $campo) $d->$campo = $d->$campo ? \Illuminate\Support\Carbon::parse($d->$campo)->toIso8601String() : null;
+            return $d;
+        });
+        // Nomes de quem aparece no histórico, no aceite e na entrega (só id e nome).
+        $pessoas = \App\Models\User::whereIn('id', $romaneio->eventos->pluck('user_id')
+            ->merge($romaneio->versoes->flatMap->recebimentos->pluck('user_id'))
+            ->merge($delivery->pluck('user_id'))->filter()->unique()->values())->pluck('name', 'id');
+        return Inertia::render('Admin/Frota/Romaneios/Show', ['record' => $romaneio, 'approval' => $approval, 'pessoas' => $pessoas,
             'canEdit' => $request->user()->hasModulePermission(CompanyContext::id(), 'frota.romaneios', 'edit'),
             'canCancel' => $request->user()->hasModulePermission(CompanyContext::id(), 'frota.romaneios', 'delete'),
             'canApprove' => $approval && $romaneio->created_by !== $request->user()->id && $romaneio->versoes->first()?->submitted_by !== $request->user()->id && $request->user()->hasModulePermission(CompanyContext::id(), 'frota.romaneios-aprovacoes', 'edit'),
-            'delivery' => DB::table('romaneio_destinatarios')->whereIn('version_id', $romaneio->versoes->pluck('id'))->get(),
+            'delivery' => $delivery,
             'outbox' => DB::table('romaneio_outbox')->where('romaneio_id', $romaneio->id)->get(['id', 'status', 'attempts', 'last_error', 'next_attempt_at'])]);
     }
     public function pdf(Request $request, RomaneioVersao $versao)

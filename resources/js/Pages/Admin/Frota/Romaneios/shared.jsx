@@ -1,5 +1,5 @@
 import { addressText } from '../Locacoes/movement-address';
-export const states = { rascunho:'Rascunho', em_aprovacao:'Em aprovação', aprovado:'Aprovado · entrega pendente', disponibilizado:'Disponibilizado · aguardando recebimento', recebido:'Recebimento confirmado', em_execucao:'Em execução', concluido:'Concluído', cancelado:'Cancelado', devolvido:'Devolvido para correção' };
+export const states = { rascunho:'Rascunho', em_aprovacao:'Em aprovação', aprovado:'Aprovado · entrega pendente', disponibilizado:'Disponibilizado · aguardando aceite do motorista', recebido:'Aceito pelo motorista', em_execucao:'Em execução', concluido:'Concluído', cancelado:'Cancelado', devolvido:'Devolvido para correção' };
 export function Cargo({ snapshot }) {
     if (!snapshot) return null;
     return <section className="space-y-4"><dl className="grid sm:grid-cols-2 gap-4"><div><dt className="font-semibold">Origem</dt><dd>{addressText(snapshot.origem_endereco)}</dd></div><div><dt className="font-semibold">Destino</dt><dd>{addressText(snapshot.destino_endereco)}</dd></div><div><dt className="font-semibold">Veículo / motorista</dt><dd>{snapshot.veiculo.prefixo} · {snapshot.motorista_nome}</dd></div><div><dt className="font-semibold">Destinatário da carga</dt><dd>{snapshot.destinatario}</dd></div></dl>
