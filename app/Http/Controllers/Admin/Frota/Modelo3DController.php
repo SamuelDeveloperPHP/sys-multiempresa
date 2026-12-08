@@ -138,7 +138,12 @@ class Modelo3DController extends Controller
         abort_unless($modelo3d->pertenceAEmpresaAtual(), 403, 'Modelos padrão não podem ser excluídos.');
 
         DB::transaction(function () use ($modelo3d) {
-            Veiculo::query()->where('modelo_3d_id', $modelo3d->id)->update(['modelo_3d_id' => null]);
+            // Todos os veículos da empresa, de qualquer filial: o filtro da filial ativa
+            // deixaria os das outras apontando para um modelo excluído (o app não abre o 3D).
+            Veiculo::withoutGlobalScopes()
+                ->where('company_id', $modelo3d->company_id)
+                ->where('modelo_3d_id', $modelo3d->id)
+                ->update(['modelo_3d_id' => null]);
             $modelo3d->update(['ativo' => false, 'user_edit' => Auth::user()?->email]);
             $modelo3d->delete();
         });
