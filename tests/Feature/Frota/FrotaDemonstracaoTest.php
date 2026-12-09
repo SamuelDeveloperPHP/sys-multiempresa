@@ -14,6 +14,9 @@ class FrotaDemonstracaoTest extends AdminFrotaTestCase
 {
     public function test_complete_demo_has_consistent_histories_stock_and_repeat_execution(): void
     {
+        if (DB::getDriverName() === 'mysql') {
+            $this->markTestSkipped('demo:popular-frota só roda no MySQL do banco local sys_engeativos, de propósito (trava contra apagar dados reais).');
+        }
         Storage::fake('local');
         $company = $this->criarEmpresa();
         app(FuncionariosDemonstracaoSeeder::class)->seedForCompany($company->id);

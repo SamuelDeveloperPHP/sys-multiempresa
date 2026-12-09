@@ -121,7 +121,9 @@ try {
     if ([IO.Path]::GetDirectoryName($resolved) -eq $tempRoot.TrimEnd('\') -and
         [IO.Path]::GetFileName($resolved) -match '^sys-frota-qa-[a-f0-9]{32}$' -and
         (Test-Path -LiteralPath $resolved)) {
-        Remove-Item -LiteralPath $resolved -Recurse -Force
+        # O prefixo \\?\ aceita caminhos acima de 260 caracteres (uploads dos testes
+        # dentro de um worktree passam disso), que o Remove-Item do PowerShell 5.1 recusa.
+        [IO.Directory]::Delete('\\?\' + $resolved, $true)
     }
     Pop-Location
 }

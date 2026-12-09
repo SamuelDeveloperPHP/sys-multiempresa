@@ -131,8 +131,8 @@ class MapaDeIsolamentoTest extends IsolamentoTestCase
 
     public function test_toda_tabela_tem_company_id_ou_foi_revisada(): void
     {
-        $tabelas = collect(Schema::getTableListing())
-            ->map(fn (string $t) => Str::after($t, 'main.'))
+        // Sem o prefixo do banco ("main." no sqlite, "frota_qa." no MySQL).
+        $tabelas = collect(Schema::getTableListing(schemaQualified: false))
             ->reject(fn (string $t) => Str::startsWith($t, 'sqlite_'));
 
         $semEmpresa = $tabelas->reject(fn (string $t) => Schema::hasColumn($t, 'company_id'));
