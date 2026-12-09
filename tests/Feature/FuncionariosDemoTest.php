@@ -48,6 +48,9 @@ class FuncionariosDemoTest extends TestCase
 
     public function test_full_operation_reset_restarts_branch_ids_and_preserves_access_and_companies(): void
     {
+        if (DB::getDriverName() === 'mysql') {
+            $this->markTestSkipped('demo:reiniciar-operacao só roda no MySQL do banco local sys_engeativos, de propósito (trava contra apagar dados reais).');
+        }
         Storage::fake('local');
         \Illuminate\Support\Facades\Schema::table('funcao_funcionarios', fn($table) => $table->string('codigo'));
         $company = Company::create(['name' => 'Empresa fictícia', 'slug' => 'demo']);
