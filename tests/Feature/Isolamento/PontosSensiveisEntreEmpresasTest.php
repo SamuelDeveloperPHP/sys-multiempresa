@@ -183,11 +183,31 @@ class PontosSensiveisEntreEmpresasTest extends IsolamentoTestCase
         $this->actingAs($usuarioA);
         Session::forget('current_company_id');
 
-        $this->pendente(
-            'sem empresa na sessão, o filtro automático (CompanyScope) mostra os dados de todas as empresas para qualquer usuário, não só para o Master',
-            fn () => $this->assertSame(0, $this->comoNoNavegador(fn () => Veiculo::query()->count()),
-                'Usuário comum sem empresa viu veículos de todas as empresas.'),
-        );
+        $this->assertSame(0, $this->comoNoNavegador(fn () => Veiculo::query()->count()),
+            'Usuário comum sem empresa viu veículos de todas as empresas.');
+    }
+
+    public function test_visitante_sem_login_nao_ve_nada(): void
+    {
+        [$empresaA, , $empresaB] = $this->duasEmpresas();
+        $this->criarVeiculo($empresaA);
+        $this->criarVeiculo($empresaB);
+
+        Session::forget('current_company_id');
+
+        $this->assertSame(0, $this->comoNoNavegador(fn () => Veiculo::query()->count()));
+    }
+
+    public function test_comando_sem_empresa_ve_todas_as_empresas(): void
+    {
+        // Comandos e filas rodam fora de qualquer empresa (relatórios, importações, limpeza).
+        [$empresaA, , $empresaB] = $this->duasEmpresas();
+        $this->criarVeiculo($empresaA);
+        $this->criarVeiculo($empresaB);
+
+        Session::forget('current_company_id');
+
+        $this->assertSame(2, Veiculo::query()->count());
     }
 
     public function test_pagina_publica_do_cracha_esta_desativada(): void

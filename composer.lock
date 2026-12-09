@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9231d6906760425d6870a33eed86cb1e",
+    "content-hash": "b4190305db2782f082111fce372511ff",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -348,61 +348,6 @@
                 }
             ],
             "time": "2026-02-10T14:33:43+00:00"
-        },
-        {
-            "name": "brotzka/laravel-dotenv-editor",
-            "version": "v2.2.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/Brotzka/laravel-dotenv-editor.git",
-                "reference": "8456ede1c6eb3aa8e4be9229000de4c8911faf39"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/Brotzka/laravel-dotenv-editor/zipball/8456ede1c6eb3aa8e4be9229000de4c8911faf39",
-                "reference": "8456ede1c6eb3aa8e4be9229000de4c8911faf39",
-                "shasum": ""
-            },
-            "require": {
-                "php": ">=5.5.9"
-            },
-            "type": "library",
-            "extra": {
-                "laravel": {
-                    "aliases": {
-                        "DotenvEditor": "Brotzka\\DotenvEditor\\DotenvEditorFacade"
-                    },
-                    "providers": [
-                        "Brotzka\\DotenvEditor\\DotenvEditorServiceProvider"
-                    ]
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "Brotzka\\DotenvEditor\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Fabian Hagen",
-                    "email": "fabianhagen87@gmail.com"
-                }
-            ],
-            "description": "A package for editing the .env file in your Laravel root.",
-            "keywords": [
-                "dotenv",
-                "dotenv-editor",
-                "laravel"
-            ],
-            "support": {
-                "issues": "https://github.com/Brotzka/laravel-dotenv-editor/issues",
-                "source": "https://github.com/Brotzka/laravel-dotenv-editor/tree/v2.2.0"
-            },
-            "time": "2023-01-29T19:54:44+00:00"
         },
         {
             "name": "carbonphp/carbon-doctrine-types",
