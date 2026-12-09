@@ -82,9 +82,7 @@ class MapaDeIsolamentoTest extends IsolamentoTestCase
     ];
 
     /** Brechas conhecidas: models com company_id que ainda não filtram. */
-    private const MODELS_PENDENTES = [
-        \App\Models\Frota\TipoVeiculo::class => 'tem company_id mas não filtra: decidir se é global ou por empresa',
-    ];
+    private const MODELS_PENDENTES = [];
 
     /** Prefixos de endereço que só existem dentro de uma empresa. */
     private const PREFIXOS_COM_EMPRESA = ['admin/', 'mobile/', 'api/mobile/', 'evidencias-frota/'];
@@ -102,12 +100,7 @@ class MapaDeIsolamentoTest extends IsolamentoTestCase
     ];
 
     /** Rotas públicas com brecha conhecida. */
-    private const ROTAS_PUBLICAS_PENDENTES = [
-        'admin.env.deletebackup' => 'editor do .env (brotzka/laravel-dotenv-editor) registrado sem login; hoje só falha porque o middleware "admin" não existe',
-        'admin.env.download' => 'editor do .env (brotzka/laravel-dotenv-editor) registrado sem login; hoje só falha porque o middleware "admin" não existe',
-        'admin.env.getdetails' => 'editor do .env (brotzka/laravel-dotenv-editor) registrado sem login; hoje só falha porque o middleware "admin" não existe',
-        'admin.env.restore' => 'editor do .env (brotzka/laravel-dotenv-editor) registrado sem login; hoje só falha porque o middleware "admin" não existe',
-    ];
+    private const ROTAS_PUBLICAS_PENDENTES = [];
 
     /**
      * Models sem filtro por empresa que aparecem como parâmetro de rota dentro da empresa.
@@ -186,17 +179,12 @@ class MapaDeIsolamentoTest extends IsolamentoTestCase
             ->filter(fn (Route $r) => Str::startsWith($r->uri(), self::PREFIXOS_COM_EMPRESA))
             ->reject(fn (Route $r) => $this->exigeEmpresa($r));
 
+        // O editor do .env (brotzka/laravel-dotenv-editor) registrava admin/env/* sem
+        // login; o pacote foi removido. Se voltar, as rotas caem aqui.
         $naoRevisadas = $semEmpresa
-            ->reject(fn (Route $r) => Str::startsWith($r->uri(), 'admin/env'))
             ->map(fn (Route $r) => $this->descrever($r))->values()->all();
         $this->assertSame([], $naoRevisadas,
             "Rotas do painel ou do app que não passam pelo middleware 'company':\n- ".implode("\n- ", $naoRevisadas));
-
-        $this->pendente('rotas do editor do .env registradas sem login e sem empresa (hoje só falham porque o middleware "admin" não existe)', function () use ($semEmpresa) {
-            $env = $semEmpresa->filter(fn (Route $r) => Str::startsWith($r->uri(), 'admin/env'))
-                ->map(fn (Route $r) => $this->descrever($r))->values()->all();
-            $this->assertSame([], $env, "Remova o pacote brotzka/laravel-dotenv-editor ou proteja as rotas:\n- ".implode("\n- ", $env));
-        });
     }
 
     public function test_rotas_publicas_com_parametro_foram_revisadas(): void
