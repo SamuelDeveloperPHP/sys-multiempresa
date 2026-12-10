@@ -2,6 +2,8 @@
 
 Este documento lista o que **VOCÊ** (devops/infra) precisa fazer no servidor de produção. Os itens de **código** já foram resolvidos no repositório.
 
+> Revisado em 09/12/2026 para a `main` em `603f700` (PRs #3 a #15). Em hospedagem sem `composer`/`npm` no servidor (cPanel), siga também o [DEPLOY-CPANEL.md](DEPLOY-CPANEL.md).
+
 ## ✅ Bloqueadores resolvidos no código
 
 - [x] **DOMPurify** instalado e aplicado em todos `dangerouslySetInnerHTML` (17 arquivos)
@@ -69,6 +71,24 @@ MAIL_PASSWORD=...
 MAIL_ENCRYPTION=tls
 MAIL_FROM_ADDRESS=naoresponda@empresa.com.br
 MAIL_FROM_NAME="${APP_NAME}"
+FROTA_ALERTAS_EMAIL=frota@empresa.com.br,manutencao@empresa.com.br  # quem recebe os alertas (separar por vírgula)
+
+# === Mapas de movimentação (Frota) ===
+# ⚠️ Fora do ambiente local, se ficarem vazias, a busca de endereço e o
+# cálculo de rota ficam DESLIGADOS na tela de movimentações (o mapa abre,
+# mas sem esses dois recursos). Use serviços compatíveis com Nominatim e OSRM:
+# próprios ou contratados. Os públicos do OpenStreetMap têm limite de uso.
+FROTA_GEOCODER_URL=https://...   # compatível com Nominatim
+FROTA_ROUTER_URL=https://...     # compatível com OSRM
+# Opcionais (já têm padrão):
+# FROTA_TILE_URL=https://tile.openstreetmap.org/{z}/{x}/{y}.png
+# FROTA_TILE_ATTRIBUTION="© OpenStreetMap contributors"
+# FROTA_MAPS_USER_AGENT="GestaoFrotas/1.0 (+https://seu-host.com.br)"
+
+# === Romaneios (opcional) ===
+# Horas até o romaneio parado gerar alerta no painel (padrão 4).
+# ROMANEIO_APPROVAL_SLA_HOURS=4   # parado "em aprovação"
+# ROMANEIO_RECEIPT_SLA_HOURS=4    # aprovado/disponibilizado e o motorista não recebeu
 
 ```
 
@@ -90,14 +110,45 @@ Anexos privados de funcionários e veículos são gravados em
 # 1. Backup ANTES de tudo
 mysqldump -u USER -p NOME_BANCO > backup_$(date +%Y%m%d_%H%M%S).sql
 
-# 2. Migrations (incluindo a pendente de funcionários — Task #5)
+# 2. Ver o que vai rodar
+php artisan migrate:status --pending
+
+# 3. Migrations
 php artisan migrate --force
 
-# 3. Seeds de módulos/permissões (se for primeira vez)
+# 4. Seeds de módulos/permissões (só na primeira instalação)
 php artisan db:seed --class=ModulesPermissionsSeeder --force
 ```
 
-### 5. Build de produção
+De 23/11/2026 até a PR #15 entraram 15 migrations. Quantas rodam depende da versão que está no servidor; o passo 2 mostra a lista. Atenção a estas:
+
+- `2026_11_29_130000_renomear_rotulos_de_obras_para_filiais`: troca "Obra/Obras" por "Filial/Filiais" nos nomes do menu. O `migrate:rollback` **não desfaz** essa troca; só o backup volta o texto antigo.
+- `2026_11_29_150000_add_enderecos_rotas_movimentacoes`: o menu "Locações" passa a se chamar "Movimentações".
+- `2026_11_29_170000_create_romaneios` e `2026_12_07_100001_create_frota_defeitos_3d_modules`: criam módulos novos **sem permissão para ninguém**. Veja o item 5.
+
+### 5. Liberar os módulos novos (permissões)
+
+O acesso é sempre por permissão explícita: usuário + empresa + módulo + ação (listar, ver, criar, editar, excluir). Não há exceção nem para o Master. Quando as migrations abaixo rodarem pela primeira vez, libere o acesso em **Usuários → Permissões**, empresa por empresa:
+
+| Módulo | Quem precisa | Criado por |
+|---|---|---|
+| Romaneios de carga | quem monta os romaneios | `2026_11_29_170000_create_romaneios` |
+| Aprovação de romaneios | quem aprova | `2026_11_29_170000_create_romaneios` |
+| Romaneios do motorista (PWA) | **cada motorista**: listar, ver, criar e editar | `2026_11_29_170000_create_romaneios` |
+| Defeitos 3D | equipe de frota/manutenção | `2026_12_07_100001_create_frota_defeitos_3d_modules` |
+| Modelos 3D | quem cadastra os modelos 3D | `2026_12_07_100001_create_frota_defeitos_3d_modules` |
+
+Para o romaneio aparecer no celular, o usuário do motorista também precisa:
+
+- estar ativo e ser do tipo motorista, administrador, gerente ou Master;
+- estar ligado à empresa da movimentação;
+- estar ligado ao cadastro de funcionário que consta na movimentação.
+
+### 6. Build de produção
+
+> Sem `composer`/`npm` no servidor, gere o pacote na sua máquina com `scripts/deploy-build.ps1` ([DEPLOY-CPANEL.md](DEPLOY-CPANEL.md)). O script roda `composer install --no-dev` na pasta onde é executado e tira o PHPUnit dela; depois do build, rode `composer install` de novo para voltar a rodar os testes.
+
+Antes de cada deploy, rode `composer audit`. Em 09/12/2026 havia 5 alertas: `symfony/http-kernel` (1), `symfony/mailer` (2) e `symfony/routing` (2). Atualize esses pacotes e rode os testes antes de subir.
 
 ```bash
 # Frontend
@@ -118,7 +169,9 @@ npm ci --omit=dev && npm run build
 php artisan config:cache && php artisan route:cache
 ```
 
-### 6. Cron jobs
+### 7. Cron (obrigatório)
+
+> ⚠️ Sem este cron, **o romaneio aprovado nunca chega ao celular do motorista**: ele fica parado em "aprovado". Só a tarefa `romaneios:processar-outbox` faz essa entrega, e ela só roda pelo cron.
 
 Adicionar no crontab do `www-data`:
 
@@ -126,9 +179,19 @@ Adicionar no crontab do `www-data`:
 * * * * * cd /var/www/sys-multiempresa && php artisan schedule:run >> /dev/null 2>&1
 ```
 
-Esse cron executa o `AlertarPreventivasFrota` (08:00 BRT) e qualquer outro schedule.
+O que esse cron executa (`routes/console.php`):
 
-### 7. Supervisor (queue worker) — opcional mas recomendado
+| Tarefa | Quando | Para que serve |
+|---|---|---|
+| `romaneios:processar-outbox` | a cada minuto | entrega o romaneio aprovado ao motorista |
+| `romaneios:alertar-pendencias` | a cada 30 min | alerta no painel romaneio parado além do prazo (`ROMANEIO_*_SLA_HOURS`) |
+| `frota:alertar-preventivas` | todo dia, 08:00 (SP) | e-mail de preventivas vencidas para `FROTA_ALERTAS_EMAIL` |
+| `frota:calcular-depreciacao` | dia 1, 03:00 (SP) | registro mensal da depreciação |
+| `frota:alertar-pneus` | segunda, 07:00 (SP) | e-mail de pneus com sulco crítico para `FROTA_ALERTAS_EMAIL` |
+
+Confira com `php artisan schedule:list`.
+
+### 8. Supervisor (queue worker) — opcional mas recomendado
 
 `/etc/supervisor/conf.d/app-queue.conf`:
 ```ini
@@ -178,7 +241,7 @@ Como inspecionar logs do motorista em campo:
 # 1. Clone/pull
 git clone REPO /var/www/sys-multiempresa
 cd /var/www/sys-multiempresa
-git checkout feature/migracao-veiculos  # ou main
+git checkout main
 
 # 2. PHP deps
 composer install --optimize-autoloader --no-dev
@@ -207,16 +270,18 @@ php artisan tinker
 >   'email_verified_at' => now(),
 > ]);
 
-# 7. Build front + cache backend
+# 7. Liberar os módulos para os usuários (item 5 acima)
+
+# 8. Build front + cache backend
 npm ci --omit=dev
 npm run build
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
-# 8. Cron + queue worker (itens 6 e 7 acima)
+# 9. Cron (obrigatório) + queue worker (itens 7 e 8 acima)
 
-# 9. Configurar nginx/Apache com HTTPS apontando para public/
+# 10. Configurar nginx/Apache com HTTPS apontando para public/
 ```
 
 ## 📋 Smoke tests pós-deploy
@@ -243,6 +308,15 @@ curl -I https://seu-host.com.br/sw.js
 curl https://seu-host.com.br/manifest.webmanifest
 # → JSON do manifest
 
+# Animação do Pátio na página inicial
+curl -I https://seu-host.com.br/godot/patio/index.wasm
+# → Content-Type: application/wasm
+# (No Apache, se vier outro tipo: AddType application/wasm .wasm no public/.htaccess)
+
+# Agendador (no servidor)
+php artisan schedule:list
+# → as 5 tarefas do item 7
+
 # Lighthouse PWA audit
 # Chrome DevTools → Lighthouse → PWA category
 # → score > 90
@@ -260,6 +334,7 @@ npm ci --omit=dev && npm run build
 
 # 2. Reverter migration (se for o caso)
 php artisan migrate:rollback --step=1
+# (não desfaz a troca de "Obras" por "Filiais" no menu — só o backup volta)
 
 # 3. Caches
 php artisan config:cache && php artisan route:cache
@@ -277,3 +352,4 @@ mysql -u USER -p NOME_BANCO < backup_YYYYMMDD_HHMMSS.sql
 4. O ícone do aplicativo aparece na tela inicial — abra por aí
 5. Funciona offline após o primeiro carregamento
 6. Use o botão ☁️ Sincronizar no menu (☰) quando voltar a ter internet
+7. Depois de cada atualização do sistema, a tela recarrega sozinha uma vez quando o app estiver com internet. É normal: é o app pegando a versão nova
