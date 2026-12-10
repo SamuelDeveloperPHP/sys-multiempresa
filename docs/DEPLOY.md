@@ -42,7 +42,9 @@ LOG_LEVEL=warning            # info gera log demais; debug expõe queries
 
 # === Sessão (PWA + HTTPS) ===
 SESSION_DRIVER=database
-SESSION_LIFETIME=480         # 8h (motorista usa remember_token p/ longa duração)
+SESSION_LIFETIME=43200       # 30 dias (igual ao .env.production.example). Com sessão
+                             # curta, a sincronização do app para (erro 419) quando
+                             # ela expira, e os registros ficam na fila até um novo login
 SESSION_ENCRYPT=true
 SESSION_SECURE_COOKIE=true   # ⚠️ HTTPS only
 SESSION_HTTP_ONLY=true
