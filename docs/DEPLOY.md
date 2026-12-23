@@ -150,11 +150,11 @@ Para o romaneio aparecer no celular, o usuário do motorista também precisa:
 
 > Sem `composer`/`npm` no servidor, gere o pacote na sua máquina com `scripts/deploy-build.ps1` ([DEPLOY-CPANEL.md](DEPLOY-CPANEL.md)). O script roda `composer install --no-dev` na pasta onde é executado e tira o PHPUnit dela; depois do build, rode `composer install` de novo para voltar a rodar os testes.
 
-Antes de cada deploy, rode `composer audit`. Em 09/12/2026 havia 5 alertas: `symfony/http-kernel` (1), `symfony/mailer` (2) e `symfony/routing` (2). Atualize esses pacotes e rode os testes antes de subir.
+Antes de cada deploy, rode `composer audit`. O alerta do `tecnickcom/tcpdf` é conhecido: ele vem do `hadder/nfse-nacional`, que nenhuma tela usa. Se aparecer qualquer outro, atualize o pacote e rode os testes antes de subir.
 
 ```bash
 # Frontend
-npm ci --omit=dev
+npm ci                  # sem --omit=dev: o build usa pacotes de desenvolvimento
 npm run build           # gera public/build/ com SW
 
 # Backend (caches)
@@ -167,7 +167,7 @@ php artisan event:cache
 ⚠️ **Toda vez que você der pull de código novo, refaça:**
 ```bash
 php artisan config:clear && php artisan route:clear && php artisan view:clear
-npm ci --omit=dev && npm run build
+npm ci && npm run build
 php artisan config:cache && php artisan route:cache
 ```
 
@@ -275,7 +275,7 @@ php artisan tinker
 # 7. Liberar os módulos para os usuários (item 5 acima)
 
 # 8. Build front + cache backend
-npm ci --omit=dev
+npm ci
 npm run build
 php artisan config:cache
 php artisan route:cache
@@ -332,7 +332,7 @@ Se algo der errado após deploy:
 # 1. Reverter código
 git reset --hard HEAD~1
 composer install --no-dev
-npm ci --omit=dev && npm run build
+npm ci && npm run build
 
 # 2. Reverter migration (se for o caso)
 php artisan migrate:rollback --step=1
