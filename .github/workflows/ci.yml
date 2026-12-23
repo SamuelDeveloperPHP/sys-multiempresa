@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# Um push novo na mesma PR cancela a execução anterior; na main todas terminam.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PHP_VERSION: '8.2'
+  PHP_EXTENSIONS: bcmath, curl, dom, exif, fileinfo, gd, mbstring, pdo_mysql, pdo_sqlite, soap, sqlite3, xml, zip
+
+jobs:
+  frontend:
+    name: Frontend (testes e build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --test tests/Frontend/*.test.mjs
+      - run: npm run build
+
+  php:
+    name: PHP (${{ matrix.banco }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        banco: [sqlite, mysql]
+    services:
+      mysql:
+        # Vazio no sqlite: o GitHub não sobe o serviço quando a imagem é vazia.
+        image: ${{ matrix.banco == 'mysql' && 'mysql:8.4' || '' }}
+        env:
+          # Banco descartável do runner. Os testes de tests/Homologacao exigem o nome frota_qa.
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: frota_qa
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 24
+    env:
+      # O phpunit.xml aponta para uma pasta do Windows; a variável de ambiente tem prioridade.
+      VIEW_COMPILED_PATH: ${{ github.workspace }}/storage/framework/views
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: ${{ env.PHP_EXTENSIONS }}
+          coverage: none
+          tools: composer:v2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/composer/files
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-${{ runner.os }}-
+      - run: composer validate --no-check-publish
+      - name: Preparar o .env de teste
+        run: cp .env.example .env
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: php artisan key:generate
+
+      - name: Suíte completa (sqlite)
+        if: matrix.banco == 'sqlite'
+        run: vendor/bin/phpunit --do-not-cache-result
+
+      # Mesma seleção do scripts/test-mysql.ps1: Feature/Mobile fica de fora porque
+      # monta o próprio esquema simplificado.
+      - name: Homologação (MySQL)
+        if: matrix.banco == 'mysql'
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_DATABASE: frota_qa
+          DB_USERNAME: root
+          DB_PASSWORD: ''
+        run: |
+          mapfile -t features < <(find tests/Feature -mindepth 1 -maxdepth 1 ! -name Mobile | sort)
+          vendor/bin/phpunit --do-not-cache-result tests/Unit "${features[@]}" tests/Homologacao
