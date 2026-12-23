@@ -10,6 +10,16 @@ use Illuminate\Contracts\Auth\Authenticatable as UserContract;
 abstract class TestCase extends BaseTestCase
 {
     /**
+     * Os testes de PHP não dependem de npm run build: sem isto, toda tela
+     * responde 500 quando public/build não existe. O build tem tarefa própria no CI.
+     */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->withoutVite();
+    }
+
+    /**
      * actingAs representa uma sessão completamente autenticada nos testes.
      * Cenários que exercitam o desafio 2FA devem entrar pelo POST /login.
      */

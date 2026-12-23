@@ -16,7 +16,9 @@ Executada em 07/12/2026 na consolidação das entregas de frotas.
 
 ## Escopo
 
-Não há workflow remoto configurado em `.github/workflows`. Estas são verificações locais; não houve push, execução em runner remoto, upload ou publicação em produção.
+A tabela acima registra as verificações locais de 07/12/2026, sem publicação em produção.
+
+Desde 23/12/2026, o workflow `.github/workflows/ci.yml` roda em cada PR e em cada push na `main`: testes e build do frontend, suíte PHP completa no sqlite e homologação no MySQL 8.4. Ele não publica nada em produção.
 
 `composer validate --strict` retorna aviso por `predis/predis: 2.2`. A restrição existente foi preservada; a validação padrão é aprovada. O build mantém avisos de chunks grandes e base Browserslist antiga. Não são falhas do build.
 

@@ -15,4 +15,17 @@ return [
         'enabled' => false,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Páginas
+    |--------------------------------------------------------------------------
+    | O padrão do pacote é js/pages (minúsculo). Aqui a pasta é js/Pages, e no
+    | Linux a diferença importa: sem isto, os testes não acham as telas.
+    */
+    'pages' => [
+        'ensure_pages_exist' => false,
+        'paths' => [resource_path('js/Pages')],
+        'extensions' => ['js', 'jsx'],
+    ],
+
 ];
