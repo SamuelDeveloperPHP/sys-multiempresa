@@ -44,35 +44,56 @@ class CalculadorCpkPneu
      */
     public function emLote(Collection $pneus): array
     {
-        // Linhas simples em vez de models: com milhares de eventos, os casts custam mais que a consulta.
-        $movs = PneuMovimentacao::withoutGlobalScopes()->whereIn('pneu_id', $pneus->pluck('id'))->whereNull('deleted_at')
+        // Linhas simples e laços em vez de models e coleções: com milhares de eventos, eles custam mais que a consulta.
+        $linhas = PneuMovimentacao::withoutGlobalScopes()->whereIn('pneu_id', $pneus->pluck('id'))->whereNull('deleted_at')
             ->orderBy('data')->orderBy('id')->toBase()
-            ->get(['id', 'pneu_id', 'tipo', 'veiculo_id', 'medicao', 'medicao_tipo', 'data', 'valor'])
-            ->each(function (object $m) {
-                $m->id = (int) $m->id;
-                $m->veiculo_id = $m->veiculo_id === null ? null : (int) $m->veiculo_id;
-                $m->medicao = $m->medicao === null ? null : (int) $m->medicao;
-            })->groupBy('pneu_id');
-        $veiculos = $this->medicoesAtuais($movs->flatten(1)->where('tipo', 'montagem')->pluck('veiculo_id')->filter()->unique());
+            ->get(['id', 'pneu_id', 'tipo', 'veiculo_id', 'medicao', 'medicao_tipo', 'data', 'valor', 'vida_resultante']);
+        $emUso = $pneus->where('situacao', 'montado')->pluck('id')->flip()->all();
+        $movs = $montados = [];
+        foreach ($linhas as $m) {
+            foreach (['id', 'veiculo_id', 'medicao', 'vida_resultante'] as $campo) {
+                $m->$campo = $m->$campo === null ? null : (int) $m->$campo;
+            }
+            $movs[$m->pneu_id][] = $m;
+            if ($m->tipo === 'montagem' && isset($emUso[$m->pneu_id])) {
+                $montados[$m->pneu_id] = $m->veiculo_id; // fica a última: só ela pode estar aberta
+            }
+        }
+        $veiculos = $this->medicoesAtuais(collect($montados)->filter()->unique()->values());
 
-        return $pneus->mapWithKeys(fn (Pneu $p) => [$p->id => $this->doPneu($p, $movs->get($p->id, collect()), $veiculos)])->all();
+        return $pneus->mapWithKeys(fn (Pneu $p) => [$p->id => $this->doPneu($p, $movs[$p->id] ?? [], $veiculos)])->all();
     }
 
-    private function doPneu(Pneu $pneu, Collection $movs, array $veiculos): array
+    /** @param  list<object>  $movs  em ordem de data */
+    private function doPneu(Pneu $pneu, array $movs, array $veiculos): array
     {
-        $recap = (float) $movs->where('tipo', 'recapagem')->sum('valor');
-        $conserto = (float) $movs->where('tipo', 'conserto')->sum('valor');
+        $recap = $conserto = 0.0;
+        $recapagens = 0;
+        foreach ($movs as $m) {
+            if ($m->tipo === 'recapagem') {
+                $recap += (float) $m->valor;
+                $recapagens++;
+            } elseif ($m->tipo === 'conserto') {
+                $conserto += (float) $m->valor;
+            }
+        }
         $compra = (float) ($pneu->valor_compra ?? 0);
         $total = $compra + $recap + $conserto;
 
         $rodado = ['km' => 0, 'hr' => 0];
         $unidade = null;
-        $intervalos = $problemas = [];
+        $trechos = $problemas = [];
+        // Custo e rodado de cada vida: a compra pertence a primeira que conhecemos; a recapagem abre a seguinte.
+        $vida = max(0, (int) $pneu->vida_atual - $recapagens);
+        $custoVida = [$vida => $compra];
+        $encerradas = [];
         $aberto = null; // montagem ainda sem desmontagem
         $maior = null;  // maior medicao vista desde a montagem
 
         foreach ($movs as $m) {
-            if ($m->tipo === 'montagem') {
+            if ($m->tipo === 'conserto') {
+                $custoVida[$vida] += (float) $m->valor;
+            } elseif ($m->tipo === 'montagem') {
                 if ($aberto) {
                     $problemas[] = $this->problema('evento', "Montagem em {$this->dia($m)} sem a desmontagem da anterior, de {$this->dia($aberto)}", $m);
                 }
@@ -103,13 +124,22 @@ class CalculadorCpkPneu
                     if ($maior !== null && $m->medicao < $maior) {
                         $problemas[] = $this->problema('regressiva', "Desmontagem em {$this->dia($m)} com {$this->n($m->medicao)}, menos que os {$this->n($maior)} do rodízio", $m, descartado: false);
                     }
-                    $rodado[$de] += $intervalos[] = $m->medicao - $aberto->medicao;
+                    $rodado[$de] += $m->medicao - $aberto->medicao;
+                    $trechos[] = ['veiculo_id' => $m->veiculo_id, 'vida' => $vida, 'unidade' => $de, 'rodado' => $m->medicao - $aberto->medicao];
                 }
                 $aberto = null;
             } elseif (in_array($m->tipo, ['recapagem', 'sucateamento'], true) && $aberto) {
                 $problemas[] = $this->problema('evento', ($m->tipo === 'recapagem' ? 'Recapagem' : 'Sucateamento')." em {$this->dia($m)} sem a desmontagem", $m);
                 $aberto = null;
             }
+            if ($m->tipo === 'recapagem') {
+                $encerradas[] = $vida;
+                $vida = $m->vida_resultante ?? $vida + 1;
+                $custoVida[$vida] = ($custoVida[$vida] ?? 0) + (float) $m->valor;
+            }
+        }
+        if ($pneu->situacao === 'sucata') {
+            $encerradas[] = $vida;
         }
 
         if ($aberto && $pneu->situacao === 'montado') {
@@ -126,7 +156,8 @@ class CalculadorCpkPneu
             } elseif ($atual < $aberto->medicao) {
                 $problemas[] = $this->problema('regressiva', "Montado com {$this->n($aberto->medicao)} {$de}, mas o veículo está com {$this->n($atual)} {$de}", $aberto);
             } else {
-                $rodado[$de] += $intervalos[] = $atual - $aberto->medicao;
+                $rodado[$de] += $atual - $aberto->medicao;
+                $trechos[] = ['veiculo_id' => $aberto->veiculo_id, 'vida' => $vida, 'unidade' => $de, 'rodado' => $atual - $aberto->medicao];
             }
             $unidade ??= $de;
         }
@@ -150,8 +181,10 @@ class CalculadorCpkPneu
             'unidade'            => $unidade,
             'cpk'                => ! $misto && $rodado[$unidade] > 0 ? round($total / $rodado[$unidade], 4) : null,
             'cpk_label'          => $unidade === 'hr' ? 'R$/h' : 'R$/km',
-            'intervalos'         => $intervalos,
-            'parcial'            => collect($problemas)->contains('descartado', true),
+            'trechos'            => $trechos,
+            'custo_por_vida'     => $custoVida,
+            'vidas_encerradas'   => $encerradas,
+            'parcial'            => in_array(true, array_column($problemas, 'descartado'), true),
             'problemas'          => $problemas,
         ];
     }

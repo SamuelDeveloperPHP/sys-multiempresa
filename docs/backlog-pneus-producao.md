@@ -27,6 +27,7 @@ Disponibilizar a gestão de pneus com integridade transacional, isolamento por e
 - Painel operacional em que cada total abre a lista correspondente — PNEU-022.
 - CPK que descarta e sinaliza medição regressiva, ausente ou com unidade trocada, com correção registrada na ficha — PNEU-024.
 - Listagens sem consultas por pneu, índices e medição com volume (`docs/pneus-desempenho.md`) — PNEU-026 e 027; metas do PNEU-028 propostas, a confirmar no servidor.
+- Indicadores de custo, rendimento por vida, recapagem e sucateamento, com exportação (`docs/pneus-indicadores.md`) — PNEU-023.
 - Restrições de acesso por habilidade do módulo.
 - Escopo de empresa nos modelos de pneus, movimentações e inspeções.
 

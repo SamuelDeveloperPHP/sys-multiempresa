@@ -891,6 +891,8 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
 
                 // Pneus: alertas e regras (antes do resource, senão "alertas" vira o id de um pneu)
                 Route::get('pneus/painel', [\App\Http\Controllers\Admin\Frota\PneuPainelController::class, 'index'])->moduleAbility('list')->name('pneus.painel');
+                Route::get('pneus/indicadores', [\App\Http\Controllers\Admin\Frota\PneuIndicadorController::class, 'index'])->moduleAbility('list')->name('pneus.indicadores.index');
+                Route::get('pneus/indicadores/exportar', [\App\Http\Controllers\Admin\Frota\PneuIndicadorController::class, 'exportar'])->moduleAbility('view')->middleware('throttle:20,1')->name('pneus.indicadores.exportar');
                 Route::get('pneus/alertas', [\App\Http\Controllers\Admin\Frota\PneuAlertaController::class, 'index'])->moduleAbility('list')->name('pneus.alertas.index');
                 Route::post('pneus/alertas/reconhecer', [\App\Http\Controllers\Admin\Frota\PneuAlertaController::class, 'reconhecer'])->moduleAbility('edit')->name('pneus.alertas.reconhecer');
                 Route::post('pneus/alertas/avaliar', [\App\Http\Controllers\Admin\Frota\PneuAlertaController::class, 'avaliar'])->moduleAbility('edit')->name('pneus.alertas.avaliar');
