@@ -31,3 +31,25 @@ Schedule::command('frota:alertar-pneus')
     ->timezone('America/Sao_Paulo')
     ->withoutOverlapping()
     ->runInBackground();
+
+// Backup (config/backup.php): cópia diária, conferência semanal e aviso de atraso.
+// Em segundo plano, para uma cópia demorada não atrasar a entrega dos romaneios.
+Schedule::command('backup:executar')
+    ->dailyAt('02:30')
+    ->timezone('America/Sao_Paulo')
+    ->when(fn () => config('backup.ativo'))
+    ->withoutOverlapping(600)
+    ->runInBackground();
+
+Schedule::command('backup:verificar')
+    ->weeklyOn(0, '04:30')
+    ->timezone('America/Sao_Paulo')
+    ->when(fn () => config('backup.ativo'))
+    ->withoutOverlapping(600)
+    ->runInBackground();
+
+Schedule::command('backup:vigiar')
+    ->dailyAt('09:00')
+    ->timezone('America/Sao_Paulo')
+    ->when(fn () => config('backup.ativo'))
+    ->withoutOverlapping(600);

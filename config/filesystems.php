@@ -60,6 +60,21 @@ return [
             'report' => false,
         ],
 
+        // Cópia do backup fora do servidor (config/backup.php). Aceita qualquer serviço
+        // compatível com S3. Use uma credencial só para isso, sem acesso a mais nada.
+        'backup_externo' => [
+            'driver' => 's3',
+            'key' => env('BACKUP_S3_KEY'),
+            'secret' => env('BACKUP_S3_SECRET'),
+            'region' => env('BACKUP_S3_REGION', 'us-east-1'),
+            'bucket' => env('BACKUP_S3_BUCKET'),
+            'endpoint' => env('BACKUP_S3_ENDPOINT') ?: null,
+            'use_path_style_endpoint' => env('BACKUP_S3_PATH_STYLE', false),
+            'root' => env('BACKUP_S3_PASTA', 'sys-multiempresa'),
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*
