@@ -159,12 +159,12 @@ class ServicoBackup
     }
 
     /** @return list<string> problemas de atraso; vazio quando está tudo em dia */
-    public function pendencias(): array
+    public function pendencias(bool $consultarExterno = true): array
     {
         $problemas = [];
         $horas = (int) config('backup.atraso_horas');
         $repositorios = ['do servidor' => fn () => RepositorioBackup::local()];
-        if (config('backup.externo.disco')) {
+        if ($consultarExterno && config('backup.externo.disco')) {
             $repositorios['externa'] = fn () => RepositorioBackup::externo();
         }
         foreach ($repositorios as $nome => $abrir) {
@@ -432,7 +432,7 @@ class ServicoBackup
         try {
             $resultado = $tarefa();
             $this->anotar($tipo, ['ok' => true, 'inicio' => $inicio, 'ultimo_sucesso' => Carbon::now()->toIso8601String(),
-                'copia' => $resultado['id'], 'erro' => null]);
+                'copia' => $resultado['id'], 'externo' => $resultado['externo'] ?? null, 'erro' => null]);
 
             return $resultado;
         } catch (\Throwable $e) {

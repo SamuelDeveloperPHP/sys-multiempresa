@@ -467,6 +467,10 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
             Route::get('configuracao/auditoria', [AuditLogController::class, 'index'])
                 ->name('admin.audit.index');
 
+            // Dados do servidor inteiro: além da permissão, só o Administrador Master entra.
+            Route::get('configuracao/saude', [\App\Http\Controllers\Admin\SaudeController::class, 'index'])
+                ->name('admin.saude.index');
+
 
             /*
             |------------------------------------------------------------------

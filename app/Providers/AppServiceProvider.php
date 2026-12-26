@@ -45,6 +45,14 @@ class AppServiceProvider extends ServiceProvider
         foreach (['created', 'updated', 'deleted'] as $event) {
             \Illuminate\Support\Facades\Event::listen("eloquent.{$event}: *", [\App\Support\AuditRecorder::class, 'modelChanged']);
         }
+        foreach ([
+            \Illuminate\Console\Events\ScheduledTaskStarting::class => 'iniciou',
+            \Illuminate\Console\Events\ScheduledTaskFinished::class => 'terminou',
+            \Illuminate\Console\Events\ScheduledBackgroundTaskFinished::class => 'terminouEmSegundoPlano',
+            \Illuminate\Console\Events\ScheduledTaskFailed::class => 'falhou',
+        ] as $evento => $metodo) {
+            \Illuminate\Support\Facades\Event::listen($evento, [\App\Services\Saude\RegistroTarefas::class, $metodo]);
+        }
         \Carbon\Carbon::setLocale('pt_BR');
 
         Gate::policy(VeiculoAbastecimento::class, VeiculoAbastecimentoPolicy::class);

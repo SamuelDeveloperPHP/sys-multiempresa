@@ -33,6 +33,8 @@ class MapaDeIsolamentoTest extends IsolamentoTestCase
         'migrations' => 'sistema',
         'password_reset_tokens' => 'sistema',
         'sessions' => 'sistema',
+        'sistema_saude' => 'situação do servidor, só para o Master',
+        'sistema_tarefas' => 'tarefas agendadas do servidor, só para o Master',
 
         // Cadastro central
         'companies' => 'é a própria empresa',
@@ -95,6 +97,7 @@ class MapaDeIsolamentoTest extends IsolamentoTestCase
         'verification.verify' => 'link assinado de verificação de e-mail',
         'storage.local' => 'arquivo do disco local por URL assinada temporária',
         'storage.local.upload' => 'envio ao disco local por URL assinada temporária',
+        'saude.monitor' => 'situação do servidor para o monitor externo, protegida por segredo; não mostra dados',
         'stancl.tenancy.asset' => 'arquivos estáticos do pacote de tenancy',
         '_inertia/devtools/entries/{id}' => 'ferramenta de desenvolvimento do Inertia',
     ];
