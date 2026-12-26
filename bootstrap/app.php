@@ -79,6 +79,10 @@ return Application::configure(basePath: dirname(__DIR__))
         );
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Continua no arquivo de log; aqui ganha agrupamento e tela (config/erros.php).
+        $exceptions->report(function (Throwable $e): void {
+            app(\App\Services\Erros\RegistroErros::class)->excecao($e);
+        });
         $exceptions->dontFlash(['user_password', 'user_password_confirmation', 'two_factor_secret', 'recovery_codes', 'image']);
         // 419 (CSRF/sessão expirada): em vez de erro cru, volta para a página
         // anterior com um aviso. O redirect renova o cookie XSRF-TOKEN, então

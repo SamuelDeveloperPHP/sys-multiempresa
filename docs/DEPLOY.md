@@ -201,11 +201,14 @@ O que esse cron executa (`routes/console.php`):
 | `backup:executar` | todo dia, 02:30 (SP) | cópia do banco e dos arquivos ([guia](backup-restauracao.md)) |
 | `backup:verificar` | domingo, 04:30 (SP) | confere se a cópia abre e restaura |
 | `backup:vigiar` | todo dia, 09:00 (SP) | e-mail se a cópia estiver atrasada |
+| `erros:limpar` | todo dia, 03:40 (SP) | apaga do registro de erros o que passou de 90 dias |
 | `saude:vigiar` | a cada 5 min | e-mail de problema crítico que persiste por 10 min, e quando ele se resolve |
 
 Confira com `php artisan schedule:list`.
 
 **Painel de saúde.** Fica em Configurações do Sistema > Saúde do sistema: banco, agendador, backup, disco, romaneios, fila, pastas e configuração. Só o Administrador Master entra, e ele precisa da permissão "listar" do módulo "Saúde do sistema" (tela de permissões de usuários). Os limites estão em `config/saude.php`. Os e-mails vão para os mesmos destinatários do backup.
+
+**Registro de erros.** Fica em Configurações do Sistema > Erros do sistema, também só para o Administrador Master com a permissão do módulo. Junta os erros do servidor, das tarefas agendadas, do painel e do app do motorista, inclusive os que aconteceram sem rede. O mesmo problema aparece uma vez, com a contagem, a tela, a empresa e o usuário. O texto passa por uma limpeza que tira CPF, telefone, e-mail, placa, senhas e valores gravados no banco. Os registros são apagados depois de 90 dias (`ERROS_MANTER_DIAS`). `ERROS_ATIVO=false` desliga.
 
 **Monitor externo (recomendado).** Com o cron parado, nenhum e-mail sai. Para ser avisado mesmo assim, defina um segredo de pelo menos 32 caracteres e cadastre o endereço em um monitor de fora do servidor (UptimeRobot, por exemplo):
 
@@ -339,7 +342,7 @@ curl -I https://seu-host.com.br/godot/patio/index.wasm
 
 # Agendador (no servidor)
 php artisan schedule:list
-# → as 9 tarefas do item 7
+# → as 10 tarefas do item 7
 php artisan saude:vigiar --sem-aviso
 # → situação de cada verificação
 

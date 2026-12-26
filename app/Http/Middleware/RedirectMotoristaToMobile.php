@@ -33,6 +33,8 @@ class RedirectMotoristaToMobile
                 || str_starts_with($path, 'webauthn')
                 // Health check público: usado pelo useOnlineStatus do PWA
                 || str_starts_with($path, 'health')
+                // Erros do app do motorista
+                || $path === 'registro-erros'
                 // offline.html fallback do Workbox
                 || $path === 'offline.html';
 

@@ -54,5 +54,8 @@ Schedule::command('backup:vigiar')
     ->when(fn () => config('backup.ativo'))
     ->withoutOverlapping(600);
 
+// Registro de erros: prazo de guarda (config/erros.php).
+Schedule::command('erros:limpar')->dailyAt('03:40')->timezone('America/Sao_Paulo')->withoutOverlapping();
+
 // Painel de saúde: por último, para já ver o que rodou neste minuto.
 Schedule::command('saude:vigiar')->everyFiveMinutes()->withoutOverlapping(30);

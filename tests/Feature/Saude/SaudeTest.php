@@ -56,7 +56,7 @@ class SaudeTest extends AdminFrotaTestCase
             DB::table('module_permissions')->insert(['company_id' => $empresa->id, 'user_id' => $usuario->id, 'module_id' => $modulo, 'can_list' => 1]);
             $resposta = $this->comContexto($usuario->fresh(), $empresa)->get(route('admin.saude.index'))->assertStatus($esperado);
         }
-        $resposta->assertInertia(fn ($p) => $p->component('Admin/Saude/Index')->has('itens', 8)
+        $resposta->assertInertia(fn ($p) => $p->component('Admin/Saude/Index')->has('itens', 9)
             ->has('tarefas', count(app(Schedule::class)->events()))->where('geral', 'critico'));
     }
 
