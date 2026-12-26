@@ -305,6 +305,8 @@ window.addEventListener('online',  () => banner('Conexão restabelecida'));
       reconciliação em syncQueue.reconcileSwResults na abertura do app)
 - [x] Toggle de conexão + banners de status (useOnlineStatus: forcedOffline + NetworkStatusBar)
 - [x] Endpoint idempotente no servidor (deduplicação por client_uuid nos stores mobile)
+- [x] Conflito de edição: o app manda a versão que o motorista viu (`_base`), o servidor compara
+      campo a campo e o motorista decide (offline/conflitos.js, ConferenciaDeEdicao.php)
 - [x] Testes automatizados server-side: idempotência, fotos, evidência, ciclo,
       multi-tenant (tests/Feature/Mobile — schema próprio em sqlite :memory:)
 - [ ] Testes em DEVICE: primeiro acesso online → uso offline → reconexão →

@@ -12,6 +12,7 @@ import { usePage } from '@inertiajs/react';
 import useSyncStatus from '@/offline/hooks/useSyncStatus';
 import useOnlineStatus from '@/offline/hooks/useOnlineStatus';
 import useOpenCycles from '@/offline/hooks/useOpenCycles';
+import ConflitosSincronizacao from '@/Components/Mobile/ConflitosSincronizacao';
 import { confirmDialog, toast } from '@/utils/dialogs';
 
 // Rótulos amigáveis das tabelas da fila
@@ -25,15 +26,16 @@ const TABLE_LABELS = {
 
 export default function SyncButton({ compact = false }) {
     const {
-        ready, pendingCount, failedCount, rejectedCount, rejectedItems,
+        ready, pendingCount, failedCount, rejectedCount, rejectedItems, conflictItems,
         syncing, progress, lastResult, sync, lastSyncAt,
-        retryRejected, discardRejected,
+        retryRejected, discardRejected, resolverConflito,
     } = useSyncStatus();
     const { online } = useOnlineStatus();
     const { auth } = usePage().props;
     const { openDiario } = useOpenCycles(auth?.user?.id);
     const [showResult, setShowResult] = useState(false);
     const [showRejected, setShowRejected] = useState(false);
+    const [decidindo, setDecidindo] = useState(false);
 
     const handleDiscard = async (item) => {
         const label = TABLE_LABELS[item.table] || item.table;
@@ -63,6 +65,11 @@ export default function SyncButton({ compact = false }) {
     };
 
     const handleSync = async () => {
+        // Só falta decidir: reenviar não adianta, abre a decisão (funciona sem rede).
+        if (hasConflict && !hasPending) {
+            setDecidindo(true);
+            return;
+        }
         if (!online) {
             toast('Você está offline. Conecte-se para sincronizar.', 'warning');
             return;
@@ -72,8 +79,9 @@ export default function SyncButton({ compact = false }) {
         // sync() agora ENVIA a fila (se houver) e BAIXA os dados atualizados.
         const res = await sync();
         if (!res) return;
+        if (res.conflicts) setDecidindo(true);
         const nadaEnviado = (res.sent ?? 0) === 0 && (res.failed ?? 0) === 0
-            && (res.rejected ?? 0) === 0 && !res.aborted;
+            && (res.rejected ?? 0) === 0 && !res.conflicts && !res.aborted;
         if (nadaEnviado) {
             // Foi um refresh puro (não havia pendências) — feedback claro.
             toast('Dados atualizados.', 'success');
@@ -86,10 +94,13 @@ export default function SyncButton({ compact = false }) {
     const hasPending = pendingCount > 0;
     const hasFailed = failedCount > 0;
     const hasRejected = rejectedCount > 0;
+    const conflictCount = conflictItems.length;
+    const hasConflict = conflictCount > 0;
+    const aResolver = pendingCount + rejectedCount + conflictCount;
 
-    const buttonColor = !online
+    const buttonColor = !online && !hasConflict
         ? 'bg-gray-300 cursor-not-allowed text-gray-500'
-        : (hasFailed || hasRejected)
+        : (hasFailed || hasRejected || hasConflict)
             ? 'bg-red-600 hover:bg-red-700 text-white'
             : hasPending
                 ? 'bg-amber-500 hover:bg-amber-600 text-white'
@@ -112,15 +123,30 @@ export default function SyncButton({ compact = false }) {
         </div>
     ) : null;
 
+    const decisao = decidindo && hasConflict ? (
+        <ConflitosSincronizacao
+            itens={conflictItems}
+            resolver={resolverConflito}
+            onFechar={() => setDecidindo(false)}
+            onConcluir={() => {
+                setDecidindo(false);
+                if (online) sync().then((res) => { if (res?.conflicts) setDecidindo(true); });
+                else toast('Decisão guardada. Envie quando tiver internet.', 'success');
+            }}
+        />
+    ) : null;
+
     if (compact) {
         return (
             <>
             {syncOverlay}
+            {decisao}
             <button
                 onClick={handleSync}
-                disabled={syncing || !online}
+                disabled={syncing || (!online && !hasConflict)}
                 title={
                     syncing ? 'Sincronizando…' :
+                    hasConflict ? `${conflictCount} registro(s) para você decidir` :
                     !online ? 'Você está offline' :
                     !ready ? 'Verificando sincronização…' :
                     hasRejected ? `${rejectedCount} registro(s) rejeitado(s) — abra a sincronização` :
@@ -132,9 +158,9 @@ export default function SyncButton({ compact = false }) {
             >
                 {/* Spinner animado enquanto envia (feedback claro de progresso) */}
                 <i className={`fa-solid ${syncing ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-up'} text-lg`} />
-                {(hasPending || hasRejected) && !syncing && (
+                {aResolver > 0 && !syncing && (
                     <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center">
-                        {(pendingCount + rejectedCount) > 99 ? '99+' : pendingCount + rejectedCount}
+                        {aResolver > 99 ? '99+' : aResolver}
                     </span>
                 )}
             </button>
@@ -145,9 +171,10 @@ export default function SyncButton({ compact = false }) {
     return (
         <div className="flex flex-col gap-1 w-full">
             {syncOverlay}
+            {decisao}
             <button
                 onClick={handleSync}
-                disabled={syncing || !online}
+                disabled={syncing || (!online && !hasConflict)}
                 className={`flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl font-semibold text-base transition-colors ${buttonColor}`}
             >
                 {syncing ? (
@@ -160,6 +187,7 @@ export default function SyncButton({ compact = false }) {
                         <i className="fa-solid fa-cloud-arrow-up text-lg" />
                         <span>
                             {!ready ? 'Verificando…'
+                                : hasConflict && !hasPending ? `Decidir (${conflictCount})`
                                 : (hasPending || hasRejected)
                                     ? `Enviar dados (${pendingCount + rejectedCount})`
                                     : 'Tudo sincronizado'}
@@ -180,6 +208,7 @@ export default function SyncButton({ compact = false }) {
                     {lastResult.sent} enviado(s)
                     {lastResult.failed > 0 ? `, ${lastResult.failed} falharam` : ''}
                     {lastResult.rejected > 0 ? `, ${lastResult.rejected} rejeitado(s)` : ''}
+                    {lastResult.conflicts > 0 ? `, ${lastResult.conflicts} para você decidir` : ''}
                     {lastResult.aborted ? ' — sessão expirada' : ''}
                 </div>
             )}
@@ -188,6 +217,18 @@ export default function SyncButton({ compact = false }) {
                 <div className="text-[10px] text-gray-400 text-center">
                     Última sinc: {new Date(lastSyncAt).toLocaleString('pt-BR')}
                 </div>
+            )}
+
+            {/* Mudaram no sistema antes de a alteração chegar: o motorista escolhe o valor */}
+            {hasConflict && !syncing && (
+                <button
+                    type="button"
+                    onClick={() => setDecidindo(true)}
+                    className="w-full min-h-[44px] flex items-center justify-between gap-2 text-left bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-[13px] font-semibold text-red-800"
+                >
+                    <span>{conflictCount === 1 ? '1 registro mudou no sistema. Decida qual valor vale.' : `${conflictCount} registros mudaram no sistema. Decida quais valores valem.`}</span>
+                    <i className="fa-solid fa-chevron-right" aria-hidden="true" />
+                </button>
             )}
 
             {/* Rejeitados pelo servidor (erro permanente): triagem manual */}

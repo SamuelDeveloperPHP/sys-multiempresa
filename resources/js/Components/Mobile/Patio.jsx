@@ -136,11 +136,21 @@ export function Aviso({ tipo = 'info', children, className = '' }) {
     );
 }
 
+/** Aviso das telas de detalhe enquanto o registro do aparelho não chegou ao servidor. */
+export function AvisoDeEnvio({ status, detalhe = '' }) {
+    if (!status || status === 'synced') return null;
+    if (status === 'conflict') {
+        return <Aviso tipo="atencao">Este registro mudou no sistema. Toque no botão de envio, no alto da tela, para decidir qual valor vale.</Aviso>;
+    }
+    return <Aviso tipo="pendente">Ainda não foi enviado ao servidor.{detalhe && ` ${detalhe}`}</Aviso>;
+}
+
 const SELOS = {
     pending_create: { texto: 'Não enviado', classe: 'bg-patio-amarelo text-patio-ink' },
     pending_update: { texto: 'Editado', classe: 'bg-patio-amarelo text-patio-ink' },
     pending_delete: { texto: 'A excluir', classe: 'bg-red-700 text-white' },
     rejected: { texto: 'Rejeitado', classe: 'bg-red-700 text-white' },
+    conflict: { texto: 'Decidir', classe: 'bg-red-700 text-white' },
 };
 
 /** Selo do estado de envio; nada quando o registro já está no servidor. */

@@ -9,6 +9,7 @@ import db, { setLastSync } from '../db';
 import apiClient from '../api/client';
 import ENDPOINTS from '../api/endpoints';
 import { localCreate, localUpdate, localDelete } from '../syncQueue';
+import { receberDoServidor } from '../receber';
 
 // -----------------------------------------------------------------------------
 // SYNC: baixa do servidor
@@ -30,15 +31,8 @@ export async function syncByVeiculo(veiculoId) {
     // recebido, mas o pós-processamento do envio não removeu a cópia local.
     const serverUuids = new Set(rows.map(r => r.client_uuid).filter(Boolean));
 
+    await receberDoServidor('abastecimentos', rows, r => r.veiculo_id === Number(veiculoId));
     await db.transaction('rw', db.abastecimentos, async () => {
-        // remove só os sincronizados desse veículo, mantém pendentes
-        await db.abastecimentos
-            .where('veiculo_id').equals(Number(veiculoId))
-            .and(r => r._sync_status === 'synced')
-            .delete();
-        if (rows.length) {
-            await db.abastecimentos.bulkPut(rows);
-        }
         // Auto-cura de duplicatas fantasma já presentes no aparelho: se um
         // registro local pendente tem client_uuid que o servidor devolveu, ele
         // já foi enviado — some com a cópia local para o "Pendente" não persistir.
@@ -46,7 +40,7 @@ export async function syncByVeiculo(veiculoId) {
             const ghosts = await db.abastecimentos
                 .where('veiculo_id').equals(Number(veiculoId))
                 .and(r => r._sync_status && r._sync_status !== 'synced'
-                    && r.client_uuid && serverUuids.has(r.client_uuid))
+                    && r._local_id && r.client_uuid && serverUuids.has(r.client_uuid))
                 .toArray();
             for (const g of ghosts) await db.abastecimentos.delete(g.id);
         }
@@ -98,11 +92,7 @@ export async function syncAllRecent() {
     const rows = (data?.data || data?.abastecimentos || []).map(r => ({
         ...r, _sync_status: 'synced', _local_id: null,
     }));
-    await db.transaction('rw', db.abastecimentos, async () => {
-        // Limpa só os synced (mantém pendentes)
-        await db.abastecimentos.filter(r => r._sync_status === 'synced').delete();
-        if (rows.length) await db.abastecimentos.bulkPut(rows);
-    });
+    await receberDoServidor('abastecimentos', rows);
     await setLastSync('abastecimentos:all');
     return rows.length;
 }

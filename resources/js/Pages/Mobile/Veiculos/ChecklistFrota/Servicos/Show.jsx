@@ -11,7 +11,7 @@ import repo from '@/offline/repositories/checklistsRepo';
 import veiculosRepo from '@/offline/repositories/veiculosRepo';
 import { GrantedModules } from '@/offline/MobileContext';
 import { allows } from '@/offline/modulePermissions';
-import { patio, Aviso, FaixaVeiculo, RodapeDeAcoes, Destaque, LinhaDeDetalhe } from '@/Components/Mobile/Patio';
+import { patio, FaixaVeiculo, RodapeDeAcoes, Destaque, LinhaDeDetalhe, AvisoDeEnvio } from '@/Components/Mobile/Patio';
 import { resumoDoChecklist } from '@/offline/resumoChecklist';
 
 const br = (n) => Number(n || 0).toLocaleString('pt-BR');
@@ -58,7 +58,6 @@ export default function ChecklistServicoShow({ veiculoId, servicoId }) {
     }
 
     const r = resumoDoChecklist(s);
-    const enviado = !s._sync_status || s._sync_status === 'synced';
 
     return (
         <MobileLayout header="Checklist" backUrl={voltar} hideBottomNav>
@@ -76,7 +75,7 @@ export default function ChecklistServicoShow({ veiculoId, servicoId }) {
             </FaixaVeiculo>
 
             <div className="p-4 space-y-3">
-                {!enviado && <Aviso tipo="pendente">Ainda não foi enviado ao servidor.</Aviso>}
+                <AvisoDeEnvio status={s._sync_status} />
 
                 {(s.responsavel || s.km_atual != null || s.hr_atual != null) && (
                     <section className={`${patio.cartao} divide-y-2 divide-patio-painel`}>

@@ -24,6 +24,7 @@ use App\Models\Frota\VeiculoQuilometragem;
 use App\Models\Funcionario;
 use App\Models\FuncionarioFuncao;
 use App\Models\Obra;
+use App\Models\User;
 use App\Policies\Frota\VeiculoAbastecimentoPolicy;
 use App\Policies\Frota\VeiculoChecklistServicoPolicy;
 use App\Policies\Frota\VeiculoDiarioBordoPolicy;
@@ -31,11 +32,15 @@ use App\Services\Frota\ChecklistExecutionContract;
 use App\Services\Frota\ChecklistSubmission;
 use App\Services\Frota\CicloAbertoService;
 use App\Services\Frota\IndicadoresAbastecimento;
+use App\Services\Mobile\ConferenciaDeEdicao;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
@@ -75,6 +80,74 @@ class MobileApiController extends Controller
         abort_if(! $veiculo, 403, 'Veículo não encontrado ou não pertence à sua empresa.');
 
         return $veiculo;
+    }
+
+    /**
+     * Registro travado até o fim da transação: duas edições ao mesmo tempo são
+     * conferidas uma depois da outra.
+     */
+    private function registroParaAlterar(string $modelClass, $id): Model
+    {
+        $rec = $modelClass::query()->lockForUpdate()->find($id);
+        abort_if(! $rec, 404, 'Este registro foi excluído do sistema depois que você o baixou.');
+
+        return $rec;
+    }
+
+    /**
+     * Confere a edição com o que mudou no servidor desde que o app baixou o registro.
+     * Devolve os dados a gravar e os campos que o motorista mudou (null sem `_base`).
+     *
+     * @return array{0: array, 1: ?array}
+     */
+    private function conferirEdicao(Request $request, string $tipo, Model $rec, array $atual, array $dados): array
+    {
+        $base = $request->input('_base');
+        if (! is_array($base)) {
+            return [$dados, null];
+        }
+        $resultado = ConferenciaDeEdicao::edicao($tipo, $dados, $atual, $base);
+        $this->recusarSeHouverConflito($resultado['conflitos'], $rec, $atual, 'alteração');
+
+        return [$resultado['dados'], $resultado['mudados']];
+    }
+
+    private function conferirExclusao(Request $request, string $tipo, Model $rec, array $atual): void
+    {
+        $base = $request->input('_base');
+        if (is_array($base)) {
+            $this->recusarSeHouverConflito(ConferenciaDeEdicao::exclusao($tipo, $atual, $base), $rec, $atual, 'exclusão');
+        }
+    }
+
+    private function recusarSeHouverConflito(array $campos, Model $rec, array $atual, string $acao): void
+    {
+        if ($campos === []) {
+            return;
+        }
+        $email = $rec->user_edit;
+        throw new HttpResponseException(response()->json([
+            'code' => 'conflito',
+            'message' => "Este registro mudou no sistema antes de a sua {$acao} chegar.",
+            'data' => [
+                'campos' => $campos,
+                'registro' => $atual,
+                'alterado_por' => $email ? User::query()->where('email', $email)->value('name') : null,
+                'por_voce' => $email !== null && $email === Auth::user()?->email,
+                'alterado_em' => $rec->updated_at?->toIso8601String(),
+            ],
+        ], 409));
+    }
+
+    /** A decisão do motorista fica na auditoria, além do antes e depois que toda alteração já grava. */
+    private function auditarConflitoResolvido(Request $request, string $modulo, Model $rec): void
+    {
+        if ($request->boolean('_resolvido')) {
+            log_activity('conflito_sincronizacao_resolvido', [
+                'module' => $modulo,
+                'description' => 'O motorista decidiu um conflito entre o app e o sistema.',
+            ], $rec);
+        }
     }
 
     /**
@@ -398,54 +471,62 @@ class MobileApiController extends Controller
 
     public function abastecimentosUpdate(UpdateAbastecimentoRequest $request, $id)
     {
-        $rec = VeiculoAbastecimento::findOrFail($id);
-        $this->veiculoDaEmpresa((int) $rec->veiculo_id);
-        $isOverride = ! app(VeiculoAbastecimentoPolicy::class)->isOwner($request->user(), $rec);
-        Gate::authorize('update', $rec);
-        $before = $rec->toArray();
-        $payload = $this->normalizeAbastecimento($request->validated(), false);
-        // Edição via sync também é uma recepção no servidor: recarimba.
-        $payload['sync_status'] = 1;
-        $payload['data_sincronizacao'] = now();
-        // Troca de foto do comprovante na edição (mesma convenção do store)
-        $foto = $this->salvarFotoBase64($request->validated()['arquivo_app_data_url'] ?? null, 'abastecimentos');
-        if ($foto) {
-            $payload['arquivo_app'] = $foto['nome'];
-            $payload['arquivo_servidor'] = $foto['url'];
-        }
-        $rec->update($payload);
-        $rec = $rec->fresh();
-        $this->auditMobileOwnershipOverride(
-            $isOverride,
-            'update',
-            'frota.abastecimentos',
-            $rec,
-            $before,
-            $rec->toArray(),
-        );
+        return DB::transaction(function () use ($request, $id) {
+            $rec = $this->registroParaAlterar(VeiculoAbastecimento::class, $id);
+            $this->veiculoDaEmpresa((int) $rec->veiculo_id);
+            $isOverride = ! app(VeiculoAbastecimentoPolicy::class)->isOwner($request->user(), $rec);
+            Gate::authorize('update', $rec);
+            $before = $rec->toArray();
+            [$dados] = $this->conferirEdicao($request, 'abastecimento', $rec, $this->mapUmAbastecimento($rec), $request->validated());
+            $payload = $this->normalizeAbastecimento($dados, false);
+            // Edição via sync também é uma recepção no servidor: recarimba.
+            $payload['sync_status'] = 1;
+            $payload['data_sincronizacao'] = now();
+            // Troca de foto do comprovante na edição (mesma convenção do store)
+            $foto = $this->salvarFotoBase64($dados['arquivo_app_data_url'] ?? null, 'abastecimentos');
+            if ($foto) {
+                $payload['arquivo_app'] = $foto['nome'];
+                $payload['arquivo_servidor'] = $foto['url'];
+            }
+            $rec->update($payload);
+            $rec = $rec->fresh();
+            $this->auditMobileOwnershipOverride(
+                $isOverride,
+                'update',
+                'frota.abastecimentos',
+                $rec,
+                $before,
+                $rec->toArray(),
+            );
+            $this->auditarConflitoResolvido($request, 'frota.abastecimentos', $rec);
 
-        return response()->json(['status' => true, 'data' => $this->mapUmAbastecimento($rec)]);
+            return response()->json(['status' => true, 'data' => $this->mapUmAbastecimento($rec)]);
+        });
     }
 
-    public function abastecimentosDestroy($id)
+    public function abastecimentosDestroy(Request $request, $id)
     {
-        $rec = VeiculoAbastecimento::findOrFail($id);
-        $this->veiculoDaEmpresa((int) $rec->veiculo_id);
-        $user = Auth::user();
-        $isOverride = ! app(VeiculoAbastecimentoPolicy::class)->isOwner($user, $rec);
-        Gate::authorize('delete', $rec);
-        $before = $rec->toArray();
-        $rec->delete();
-        $this->auditMobileOwnershipOverride(
-            $isOverride,
-            'delete',
-            'frota.abastecimentos',
-            $rec,
-            $before,
-            $rec->toArray(),
-        );
+        return DB::transaction(function () use ($request, $id) {
+            $rec = $this->registroParaAlterar(VeiculoAbastecimento::class, $id);
+            $this->veiculoDaEmpresa((int) $rec->veiculo_id);
+            $user = Auth::user();
+            $isOverride = ! app(VeiculoAbastecimentoPolicy::class)->isOwner($user, $rec);
+            Gate::authorize('delete', $rec);
+            $before = $rec->toArray();
+            $this->conferirExclusao($request, 'abastecimento', $rec, $this->mapUmAbastecimento($rec));
+            $rec->delete();
+            $this->auditMobileOwnershipOverride(
+                $isOverride,
+                'delete',
+                'frota.abastecimentos',
+                $rec,
+                $before,
+                $rec->toArray(),
+            );
+            $this->auditarConflitoResolvido($request, 'frota.abastecimentos', $rec);
 
-        return response()->json(['status' => true]);
+            return response()->json(['status' => true]);
+        });
     }
 
     private function normalizeAbastecimento(array $in, bool $create = true): array
@@ -584,65 +665,78 @@ class MobileApiController extends Controller
 
     public function diarioUpdate(UpdateDiarioBordoRequest $request, $id)
     {
-        $rec = VeiculoDiarioBordo::findOrFail($id);
-        $this->veiculoDaEmpresa((int) $rec->id_veiculo);
-        $isOverride = ! app(VeiculoDiarioBordoPolicy::class)->isOwner($request->user(), $rec);
-        Gate::authorize('update', $rec);
-        $before = $rec->toArray();
-        $payload = $this->normalizeDiario($request->validated(), false);
+        return DB::transaction(function () use ($request, $id) {
+            $rec = $this->registroParaAlterar(VeiculoDiarioBordo::class, $id);
+            $this->veiculoDaEmpresa((int) $rec->id_veiculo);
+            $isOverride = ! app(VeiculoDiarioBordoPolicy::class)->isOwner($request->user(), $rec);
+            Gate::authorize('update', $rec);
+            $before = $rec->toArray();
+            [$dados, $mudados] = $this->conferirEdicao($request, 'diario', $rec, $this->mapDiario($rec), $request->validated());
+            $payload = $this->normalizeDiario($dados, false);
 
-        // Fechamento de ciclo: explícito (ciclo_status) ou implícito (horário/hr/km final).
-        if (strtoupper((string) $request->input('ciclo_status')) === CicloAbertoService::STATUS_FECHADO
-            || $request->filled('horario_final') || $request->filled('hr_final') || $request->filled('km_final')) {
-            $payload['ciclo_status'] = CicloAbertoService::STATUS_FECHADO;
-        }
+            // Fechamento de ciclo: explícito (ciclo_status) ou implícito (horário/hr/km final).
+            // Com `_base`, só fecha se o motorista mexeu nisso: editar o texto de um diário
+            // que o painel reabriu não pode fechá-lo de novo.
+            $deFechamento = ['ciclo_status', 'horario_final', 'hr_final', 'km_final'];
+            $mexeu = $mudados === null ? $deFechamento : array_intersect($deFechamento, $mudados);
+            if (collect($mexeu)->contains(fn ($campo) => $campo === 'ciclo_status'
+                ? strtoupper((string) ($dados[$campo] ?? '')) === CicloAbertoService::STATUS_FECHADO
+                : filled($dados[$campo] ?? null))) {
+                $payload['ciclo_status'] = CicloAbertoService::STATUS_FECHADO;
+            }
 
-        // Foto do FECHAMENTO — coluna própria para não sobrescrever a da abertura
-        $fotoFech = $this->salvarFotoBase64($request->validated()['arquivo_fechamento_data_url'] ?? null, 'diario_bordo');
-        if ($fotoFech) {
-            $payload['arquivo_fechamento_app'] = $fotoFech['nome'];
-            $payload['arquivo_fechamento_servidor'] = $fotoFech['url'];
-        }
-        // Troca da foto de abertura (edição)
-        $fotoAb = $this->salvarFotoBase64($request->validated()['arquivo_app_data_url'] ?? null, 'diario_bordo');
-        if ($fotoAb) {
-            $payload['arquivo_app'] = $fotoAb['nome'];
-            $payload['arquivo_servidor'] = $fotoAb['url'];
-        }
+            // Foto do FECHAMENTO — coluna própria para não sobrescrever a da abertura
+            $fotoFech = $this->salvarFotoBase64($dados['arquivo_fechamento_data_url'] ?? null, 'diario_bordo');
+            if ($fotoFech) {
+                $payload['arquivo_fechamento_app'] = $fotoFech['nome'];
+                $payload['arquivo_fechamento_servidor'] = $fotoFech['url'];
+            }
+            // Troca da foto de abertura (edição)
+            $fotoAb = $this->salvarFotoBase64($dados['arquivo_app_data_url'] ?? null, 'diario_bordo');
+            if ($fotoAb) {
+                $payload['arquivo_app'] = $fotoAb['nome'];
+                $payload['arquivo_servidor'] = $fotoAb['url'];
+            }
 
-        $rec->update($payload);
-        $rec = $rec->fresh();
-        $this->auditMobileOwnershipOverride(
-            $isOverride,
-            'update',
-            'frota.diario',
-            $rec,
-            $before,
-            $rec->toArray(),
-        );
+            $rec->update($payload);
+            $rec = $rec->fresh();
+            $this->auditMobileOwnershipOverride(
+                $isOverride,
+                'update',
+                'frota.diario',
+                $rec,
+                $before,
+                $rec->toArray(),
+            );
+            $this->auditarConflitoResolvido($request, 'frota.diario', $rec);
 
-        return response()->json(['status' => true, 'data' => $this->mapDiario($rec)]);
+            return response()->json(['status' => true, 'data' => $this->mapDiario($rec)]);
+        });
     }
 
-    public function diarioDestroy($id)
+    public function diarioDestroy(Request $request, $id)
     {
-        $rec = VeiculoDiarioBordo::findOrFail($id);
-        $this->veiculoDaEmpresa((int) $rec->id_veiculo);
-        $user = Auth::user();
-        $isOverride = ! app(VeiculoDiarioBordoPolicy::class)->isOwner($user, $rec);
-        Gate::authorize('delete', $rec);
-        $before = $rec->toArray();
-        $rec->delete();
-        $this->auditMobileOwnershipOverride(
-            $isOverride,
-            'delete',
-            'frota.diario',
-            $rec,
-            $before,
-            $rec->toArray(),
-        );
+        return DB::transaction(function () use ($request, $id) {
+            $rec = $this->registroParaAlterar(VeiculoDiarioBordo::class, $id);
+            $this->veiculoDaEmpresa((int) $rec->id_veiculo);
+            $user = Auth::user();
+            $isOverride = ! app(VeiculoDiarioBordoPolicy::class)->isOwner($user, $rec);
+            Gate::authorize('delete', $rec);
+            $before = $rec->toArray();
+            $this->conferirExclusao($request, 'diario', $rec, $this->mapDiario($rec));
+            $rec->delete();
+            $this->auditMobileOwnershipOverride(
+                $isOverride,
+                'delete',
+                'frota.diario',
+                $rec,
+                $before,
+                $rec->toArray(),
+            );
+            $this->auditarConflitoResolvido($request, 'frota.diario', $rec);
 
-        return response()->json(['status' => true]);
+            return response()->json(['status' => true]);
+        });
     }
 
     private function normalizeDiario(array $in, bool $create = true): array
@@ -892,63 +986,71 @@ class MobileApiController extends Controller
         $id,
         ChecklistSubmission $submission,
     ) {
-        $rec = VeiculoChecklistServico::findOrFail($id);
-        $this->veiculoDaEmpresa((int) $rec->id_veiculo);
-        $isOverride = ! app(VeiculoChecklistServicoPolicy::class)->isOwner($request->user(), $rec);
-        Gate::authorize('update', $rec);
-        $before = $rec->toArray();
+        return DB::transaction(function () use ($request, $id, $submission) {
+            $rec = $this->registroParaAlterar(VeiculoChecklistServico::class, $id);
+            $this->veiculoDaEmpresa((int) $rec->id_veiculo);
+            $isOverride = ! app(VeiculoChecklistServicoPolicy::class)->isOwner($request->user(), $rec);
+            Gate::authorize('update', $rec);
+            $before = $rec->toArray();
+            [$dados] = $this->conferirEdicao($request, 'checklist', $rec, $this->mapChecklistServico($rec), $request->validated());
 
-        $payload = $request->only([
-            'data', 'responsavel', 'km_atual', 'hr_atual', 'observacao_geral',
-        ]);
-        if ($request->has('respostas')) {
-            // Validadas + fotos base64 extraídas para arquivo (foto_path).
-            $prepared = $submission->prepareForExecution($rec, $request->validated()['respostas']);
-            $payload['respostas'] = $this->extrairFotosRespostas($prepared['respostas'], $rec->respostas ?? []);
-            $payload['template_versao'] = $prepared['template_versao'];
-            $payload['template_snapshot'] = $prepared['template_snapshot'];
-            $payload['resultado_inspecao'] = $prepared['resultado_inspecao'];
-            $payload['requer_acao'] = $prepared['requer_acao'];
-        }
-        if (isset($payload['data'])) {
-            $payload['data_execucao'] = $payload['data'];
-            unset($payload['data']);
-        }
-        // Checklist não tem mais ciclo — status_ciclo não é alterado em edição.
-        $payload['user_edit'] = Auth::user()?->email;
-        $rec->update($payload);
-        $rec = $rec->fresh();
-        $this->auditMobileOwnershipOverride(
-            $isOverride,
-            'update',
-            'frota.checklist-execucoes',
-            $rec,
-            $before,
-            $rec->toArray(),
-        );
+            $payload = Arr::only($dados, [
+                'data', 'responsavel', 'km_atual', 'hr_atual', 'observacao_geral',
+            ]);
+            if (isset($dados['respostas'])) {
+                // Validadas + fotos base64 extraídas para arquivo (foto_path).
+                $prepared = $submission->prepareForExecution($rec, $dados['respostas']);
+                $payload['respostas'] = $this->extrairFotosRespostas($prepared['respostas'], $rec->respostas ?? []);
+                $payload['template_versao'] = $prepared['template_versao'];
+                $payload['template_snapshot'] = $prepared['template_snapshot'];
+                $payload['resultado_inspecao'] = $prepared['resultado_inspecao'];
+                $payload['requer_acao'] = $prepared['requer_acao'];
+            }
+            if (isset($payload['data'])) {
+                $payload['data_execucao'] = $payload['data'];
+                unset($payload['data']);
+            }
+            // Checklist não tem mais ciclo — status_ciclo não é alterado em edição.
+            $payload['user_edit'] = Auth::user()?->email;
+            $rec->update($payload);
+            $rec = $rec->fresh();
+            $this->auditMobileOwnershipOverride(
+                $isOverride,
+                'update',
+                'frota.checklist-execucoes',
+                $rec,
+                $before,
+                $rec->toArray(),
+            );
+            $this->auditarConflitoResolvido($request, 'frota.checklist-execucoes', $rec);
 
-        return response()->json(['status' => true, 'data' => $this->mapChecklistServico($rec)]);
+            return response()->json(['status' => true, 'data' => $this->mapChecklistServico($rec)]);
+        });
     }
 
-    public function checklistServicosDestroy($id)
+    public function checklistServicosDestroy(Request $request, $id)
     {
-        $rec = VeiculoChecklistServico::findOrFail($id);
-        $this->veiculoDaEmpresa((int) $rec->id_veiculo);
-        $user = Auth::user();
-        $isOverride = ! app(VeiculoChecklistServicoPolicy::class)->isOwner($user, $rec);
-        Gate::authorize('delete', $rec);
-        $before = $rec->toArray();
-        $rec->delete();
-        $this->auditMobileOwnershipOverride(
-            $isOverride,
-            'delete',
-            'frota.checklist-execucoes',
-            $rec,
-            $before,
-            $rec->toArray(),
-        );
+        return DB::transaction(function () use ($request, $id) {
+            $rec = $this->registroParaAlterar(VeiculoChecklistServico::class, $id);
+            $this->veiculoDaEmpresa((int) $rec->id_veiculo);
+            $user = Auth::user();
+            $isOverride = ! app(VeiculoChecklistServicoPolicy::class)->isOwner($user, $rec);
+            Gate::authorize('delete', $rec);
+            $before = $rec->toArray();
+            $this->conferirExclusao($request, 'checklist', $rec, $this->mapChecklistServico($rec));
+            $rec->delete();
+            $this->auditMobileOwnershipOverride(
+                $isOverride,
+                'delete',
+                'frota.checklist-execucoes',
+                $rec,
+                $before,
+                $rec->toArray(),
+            );
+            $this->auditarConflitoResolvido($request, 'frota.checklist-execucoes', $rec);
 
-        return response()->json(['status' => true]);
+            return response()->json(['status' => true]);
+        });
     }
 
     private function mapChecklistServico(VeiculoChecklistServico $r): array

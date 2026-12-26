@@ -12,7 +12,8 @@
 // aberto continua sendo o caminho principal em todas as plataformas.
 //
 // SEGURANÇA DO REPLAY: os creates carregam client_uuid e o servidor deduplica;
-// updates são PUT idempotentes; DELETE 404 = já apagado. Portanto, mesmo que o
+// updates são PUT idempotentes e levam a versão
+// que o motorista viu (_base), que o servidor confere; DELETE 404 = já apagado. Portanto, mesmo que o
 // app e este handler enviem o mesmo item (corrida), não há duplicação.
 //
 // RECONCILIAÇÃO: este handler NÃO mexe nas tabelas de dados locais (a lógica
@@ -77,12 +78,26 @@ function getQueuedItems(db) {
     });
 }
 
-function putQueuedItem(db, item) {
+// Grava o resultado do envio, a menos que o motorista tenha mexido no item
+// enquanto ele viajava: nesse caso vale o que está na fila. Se foi uma nova
+// edição, a base passa a ser o registro que o servidor acabou de devolver.
+function putQueuedItem(db, item, lidoEm) {
     return new Promise((resolve, reject) => {
         const tx = db.transaction(QUEUE_STORE, 'readwrite');
-        const req = tx.objectStore(QUEUE_STORE).put(item);
-        req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error);
+        const store = tx.objectStore(QUEUE_STORE);
+        const req = store.get(item.id);
+        req.onsuccess = () => {
+            const atual = req.result;
+            if (!atual) return;
+            if (atual.updated_at === lidoEm) {
+                store.put(item);
+            } else if (item.status === 'completed' && atual.op === 'update' && atual.payload?._base && item.server_data?.id) {
+                store.put({ ...atual, payload: { ...atual.payload, _base: item.server_data } });
+            }
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
     });
 }
 
@@ -140,7 +155,7 @@ async function processPendingQueue(scope) {
                         'X-XSRF-TOKEN': xsrf,
                         'X-Mobile-Context': scope,
                     },
-                    body: metodo === 'DELETE' ? undefined : JSON.stringify(item.payload || {}),
+                    body: JSON.stringify(item.payload || {}),
                 });
             } catch (_) {
                 // Rede caiu no meio do sync — marca failed e sinaliza retry
@@ -151,7 +166,7 @@ async function processPendingQueue(scope) {
                     attempts: (item.attempts || 0) + 1,
                     last_error: 'Falha de rede durante Background Sync',
                     updated_at: new Date().toISOString(),
-                });
+                }, item.updated_at);
                 continue;
             }
 
@@ -168,8 +183,20 @@ async function processPendingQueue(scope) {
                     server_data: serverData,
                     last_error: null,
                     updated_at: new Date().toISOString(),
-                });
-            } else if (resp.status === 409 || resp.status === 401 || resp.status === 419) {
+                }, item.updated_at);
+            } else if (resp.status === 409) {
+                const j = await resp.json().catch(() => null);
+                if (j?.code !== 'conflito') return; // trocou de usuário ou de empresa
+                // O registro mudou no servidor: o motorista decide na próxima abertura do app.
+                await putQueuedItem(db, {
+                    ...item,
+                    status: 'conflict',
+                    sw_processed: true,
+                    conflito: j.data,
+                    last_error: j.message,
+                    updated_at: new Date().toISOString(),
+                }, item.updated_at);
+            } else if (resp.status === 401 || resp.status === 419) {
                 // Sessão expirou: nada mais vai passar — para tudo, sem retry.
                 return;
             } else if (resp.status >= 500 || resp.status === 408 || resp.status === 429) {
@@ -180,7 +207,7 @@ async function processPendingQueue(scope) {
                     attempts: (item.attempts || 0) + 1,
                     last_error: `HTTP ${resp.status} no Background Sync`,
                     updated_at: new Date().toISOString(),
-                });
+                }, item.updated_at);
             } else {
                 // 4xx permanente — mesma semântica do syncQueue do app
                 let msg = `HTTP ${resp.status}`;
@@ -195,7 +222,7 @@ async function processPendingQueue(scope) {
                     attempts: (item.attempts || 0) + 1,
                     last_error: msg,
                     updated_at: new Date().toISOString(),
-                });
+                }, item.updated_at);
             }
         }
 

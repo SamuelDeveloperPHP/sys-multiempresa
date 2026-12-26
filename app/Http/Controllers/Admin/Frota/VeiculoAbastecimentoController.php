@@ -202,6 +202,7 @@ class VeiculoAbastecimentoController extends Controller
     {
         $data = $this->validar($request);
         $data = app(PrepararAbastecimento::class)->dados($data, Veiculo::findOrFail($data['veiculo_id']));
+        $data['user_edit'] = $request->user()?->email;
         $abastecimento->update($data);
 
         return redirect()->route('admin.frota.abastecimentos.index')->with('success', 'Abastecimento atualizado.');

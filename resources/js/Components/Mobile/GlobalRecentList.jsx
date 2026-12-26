@@ -213,6 +213,7 @@ function SyncBadge({ status }) {
         pending_create: { label: 'Pendente', color: 'bg-amber-100 text-amber-700' },
         pending_update: { label: 'Editado', color: 'bg-blue-100 text-blue-700' },
         pending_delete: { label: 'A excluir', color: 'bg-red-100 text-red-700' },
+        conflict: { label: 'Decidir', color: 'bg-red-100 text-red-700' },
     };
     const m = map[status]; if (!m) return null;
     return <span className={`text-[9px] px-1.5 py-0.5 rounded ${m.color} font-medium`}>{m.label}</span>;
