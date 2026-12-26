@@ -64,7 +64,7 @@ class Defeito3DController extends Controller
                     'modelo_3d_id' => $v->modelo_3d_id,
                 ]),
             'modelos'   => Modelo3D::query()->where('ativo', true)->orderBy('nome')->get()
-                ->map(fn (Modelo3D $m) => ['id' => $m->id, 'nome' => $m->nome, 'url' => $m->urlArquivo()]),
+                ->map(fn (Modelo3D $m) => ['id' => $m->id, 'nome' => $m->nome, 'url' => $m->urlArquivo(), 'url_chave' => $m->urlChave()]),
             'tipos'     => ['Amassado', 'Trinca', 'Quebrado', 'Vazamento', 'Desgaste', 'Ruído', 'Elétrico', 'Folga', 'Outro'],
         ]);
     }
@@ -234,7 +234,7 @@ class Defeito3DController extends Controller
             'veiculo'       => $d->veiculo ? [
                 'id' => $d->veiculo->id, 'prefixo' => $d->veiculo->prefixo, 'placa' => $d->veiculo->placa, 'modelo' => $d->veiculo->modelo,
             ] : null,
-            'modelo_3d'     => $modelo ? ['id' => $modelo->id, 'nome' => $modelo->nome, 'url' => $modelo->urlArquivo()] : null,
+            'modelo_3d'     => $modelo ? ['id' => $modelo->id, 'nome' => $modelo->nome, 'url' => $modelo->urlArquivo(), 'url_chave' => $modelo->urlChave()] : null,
         ];
     }
 

@@ -13,6 +13,7 @@ import db, { activeScope, getMeta } from '../db';
 import apiClient from '../api/client';
 import { allows, permissionKey, requireLocalAction } from '../modulePermissions';
 import { registerBackgroundSync } from '../syncQueue';
+import { importarChave } from '../../Components/Frota/arquivo3d.js';
 
 const SLUG = 'frota.defeitos-3d';
 
@@ -53,6 +54,9 @@ export async function baixarModelo(id) {
         const resp = await apiClient.get(meta.arquivo, { responseType: 'arraybuffer', timeout: 180000 });
         arquivo = resp.data;
     }
+    // Modelo protegido: o arquivo fica cifrado no aparelho e a chave entra como CryptoKey,
+    // que abre o modelo sem rede mas não pode ser lida de volta.
+    const chave = meta.chave ? await importarChave(meta.chave) : null;
     if (scope !== activeScope) throw new Error('Usuário ou empresa mudou durante o download.');
 
     const registro = {
@@ -63,6 +67,7 @@ export async function baixarModelo(id) {
         // O PHP manda [] quando não há nome nenhum.
         pecas: Array.isArray(data.pecas) ? {} : (data.pecas || {}),
         arquivo,
+        chave,
         baixado_em: new Date().toISOString(),
     };
     await db.modelos_3d.put(registro);

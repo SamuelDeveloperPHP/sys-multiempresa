@@ -18,7 +18,7 @@ class Modelo3D extends Model
     protected $table = 'frota_modelos_3d';
 
     protected $fillable = [
-        'company_id', 'nome', 'descricao', 'arquivo', 'tamanho_bytes', 'hash', 'ativo',
+        'company_id', 'nome', 'descricao', 'arquivo', 'tamanho_bytes', 'hash', 'chave', 'ativo',
         'user_create', 'user_edit',
     ];
 
@@ -26,9 +26,10 @@ class Modelo3D extends Model
         'company_id'    => 'integer',
         'tamanho_bytes' => 'integer',
         'ativo'         => 'boolean',
+        'chave'         => 'encrypted',
     ];
 
-    protected $hidden = ['arquivo'];
+    protected $hidden = ['arquivo', 'chave'];
 
     public function pecas()
     {
@@ -44,6 +45,18 @@ class Modelo3D extends Model
     public function urlArquivo(): string
     {
         return route('admin.frota.defeitos-3d.modelos.arquivo', ['modelo3d' => $this->id, 'v' => substr((string) $this->hash, 0, 12)]);
+    }
+
+    /** Modelo comprado: o arquivo fica cifrado e só abre com a chave dele. */
+    public function ehProtegido(): bool
+    {
+        return ($this->getAttributes()['chave'] ?? null) !== null;
+    }
+
+    /** Endereço da chave do arquivo; null nos modelos comuns. */
+    public function urlChave(): ?string
+    {
+        return $this->ehProtegido() ? route('admin.frota.defeitos-3d.modelos.chave', ['modelo3d' => $this->id]) : null;
     }
 
     /**

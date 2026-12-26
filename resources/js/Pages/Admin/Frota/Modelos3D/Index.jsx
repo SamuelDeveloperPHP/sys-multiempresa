@@ -193,7 +193,7 @@ function Pecas({ modelo }) {
 
   return (
     <div className="bg-white rounded-lg border p-3 space-y-3">
-      <Visualizador3D url={modelo.url} destaque={peca} selecionavel onSelecionar={escolherNoModelo} className="h-[380px]" />
+      <Visualizador3D url={modelo.url} chave={modelo.url_chave} destaque={peca} selecionavel onSelecionar={escolherNoModelo} className="h-[380px]" />
 
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-semibold text-gray-800 mr-auto">Peças de {modelo.nome}</h2>

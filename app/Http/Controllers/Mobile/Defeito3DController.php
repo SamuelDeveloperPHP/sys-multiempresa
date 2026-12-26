@@ -34,6 +34,7 @@ class Defeito3DController extends Controller
                 'hash'          => $modelo3d->hash,
                 'tamanho_bytes' => $modelo3d->tamanho_bytes,
                 'arquivo'       => '/defeitos-3d/modelos/'.$modelo3d->id.'/arquivo?v='.substr((string) $modelo3d->hash, 0, 12),
+                'chave'         => $modelo3d->ehProtegido() ? $modelo3d->chave : null, // abre o arquivo protegido
             ],
             'pecas' => $modelo3d->nomesDasPecas(),
         ])->header('Cache-Control', 'private, no-store');

@@ -34,6 +34,8 @@ Teste: `curl -I https://seu-host.com.br` → deve responder `HTTP/2 200`.
 APP_NAME="Gestão de Ativos"
 APP_ENV=production
 APP_KEY=base64:...           # se vazio, rode `php artisan key:generate`
+                             # NÃO troque depois: ela abre os modelos 3D protegidos. Se precisar trocar,
+                             # ponha a antiga em APP_PREVIOUS_KEYS
 APP_DEBUG=false              # ⚠️ NUNCA true em prod
 APP_URL=https://seu-host.com.br
 

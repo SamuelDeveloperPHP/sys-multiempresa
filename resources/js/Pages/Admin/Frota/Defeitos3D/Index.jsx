@@ -208,7 +208,7 @@ function Detalhe({ defeito: d, onAlterado }) {
   return (
     <div className="bg-white rounded-lg border p-3 space-y-3">
       {d.modelo_3d ? (
-        <Visualizador3D url={d.modelo_3d.url} defeito={d} />
+        <Visualizador3D url={d.modelo_3d.url} chave={d.modelo_3d.url_chave} defeito={d} />
       ) : (
         <div className="rounded-lg border border-dashed p-6 text-center text-sm text-gray-500">
           Este veículo não tem modelo 3D. <Link href={route('admin.frota.modelos-3d.index')} className="text-rise-700 underline">Escolher um modelo</Link>
@@ -304,7 +304,7 @@ function NovoDefeito({ veiculos, opcoesVeiculos, modelos, tipos, veiculoInicial,
 
       {veiculo && (modelo ? (
         <>
-          <Visualizador3D url={modelo.url} selecionavel onSelecionar={setPonto} className="h-[400px]" />
+          <Visualizador3D url={modelo.url} chave={modelo.url_chave} selecionavel onSelecionar={setPonto} className="h-[400px]" />
           <p className="text-sm">
             {ponto
               ? <>Peça: <strong>{peca?.rotulo ?? ponto.parte_nome?.replaceAll('_', ' ')}</strong>{peca?.componente ? ` · ${peca.componente}` : ''}</>

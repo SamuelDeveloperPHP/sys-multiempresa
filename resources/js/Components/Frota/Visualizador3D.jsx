@@ -6,6 +6,7 @@ import { Visualizador3D as Motor } from './motor3d.js';
  *
  * Props:
  *   url          — endereço do GLB (rota que confere a empresa)
+ *   chave        — só em modelo protegido: endereço da chave ou a CryptoKey guardada no aparelho
  *   defeito      — { parte_nome, ponto_modelo, ponto_local } para mostrar com marcador
  *   destaque     — nome da peça para destacar (sem marcador)
  *   selecionavel — deixa tocar/clicar numa peça
@@ -13,7 +14,7 @@ import { Visualizador3D as Motor } from './motor3d.js';
  *   onCarregado  — (partes: string[]) => void
  */
 export default function Visualizador3D({
-  url, defeito = null, destaque = null, selecionavel = false, onSelecionar, onCarregado, className = 'h-[460px]',
+  url, chave = null, defeito = null, destaque = null, selecionavel = false, onSelecionar, onCarregado, className = 'h-[460px]',
 }) {
   const caixa = useRef(null);
   const motor = useRef(null);
@@ -43,7 +44,7 @@ export default function Visualizador3D({
 
     let vivo = true;
     setEstado('carregando');
-    m.carregar(url)
+    m.carregar(url, chave)
       .then(() => {
         if (!vivo) return;
         setEstado('pronto');
@@ -51,7 +52,7 @@ export default function Visualizador3D({
       })
       .catch(() => { if (vivo) setEstado('erro'); });
     return () => { vivo = false; };
-  }, [url]);
+  }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Defeito ou peça em destaque (depois que o modelo carregou).
   const chaveDefeito = defeito ? JSON.stringify([defeito.parte_nome, defeito.ponto_modelo, defeito.ponto_local]) : '';

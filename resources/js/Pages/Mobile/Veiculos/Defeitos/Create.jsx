@@ -97,7 +97,7 @@ export default function DefeitoCreate({ veiculoId }) {
         return () => { vivo = false; };
     }, [veiculo === undefined, modeloId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // O GLB guardado vira um endereço local (blob:) para o visualizador.
+    // O arquivo guardado vira um endereço local (blob:) para o visualizador (cifrado, se o modelo é protegido).
     useEffect(() => {
         if (!modelo?.arquivo) { setUrl(null); return undefined; }
         const u = URL.createObjectURL(new Blob([modelo.arquivo], { type: 'model/gltf-binary' }));
@@ -221,7 +221,7 @@ export default function DefeitoCreate({ veiculoId }) {
                 <section className={`${patio.cartao} overflow-hidden`} aria-label="Modelo 3D do veículo">
                     {situacaoModelo === 'pronto' && url ? (
                         <>
-                            <Visualizador3D url={url} selecionavel onSelecionar={aoSelecionar}
+                            <Visualizador3D url={url} chave={modelo.chave} selecionavel onSelecionar={aoSelecionar}
                                 defeito={destaque} className="h-[52vh] min-h-[300px]" />
                             <div className="border-t-2 border-patio-ink px-4 py-3" aria-live="polite">
                                 {selecao ? (
