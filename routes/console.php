@@ -53,3 +53,6 @@ Schedule::command('backup:vigiar')
     ->timezone('America/Sao_Paulo')
     ->when(fn () => config('backup.ativo'))
     ->withoutOverlapping(600);
+
+// Painel de saúde: por último, para já ver o que rodou neste minuto.
+Schedule::command('saude:vigiar')->everyFiveMinutes()->withoutOverlapping(30);

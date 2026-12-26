@@ -30,6 +30,11 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->prefix('portal')
                 ->name('portal.')
                 ->group(base_path('routes/portal.php'));
+
+            // Fora do grupo web: o monitor externo não precisa de sessão nem de login.
+            Illuminate\Support\Facades\Route::get('/saude/{token}', \App\Http\Controllers\MonitorSaudeController::class)
+                ->middleware('throttle:30,1')
+                ->name('saude.monitor');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

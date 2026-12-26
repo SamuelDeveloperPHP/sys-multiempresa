@@ -201,8 +201,19 @@ O que esse cron executa (`routes/console.php`):
 | `backup:executar` | todo dia, 02:30 (SP) | cópia do banco e dos arquivos ([guia](backup-restauracao.md)) |
 | `backup:verificar` | domingo, 04:30 (SP) | confere se a cópia abre e restaura |
 | `backup:vigiar` | todo dia, 09:00 (SP) | e-mail se a cópia estiver atrasada |
+| `saude:vigiar` | a cada 5 min | e-mail de problema crítico que persiste por 10 min, e quando ele se resolve |
 
 Confira com `php artisan schedule:list`.
+
+**Painel de saúde.** Fica em Configurações do Sistema > Saúde do sistema: banco, agendador, backup, disco, romaneios, fila, pastas e configuração. Só o Administrador Master entra, e ele precisa da permissão "listar" do módulo "Saúde do sistema" (tela de permissões de usuários). Os limites estão em `config/saude.php`. Os e-mails vão para os mesmos destinatários do backup.
+
+**Monitor externo (recomendado).** Com o cron parado, nenhum e-mail sai. Para ser avisado mesmo assim, defina um segredo de pelo menos 32 caracteres e cadastre o endereço em um monitor de fora do servidor (UptimeRobot, por exemplo):
+
+```bash
+php -r 'echo bin2hex(random_bytes(24)), PHP_EOL;'   # coloque em SAUDE_TOKEN
+```
+
+O endereço é `https://seu-host.com.br/saude/<SAUDE_TOKEN>`. Ele responde 200 quando está tudo bem e 503 quando há problema crítico, dizendo só o nome da verificação. Consulte a cada 5 minutos.
 
 ### 8. Supervisor (queue worker) — opcional mas recomendado
 
@@ -328,7 +339,9 @@ curl -I https://seu-host.com.br/godot/patio/index.wasm
 
 # Agendador (no servidor)
 php artisan schedule:list
-# → as 8 tarefas do item 7
+# → as 9 tarefas do item 7
+php artisan saude:vigiar --sem-aviso
+# → situação de cada verificação
 
 # Backup (no servidor)
 php artisan backup:executar && php artisan backup:verificar
