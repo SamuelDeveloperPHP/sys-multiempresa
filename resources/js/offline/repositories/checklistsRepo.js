@@ -12,6 +12,7 @@ import db, { setLastSync } from '../db';
 import apiClient from '../api/client';
 import ENDPOINTS from '../api/endpoints';
 import { localCreate, localUpdate, localDelete } from '../syncQueue';
+import { receberDoServidor } from '../receber';
 
 // -----------------------------------------------------------------------------
 // TEMPLATES — listagem POR VEÍCULO (checklist é por veículo)
@@ -80,13 +81,7 @@ export async function syncServicosByVeiculo(veiculoId) {
         ...r, veiculo_id: Number(r.veiculo_id ?? r.id_veiculo ?? veiculoId),
         _sync_status: 'synced', _local_id: null,
     }));
-    await db.transaction('rw', db.checklist_servicos, async () => {
-        await db.checklist_servicos
-            .where('veiculo_id').equals(Number(veiculoId))
-            .and(r => r._sync_status === 'synced')
-            .delete();
-        if (rows.length) await db.checklist_servicos.bulkPut(rows);
-    });
+    await receberDoServidor('checklist_servicos', rows, r => r.veiculo_id === Number(veiculoId));
     await setLastSync(`checklist_servicos:veiculo:${veiculoId}`);
     return rows.length;
 }
@@ -126,10 +121,7 @@ export async function syncAllRecentServicos() {
         ...r, veiculo_id: Number(r.veiculo_id ?? r.id_veiculo),
         _sync_status: 'synced', _local_id: null,
     }));
-    await db.transaction('rw', db.checklist_servicos, async () => {
-        await db.checklist_servicos.filter(r => r._sync_status === 'synced').delete();
-        if (rows.length) await db.checklist_servicos.bulkPut(rows);
-    });
+    await receberDoServidor('checklist_servicos', rows);
     await setLastSync('checklist_servicos:all');
     return rows.length;
 }

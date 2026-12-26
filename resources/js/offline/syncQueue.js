@@ -12,12 +12,15 @@ import { requireLocalAction } from './modulePermissions';
 //   'rejected'  — erro PERMANENTE (4xx, ex.: 422): NÃO retenta sozinho; o usuário
 //                 decide entre "Tentar novamente" (retryRejected) e "Descartar"
 //                 (discardRejected) na UI de sincronização
+//   'conflict'  — o registro mudou no servidor: espera a decisão do motorista
+//                 (resolverConflito); o que comparar está em `conflito`
 //   'completed' — enviado com sucesso (mantido por 24h para auditoria, depois GC)
 // -----------------------------------------------------------------------------
 
 import db, { newLocalId, activeScope } from './db';
 import apiClient from './api/client';
 import { registrarErro } from '../utils/registroErros';
+import { aplicarEscolhas, baseDoRegistro, EM_ABERTO, ehConflito, idEmTexto, juntarEdicao } from './conflitos';
 
 // Mapa de operações → método HTTP padrão
 const HTTP_METHOD = {
@@ -90,6 +93,8 @@ export async function reconcileSwResults() {
                 await onSyncSuccess(item, item.server_data || null);
             } else if (item.status === 'rejected') {
                 await markRecordRejected(item, item.last_error || 'Rejeitado pelo servidor');
+            } else if (item.status === 'conflict') {
+                await marcarRegistro(item, 'conflict');
             }
             aplicados++;
         } catch (e) {
@@ -129,11 +134,13 @@ export async function removeItem(id) {
 // Classificação de erro: define o destino do item na fila.
 //   'transient' — rede caiu, 5xx, 408, 429  → retry (backoff) e depois 'failed'
 //   'auth'      — 401/419 (sessão expirou)  → aborta a rodada, itens voltam a 'pending'
+//   'conflict'  — 409 com o que mudou no servidor → decisão do motorista
 //   'permanent' — demais 4xx (400/403/404/422) → 'rejected' (reenviar não resolve)
 // -----------------------------------------------------------------------------
 export function classifyError(err) {
     const status = err?.response?.status;
     if (status == null) return 'transient';               // sem resposta: rede
+    if (ehConflito(status, err.response?.data)) return 'conflict';
     if (err.response?.data?.code === 'mobile_context_changed' || status === 401 || status === 419) return 'auth';
     if (status === 408 || status === 429 || status >= 500) return 'transient';
     return 'permanent';
@@ -157,6 +164,12 @@ async function sendWithRetry(fn, { attempts = 3, baseDelay = 1000 } = {}) {
     throw lastErr;
 }
 
+// Situação de envio no registro local (nada a fazer se ele já não existe).
+async function marcarRegistro(item, situacao, extra = {}) {
+    const key = item.op === 'create' ? item.local_id : item.server_id;
+    if (key != null) await db.table(item.table).update(key, { _sync_status: situacao, _sync_error: null, ...extra });
+}
+
 // Marca o registro local como rejeitado (a UI mostra o erro e oferece
 // "Tentar novamente" / "Descartar").
 async function markRecordRejected(item, errorMsg) {
@@ -178,7 +191,7 @@ async function markRecordRejected(item, errorMsg) {
 // -----------------------------------------------------------------------------
 // processAll — dispara o envio da fila. Chamado pelo botão "Sincronizar agora".
 // onProgress(percent, message) é opcional.
-// Retorna { sent, failed, rejected, total, aborted }.
+// Retorna { sent, failed, rejected, conflicts, total, aborted }.
 // -----------------------------------------------------------------------------
 export async function processAll(onProgress = null) {
     // Converte/remove itens órfãos legados antes de processar
@@ -189,11 +202,12 @@ export async function processAll(onProgress = null) {
     let sent = 0;
     let failed = 0;
     let rejected = 0;
+    let conflicts = 0;
     let aborted = false;
 
     if (total === 0) {
         onProgress?.(100, 'Nada a sincronizar.');
-        return { sent: 0, failed: 0, rejected: 0, total: 0, aborted: false };
+        return { sent: 0, failed: 0, rejected: 0, conflicts: 0, total: 0, aborted: false };
     }
 
     for (let i = 0; i < items.length; i++) {
@@ -211,7 +225,7 @@ export async function processAll(onProgress = null) {
                 response = await sendWithRetry(() => {
                     if (method === 'POST') return apiClient.post(url, item.payload);
                     if (method === 'PUT') return apiClient.put(url, item.payload);
-                    return apiClient.delete(url);
+                    return apiClient.delete(url, { data: item.payload });
                 });
             } catch (err) {
                 // DELETE de registro que já não existe no servidor = sucesso
@@ -251,6 +265,18 @@ export async function processAll(onProgress = null) {
                 break;
             }
 
+            if (kind === 'conflict') {
+                await db.sync_queue.update(item.id, {
+                    status: 'conflict',
+                    conflito: err.response.data.data,
+                    last_error: errorMsg,
+                    updated_at: new Date().toISOString(),
+                });
+                await marcarRegistro(item, 'conflict');
+                conflicts++;
+                continue;
+            }
+
             if (kind === 'permanent') {
                 // Servidor recusou (ex.: 422). Reenviar o mesmo payload não
                 // resolve — sai da fila automática e vai para triagem manual.
@@ -279,13 +305,14 @@ export async function processAll(onProgress = null) {
         const partes = [`${sent} enviado(s)`];
         if (failed) partes.push(`${failed} falha(s) temporária(s)`);
         if (rejected) partes.push(`${rejected} rejeitado(s) pelo servidor`);
+        if (conflicts) partes.push(`${conflicts} para você decidir`);
         onProgress?.(100, `Sincronizado: ${partes.join(', ')}.`);
     }
 
     // GC dos completados antigos
     await clearCompleted(24);
 
-    return { sent, failed, rejected, total, aborted };
+    return { sent, failed, rejected, conflicts, total, aborted };
 }
 
 // -----------------------------------------------------------------------------
@@ -396,6 +423,8 @@ export async function discardRejected(queueId) {
     try {
         if (item.op === 'create' && item.local_id) {
             await db.table(item.table).delete(item.local_id);
+        } else if (item.server_id != null && item.payload?._base) {
+            await db.table(item.table).put({ ...item.payload._base, _sync_status: 'synced', _local_id: null });
         } else if (item.server_id != null) {
             await db.table(item.table).update(item.server_id, {
                 _sync_status: 'synced',
@@ -406,6 +435,44 @@ export async function discardRejected(queueId) {
         console.warn('[syncQueue] discardRejected:', e?.message);
     }
     await db.sync_queue.delete(queueId);
+    return true;
+}
+
+// -----------------------------------------------------------------------------
+// Conflitos: o registro mudou no servidor antes de a alteração chegar.
+// `escolhas`: { [grupo]: 'meu' | 'servidor' }. Na exclusão, `escolhas` é
+// 'excluir' ou 'manter'. O item volta à fila; quem envia é o próximo processAll.
+// -----------------------------------------------------------------------------
+export async function resolverConflito(queueId, escolhas) {
+    const item = await db.sync_queue.get(queueId);
+    if (!item || item.status !== 'conflict' || !item.conflito) return false;
+    const { registro } = item.conflito;
+
+    if (item.op === 'delete' && escolhas !== 'excluir') {
+        await db.table(item.table).put({ ...registro, _sync_status: 'synced', _local_id: null });
+        await db.sync_queue.delete(queueId);
+        return true;
+    }
+
+    const payload = item.op === 'delete'
+        ? { _base: registro, _resolvido: true }
+        : aplicarEscolhas(item.payload, item.conflito, escolhas);
+    await db.sync_queue.update(queueId, {
+        payload,
+        status: 'pending',
+        conflito: null,
+        last_error: null,
+        sw_processed: false,
+        updated_at: new Date().toISOString(),
+    });
+    if (item.op === 'delete') {
+        await marcarRegistro(item, 'pending_delete');
+    } else {
+        // A tela passa a mostrar o resultado da escolha enquanto o envio não sai.
+        const { _base, _resolvido, ...meus } = payload;
+        await db.table(item.table).put({ ...registro, ...meus, id: registro.id, _sync_status: 'pending_update', _local_id: null });
+    }
+    registerBackgroundSync();
     return true;
 }
 
@@ -444,6 +511,8 @@ async function onSyncSuccess(queueItem, serverData) {
             for (const d of dupes) await tbl.delete(d.id);
         }
     } else if (queueItem.op === 'update' && queueItem.server_id) {
+        // Edição feita por uma versão antiga do app deixou uma cópia com o id em texto.
+        if (serverData?.id && idEmTexto(queueItem.server_id)) await tbl.delete(queueItem.server_id);
         if (serverData?.id) {
             await tbl.put({
                 ...serverData,
@@ -454,7 +523,7 @@ async function onSyncSuccess(queueItem, serverData) {
             await tbl.update(queueItem.server_id, { _sync_status: 'synced' });
         }
     } else if (queueItem.op === 'delete' && queueItem.server_id) {
-        await tbl.delete(queueItem.server_id);
+        await tbl.bulkDelete([queueItem.server_id, Number(queueItem.server_id)]);
     }
 }
 
@@ -505,10 +574,17 @@ function payloadFromRecord(record) {
     return out;
 }
 
-export async function localUpdate(tableName, id, payload, endpoint) {
+// Registro local pelo id que a tela conhece (o da URL vem como texto).
+async function registroLocal(tableName, id) {
+    const tbl = db.table(tableName);
+    return (idEmTexto(id) ? await tbl.get(Number(id)) : undefined) ?? await tbl.get(id);
+}
+
+export async function localUpdate(tableName, idDaTela, payload, endpoint) {
     await requireLocalAction(tableName, 'edit');
     const now = new Date().toISOString();
-    const existing = await db.table(tableName).get(id);
+    const existing = await registroLocal(tableName, idDaTela);
+    const id = existing?.id ?? idDaTela;
     const localOnly = isLocalOnly(existing);
 
     const merged = {
@@ -554,19 +630,44 @@ export async function localUpdate(tableName, id, payload, endpoint) {
         return merged;
     }
 
+    // Um envio por registro: a segunda edição se junta à que já espera, senão a
+    // primeira, ao chegar, pareceria uma mudança de outra pessoa.
+    const [aberto] = await enviosAbertos(tableName, id, 'update');
+    if (aberto) {
+        await db.sync_queue.update(aberto.id, {
+            payload: juntarEdicao(aberto.payload, payload),
+            status: 'pending',
+            conflito: null,
+            last_error: null,
+            updated_at: now,
+        });
+        registerBackgroundSync();
+        return merged;
+    }
+
+    const base = baseDoRegistro(existing);
     await enqueue({
         table: tableName,
         op: 'update',
-        payload,
+        payload: base ? { ...payload, _base: base } : payload,
         endpoint,
         server_id: id,
     });
     return merged;
 }
 
-export async function localDelete(tableName, id, endpoint) {
+// Envios de um registro do servidor que ainda não chegaram lá.
+async function enviosAbertos(tableName, id, op) {
+    return await db.sync_queue
+        .filter(q => q.table === tableName && q.op === op && String(q.server_id) === String(id)
+            && EM_ABERTO.includes(q.status) && q.sw_processed !== true)
+        .toArray();
+}
+
+export async function localDelete(tableName, idDaTela, endpoint) {
     await requireLocalAction(tableName, 'delete');
-    const existing = await db.table(tableName).get(id);
+    const existing = await registroLocal(tableName, idDaTela);
+    const id = existing?.id ?? idDaTela;
 
     // Se nunca foi enviado ao servidor (local-only, inclui create rejeitado):
     // apenas remove local + cancela os itens da fila. NUNCA enfileira DELETE
@@ -583,6 +684,11 @@ export async function localDelete(tableName, id, endpoint) {
         return true;
     }
 
+    // Edição ainda não enviada perde o sentido, mas guarda a versão que o motorista viu.
+    const edicoes = await enviosAbertos(tableName, id, 'update');
+    const base = edicoes.length ? edicoes[0].payload?._base : baseDoRegistro(existing);
+    await db.sync_queue.bulkDelete(edicoes.map(q => q.id));
+
     // Caso normal: marca como pending_delete e enfileira
     await db.table(tableName).update(id, {
         _sync_status: 'pending_delete',
@@ -591,7 +697,7 @@ export async function localDelete(tableName, id, endpoint) {
     await enqueue({
         table: tableName,
         op: 'delete',
-        payload: {},
+        payload: base ? { _base: base } : {},
         endpoint,
         server_id: id,
     });
@@ -607,6 +713,7 @@ export default {
     countRejected,
     retryRejected,
     discardRejected,
+    resolverConflito,
     classifyError,
     clearCompleted,
     removeItem,

@@ -239,16 +239,15 @@ sudo supervisorctl reread && sudo supervisorctl update && sudo supervisorctl sta
 
 ## 🟡 Recomendações importantes (pós-deploy inicial)
 
-### Conflict resolution no sync queue
+### Conflitos de sincronização
 
-Hoje, se dois motoristas editarem o **mesmo registro offline**, ao sincronizar o último sobrescreve o primeiro. Para evitar: adicionar coluna `version` (int) ou usar `updated_at` no UPDATE com check.
+Quando o motorista edita sem rede um registro que o painel (ou outro aparelho dele) também mudou, o servidor compara os dois campo a campo:
 
-```sql
--- Sugestão de migration futura
-ALTER TABLE veiculo_abastecimentos ADD COLUMN version INT DEFAULT 1 AFTER hr_atual;
-ALTER TABLE veiculos_diario_bordo ADD COLUMN version INT DEFAULT 1 AFTER hr_atual;
-ALTER TABLE veiculo_checklist_itens_servicos ADD COLUMN version INT DEFAULT 1;
-```
+- campos diferentes: as duas mudanças ficam;
+- o mesmo campo com valores diferentes: o servidor recusa com 409 e o app pede ao motorista que escolha qual vale. Quantidade, preço e total são decididos juntos;
+- exclusão de um registro que mudou: o app mostra o que mudou e pergunta se exclui mesmo.
+
+Vale para abastecimentos, diário de bordo e checklists. Não há migração. Aparelhos com a versão antiga do app continuam gravando por cima até receberem a nova. O valor substituído fica na auditoria (`conflito_sincronizacao_resolvido` marca a decisão).
 
 ### Monitoramento
 

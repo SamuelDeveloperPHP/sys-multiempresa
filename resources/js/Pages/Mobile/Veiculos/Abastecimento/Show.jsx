@@ -11,7 +11,7 @@ import repo from '@/offline/repositories/abastecimentosRepo';
 import veiculosRepo from '@/offline/repositories/veiculosRepo';
 import { GrantedModules } from '@/offline/MobileContext';
 import { allows } from '@/offline/modulePermissions';
-import { patio, Aviso, FaixaVeiculo, RodapeDeAcoes, Destaque, LinhaDeDetalhe as Linha } from '@/Components/Mobile/Patio';
+import { patio, FaixaVeiculo, RodapeDeAcoes, Destaque, LinhaDeDetalhe as Linha, AvisoDeEnvio } from '@/Components/Mobile/Patio';
 import { reais, litros } from '@/Components/Mobile/LinhaAbastecimento';
 import { trechoDoAbastecimento, formatarCo2, formatarConsumo } from '@/offline/indicadoresCombustivel';
 
@@ -85,9 +85,7 @@ export default function AbastecimentoShow({ veiculoId, abastecimentoId }) {
             </FaixaVeiculo>
 
             <div className="p-4 pb-16 space-y-3">
-                {!enviado && (
-                    <Aviso tipo="pendente">Ainda não foi enviado ao servidor. Consumo e CO₂ aparecem depois de sincronizar.</Aviso>
-                )}
+                <AvisoDeEnvio status={a._sync_status} detalhe="Consumo e CO₂ aparecem depois de sincronizar." />
 
                 <section className={`${patio.cartao} divide-y-2 divide-patio-painel`}>
                     <Linha rotulo="Posto / fornecedor" valor={a.fornecedor || '—'} />

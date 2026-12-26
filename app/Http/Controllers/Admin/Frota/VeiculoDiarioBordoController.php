@@ -124,6 +124,7 @@ class VeiculoDiarioBordoController extends Controller
             'descricao_encerramento' => 'nullable|string',
             'ciclo_status'           => 'nullable|in:ABERTO,ENCERRADO',
         ]);
+        $data['user_edit'] = $request->user()?->email;
         $diario->update($data);
         return redirect()->route('admin.frota.diario.show', $diario->id)->with('success', 'Diário atualizado.');
     }

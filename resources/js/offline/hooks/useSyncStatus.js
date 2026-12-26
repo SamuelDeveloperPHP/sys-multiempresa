@@ -4,11 +4,13 @@
 //   - pendingCount       : nº de itens com status pending|failed
 //   - failedCount        : nº de itens com status failed
 //   - rejectedCount      : nº de itens rejeitados pelo servidor (erro permanente)
+//   - conflictItems      : registros que mudaram no servidor e esperam decisão
 //   - rejectedItems      : itens rejeitados (para triagem manual na UI)
 //   - lastSyncAt         : ISO da última sincronização global
 //   - syncing            : true durante processAll
 //   - progress           : { percent, message }
 //   - sync()             : envia a fila (push) + baixa dados do servidor (pull)
+//   - resolverConflito(id, escolhas): grava a decisão e devolve o item à fila
 //   - retryRejected(id)  : devolve item rejeitado à fila
 //   - discardRejected(id): descarta item rejeitado (e ajusta o registro local)
 // -----------------------------------------------------------------------------
@@ -16,7 +18,7 @@
 import { useState, useCallback, useEffect } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import db, { getMeta, setMeta } from '../db';
-import { processAll, retryRejected, discardRejected } from '../syncQueue';
+import { processAll, retryRejected, discardRejected, resolverConflito } from '../syncQueue';
 import { refreshAll } from '../refreshAll';
 
 export default function useSyncStatus() {
@@ -43,10 +45,16 @@ export default function useSyncStatus() {
         []
     );
 
-    // Só afirmamos um estado de sincronização depois que AMBAS as consultas
+    // Mudaram no servidor antes de a alteração chegar: o motorista decide.
+    const conflictRaw = useLiveQuery(
+        () => db.sync_queue.where('status').equals('conflict').sortBy('created_at'),
+        []
+    );
+
+    // Só afirmamos um estado de sincronização depois que TODAS as consultas
     // resolveram. Enquanto `ready` é false, a UI mostra "Verificando…" em vez de
     // um "Tudo sincronizado" prematuro (a causa do sidebar sempre verde).
-    const ready = pendingRaw !== undefined && rejectedRaw !== undefined;
+    const ready = pendingRaw !== undefined && rejectedRaw !== undefined && conflictRaw !== undefined;
     const pendingCount = pendingRaw ?? 0;
     const rejectedItems = rejectedRaw ?? [];
 
@@ -67,7 +75,8 @@ export default function useSyncStatus() {
         let pushResult = null;
         try {
             // 1) PUSH — envia a fila pendente (só se houver algo a enviar).
-            if (pendingCount > 0) {
+            // Conta na hora: quem acabou de decidir um conflito ainda tem a contagem antiga.
+            if (await db.sync_queue.where('status').anyOf(['pending', 'failed']).count() > 0) {
                 pushResult = await processAll((percent, message) => {
                     setProgress({ percent, message: message || `Enviando… ${percent}%` });
                 });
@@ -86,6 +95,7 @@ export default function useSyncStatus() {
                 sent: pushResult?.sent ?? 0,
                 failed: pushResult?.failed ?? 0,
                 rejected: pushResult?.rejected ?? 0,
+                conflicts: pushResult?.conflicts ?? 0,
                 total: pushResult?.total ?? 0,
                 aborted: false,
                 refreshed: pull.ok,
@@ -102,7 +112,7 @@ export default function useSyncStatus() {
             // Reset progress após 2s
             setTimeout(() => setProgress({ percent: 0, message: '' }), 2000);
         }
-    }, [syncing, pendingCount]);
+    }, [syncing]);
 
     return {
         ready,
@@ -110,6 +120,7 @@ export default function useSyncStatus() {
         failedCount: failedCount || 0,
         rejectedCount: rejectedItems?.length || 0,
         rejectedItems: rejectedItems || [],
+        conflictItems: conflictRaw ?? [],
         lastSyncAt: lastSyncMeta?.value || null,
         syncing,
         progress,
@@ -117,5 +128,6 @@ export default function useSyncStatus() {
         sync,
         retryRejected,
         discardRejected,
+        resolverConflito,
     };
 }

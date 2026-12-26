@@ -11,7 +11,7 @@ import repo from '@/offline/repositories/diarioBordoRepo';
 import veiculosRepo from '@/offline/repositories/veiculosRepo';
 import { GrantedModules } from '@/offline/MobileContext';
 import { allows } from '@/offline/modulePermissions';
-import { patio, Aviso, FaixaVeiculo, RodapeDeAcoes, Destaque, LinhaDeDetalhe } from '@/Components/Mobile/Patio';
+import { patio, FaixaVeiculo, RodapeDeAcoes, Destaque, LinhaDeDetalhe, AvisoDeEnvio } from '@/Components/Mobile/Patio';
 import { SeloAberto } from '@/Components/Mobile/LinhaDiario';
 import { resumoDoDiario, minutosEntre } from '@/offline/resumoDiario';
 
@@ -71,7 +71,6 @@ export default function DiarioBordoShow({ veiculoId, diarioId }) {
 
     const isMaquina = veiculo ? (veiculo.tipo == 4 || veiculo.tipo_hr == 1) : null;
     const r = resumoDoDiario(d, { porHora: isMaquina });
-    const enviado = !d._sync_status || d._sync_status === 'synced';
     const abertoHa = r.aberto ? minutosEntre(r.inicio, nowLocalTimestamp()) : null;
     const podeFechar = r.aberto && podeEditar;
     const leitura = r.unidade === 'h' ? 'Horímetro' : 'KM';
@@ -105,7 +104,7 @@ export default function DiarioBordoShow({ veiculoId, diarioId }) {
 
             {/* Com "Fechar" e mais ações o rodapé tem duas linhas: mais folga embaixo. */}
             <div className={`p-4 space-y-3 ${podeFechar && (podeEditar || podeExcluir) ? 'pb-16' : ''}`}>
-                {!enviado && <Aviso tipo="pendente">Ainda não foi enviado ao servidor.</Aviso>}
+                <AvisoDeEnvio status={d._sync_status} />
 
                 <section className={`${patio.cartao} divide-y-2 divide-patio-painel`}>
                     {d.responsavel && <LinhaDeDetalhe rotulo="Responsável" valor={d.responsavel} />}

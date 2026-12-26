@@ -3,6 +3,7 @@ import db, { setLastSync } from '../db';
 import apiClient from '../api/client';
 import ENDPOINTS from '../api/endpoints';
 import { localCreate, localUpdate, localDelete } from '../syncQueue';
+import { receberDoServidor } from '../receber';
 
 export async function syncByVeiculo(veiculoId) {
     const { data } = await apiClient.get(ENDPOINTS.diarioBordo.byVeiculo(veiculoId));
@@ -10,13 +11,7 @@ export async function syncByVeiculo(veiculoId) {
         ...r, veiculo_id: Number(r.veiculo_id ?? r.id_veiculo ?? veiculoId),
         _sync_status: 'synced', _local_id: null,
     }));
-    await db.transaction('rw', db.diario_bordo, async () => {
-        await db.diario_bordo
-            .where('veiculo_id').equals(Number(veiculoId))
-            .and(r => r._sync_status === 'synced')
-            .delete();
-        if (rows.length) await db.diario_bordo.bulkPut(rows);
-    });
+    await receberDoServidor('diario_bordo', rows, r => r.veiculo_id === Number(veiculoId));
     await setLastSync(`diario:veiculo:${veiculoId}`);
     return rows.length;
 }
@@ -85,10 +80,7 @@ export async function syncAllRecent() {
         ...r, veiculo_id: Number(r.veiculo_id ?? r.id_veiculo),
         _sync_status: 'synced', _local_id: null,
     }));
-    await db.transaction('rw', db.diario_bordo, async () => {
-        await db.diario_bordo.filter(r => r._sync_status === 'synced').delete();
-        if (rows.length) await db.diario_bordo.bulkPut(rows);
-    });
+    await receberDoServidor('diario_bordo', rows);
     await setLastSync('diario:all');
     return rows.length;
 }
