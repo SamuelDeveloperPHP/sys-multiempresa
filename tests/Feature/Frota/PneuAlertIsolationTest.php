@@ -6,7 +6,6 @@ use App\Helpers\CompanyContext;
 use App\Models\Company;
 use App\Models\Frota\Pneu;
 use App\Services\Frota\PneuOperationService;
-use App\Console\Commands\AlertarPneusFrota;
 use Illuminate\Support\Facades\Artisan;
 
 class PneuAlertIsolationTest extends AdminFrotaTestCase
@@ -20,10 +19,6 @@ class PneuAlertIsolationTest extends AdminFrotaTestCase
         $this->assertDatabaseHas('pneus', ['company_id' => $primeira->id, 'numero_fogo' => 'ALFA-CRITICO', 'situacao' => 'montado']);
         $this->assertDatabaseHas('pneu_montagens_ativas', ['company_id' => $primeira->id, 'posicao' => '1E']);
         $this->assertDatabaseHas('pneu_inspecoes', ['company_id' => $primeira->id, 'sulco_mm' => 1.2]);
-
-        $metodo = new \ReflectionMethod(AlertarPneusFrota::class, 'criticosDaEmpresa');
-        $this->assertCount(1, $metodo->invoke(app(AlertarPneusFrota::class), $primeira, 3.0, 1.6));
-        $this->assertCount(1, $metodo->invoke(app(AlertarPneusFrota::class), $segunda, 3.0, 1.6));
 
         $codigo = Artisan::call('frota:alertar-pneus', ['--dry-run' => true]);
         $saida = Artisan::output();

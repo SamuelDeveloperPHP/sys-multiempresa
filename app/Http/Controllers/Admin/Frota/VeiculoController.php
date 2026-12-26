@@ -9,6 +9,7 @@ use App\Http\Requests\Admin\Frota\UpdateVeiculoRequest;
 use App\Services\Frota\CalculadorCiclosPreventiva;
 use App\Services\Frota\CalculadorCpkPneu;
 use App\Services\Frota\PneuOperationService;
+use App\Services\Frota\Pneus\RegrasPneus;
 use App\Services\Frota\SugeridorLayoutPneu;
 use App\Models\Frota\MarcaMaquina;
 use App\Models\Frota\ModeloMaquina;
@@ -1355,6 +1356,7 @@ class VeiculoController extends Controller
             ->get(['id', 'numero_fogo', 'marca', 'medida', 'vida_atual']);
 
         [$medicao, $medicaoTipo] = $this->medicaoAtualPneu($veiculo);
+        $politica = RegrasPneus::daEmpresa($veiculo->company_id)->politica;
 
         return response()->json([
             'config_pneus'    => $veiculo->config_pneus,
@@ -1366,8 +1368,8 @@ class VeiculoController extends Controller
             'disponiveis'   => $disponiveis,
             'medicao_atual' => $medicao,
             'medicao_tipo'  => $medicaoTipo,
-            'sulco_minimo'  => (float) config('frota_pneus.sulco.minimo_legal'),
-            'sulco_alerta'  => (float) config('frota_pneus.sulco.alerta'),
+            'sulco_minimo'  => $politica->sulco_minimo,
+            'sulco_alerta'  => $politica->sulco_alerta,
         ]);
     }
 

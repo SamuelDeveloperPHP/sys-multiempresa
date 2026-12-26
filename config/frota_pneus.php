@@ -22,6 +22,20 @@ return [
         'novo_padrao'  => 16.0, // sulco de um pneu novo (referencia p/ % de desgaste)
     ],
 
+    // Padroes das regras de alerta. Cada empresa ajusta os seus em Pneus > Regras.
+    'regras' => [
+        'inspecao_dias'   => 30,   // intervalo entre inspecoes de um pneu montado
+        'dot_anos'        => 10,   // idade maxima contada da fabricacao
+        'dot_aviso_meses' => 6,    // antecedencia do aviso
+        'vidas_max'       => null, // recapagens permitidas; null = sem limite
+    ],
+
+    // Aviso por e-mail
+    'avisos' => [
+        'tentativas' => 5,
+        'reprocessar_horas' => 48, // depois disso, a falha so sai pelo botao "Reenviar"
+    ],
+
     // Layouts de posicoes por configuracao de eixos.
     'layouts' => [
         'passeio_4x2' => [

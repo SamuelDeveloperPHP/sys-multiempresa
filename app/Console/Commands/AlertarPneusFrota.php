@@ -3,147 +3,114 @@
 namespace App\Console\Commands;
 
 use App\Models\Company;
-use App\Models\Frota\Pneu;
-use App\Models\Frota\PneuInspecao;
-use App\Models\Frota\PneuMontagemAtiva;
-use App\Models\Frota\Veiculo;
+use App\Models\Frota\PneuAlertaEnvio;
+use App\Services\Frota\Pneus\AvaliadorPneus;
+use App\Services\Frota\Pneus\AvisosPneus;
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Mail;
 
 /**
- * Varre os pneus montados por empresa e envia alertas isolados por tenant.
+ * Avalia os pneus de cada empresa e envia os avisos dela, sem misturar empresas.
  *
- *   php artisan frota:alertar-pneus
- *   php artisan frota:alertar-pneus --dry-run
- *   php artisan frota:alertar-pneus --email=foo@bar.com
+ *   php artisan frota:alertar-pneus                        avalia e envia o que ainda não foi avisado
+ *   php artisan frota:alertar-pneus --dry-run              só mostra, sem gravar nem enviar
+ *   php artisan frota:alertar-pneus --reprocessar          tenta de novo os envios que falharam
+ *   php artisan frota:alertar-pneus --teste --empresa=1    envia um e-mail de teste
  */
 class AlertarPneusFrota extends Command
 {
     protected $signature = 'frota:alertar-pneus
-                            {--dry-run : Nao envia email, so mostra}
-                            {--email= : Destinatario unico}';
+                            {--dry-run : Mostra o que seria avisado, sem gravar nem enviar}
+                            {--empresa= : Só esta empresa (id)}
+                            {--email= : Envia só para este endereço}
+                            {--resumo : Inclui tudo o que está aberto e ninguém reconheceu (automático às segundas)}
+                            {--reprocessar : Só tenta de novo os envios que falharam}
+                            {--teste : Envia um e-mail de teste; exige --empresa}';
 
-    protected $description = 'Alerta de pneus com sulco abaixo do limite (gestao de pneus)';
+    protected $description = 'Avalia os pneus e avisa sobre sulco, pressão, inspeção, idade, estoque e recapagens';
 
-    public function handle(): int
+    public function handle(AvaliadorPneus $avaliador, AvisosPneus $avisos): int
     {
-        $alerta = (float) config('frota_pneus.sulco.alerta', 3.0);
-        $minimo = (float) config('frota_pneus.sulco.minimo_legal', 1.6);
+        $empresas = Company::query()->where('is_active', true)
+            ->when($this->option('empresa'), fn ($q, $id) => $q->whereKey($id))->orderBy('id')->get();
 
-        $encontrados = 0;
-        $falhou = false;
+        if ($this->option('empresa') && $empresas->isEmpty()) {
+            $this->error('Empresa não encontrada ou inativa.');
 
-        Company::query()->where('is_active', true)->orderBy('id')->each(function (Company $company) use ($alerta, $minimo, &$encontrados, &$falhou) {
-            $criticos = $this->criticosDaEmpresa($company, $alerta, $minimo);
-            if (empty($criticos)) {
-                return;
+            return self::FAILURE;
+        }
+        if ($this->option('teste')) {
+            if (! $this->option('empresa')) {
+                $this->error('Informe a empresa: --teste --empresa=ID');
+
+                return self::FAILURE;
             }
 
-            $encontrados += count($criticos);
-            usort($criticos, fn ($a, $b) => $a['sulco'] <=> $b['sulco']);
-            $linhas = array_map(
-                fn ($c) => sprintf('  • %s | %s pos. %s | sulco %.1f mm — %s',
-                    $c['numero_fogo'], $c['veiculo'], $c['posicao'], $c['sulco'], $c['nivel']),
-                $criticos
-            );
-            $corpo = "Empresa: {$company->display_name}\nPneus com sulco abaixo de {$alerta} mm (limite legal {$minimo} mm):\n\n" . implode("\n", $linhas);
+            return $this->mostrar($empresas->first(), $avisos->testar($empresas->first(), $this->option('email'))) ? self::SUCCESS : self::FAILURE;
+        }
+        if ($this->option('reprocessar')) {
+            return $this->reprocessar($avisos, $empresas->modelKeys());
+        }
 
-            $this->warn("{$company->display_name}: " . count($criticos) . ' pneu(s) crítico(s)');
-            $this->line($corpo);
-
-            if ($this->option('dry-run')) {
-                return;
-            }
-
-            $destinatarios = $this->destinatarios($company);
-            if (empty($destinatarios)) {
-                $this->error("{$company->display_name}: nenhum destinatário configurado.");
-                $falhou = true;
-                return;
-            }
-
+        $resumo = $this->option('resumo') || now('America/Sao_Paulo')->isMonday();
+        $ok = true;
+        foreach ($empresas as $empresa) {
             try {
-                Mail::raw($corpo, function ($mensagem) use ($destinatarios, $company) {
-                    $mensagem->to($destinatarios)->subject("[Frota - {$company->display_name}] Pneus com sulco crítico");
-                });
-                $this->info("{$company->display_name}: email enviado para " . implode(', ', $destinatarios));
-            } catch (\Throwable $exception) {
-                $this->error("{$company->display_name}: falha ao enviar email: {$exception->getMessage()}");
-                $falhou = true;
-            }
-        });
-
-        if ($encontrados === 0) {
-            $this->info('Nenhum pneu com sulco crítico. Nada a enviar.');
-        } elseif ($this->option('dry-run')) {
-            $this->warn('Modo --dry-run: nenhum email enviado.');
-        }
-
-        return $falhou ? self::FAILURE : self::SUCCESS;
-    }
-
-    private function criticosDaEmpresa(Company $company, float $alerta, float $minimo): array
-    {
-        return Pneu::withoutGlobalScopes()
-            ->where('company_id', $company->id)
-            ->where('situacao', 'montado')
-            ->whereNull('deleted_at')
-            ->get()
-            ->map(function (Pneu $pneu) use ($company, $alerta, $minimo) {
-                $inspecao = PneuInspecao::withoutGlobalScopes()
-                    ->where('company_id', $company->id)
-                    ->where('pneu_id', $pneu->id)
-                    ->whereNull('deleted_at')
-                    ->orderByDesc('data')
-                    ->orderByDesc('id')
-                    ->first();
-                if ($inspecao?->sulco_mm === null || (float) $inspecao->sulco_mm >= $alerta) {
-                    return null;
+                if ($this->option('dry-run')) {
+                    $this->simular($empresa, $avaliador);
+                    continue;
                 }
+                $r = $avaliador->avaliar($empresa->id);
+                $this->line("{$empresa->display_name}: {$r['abertos']} alerta(s) novo(s), {$r['resolvidos']} resolvido(s).");
+                $envio = $avisos->enviar($empresa, $resumo, $this->option('email'));
+                $ok = (! $envio || $this->mostrar($empresa, $envio)) && $ok;
+            } catch (\Throwable $erro) {
+                // Uma empresa com problema não pode calar as outras.
+                report($erro);
+                $this->error("{$empresa->display_name}: não foi possível avaliar os pneus.");
+                $ok = false;
+            }
+        }
+        if ($this->option('dry-run')) {
+            $this->warn('Modo --dry-run: nada foi gravado nem enviado.');
+        }
 
-                $montagem = PneuMontagemAtiva::withoutGlobalScopes()
-                    ->where('company_id', $company->id)
-                    ->where('pneu_id', $pneu->id)
-                    ->first();
-                $veiculo = $montagem
-                    ? Veiculo::withoutGlobalScopes()
-                        ->where('company_id', $company->id)
-                        ->find($montagem->veiculo_id)
-                    : null;
-                $sulco = (float) $inspecao->sulco_mm;
-                return [
-                    'numero_fogo' => $pneu->numero_fogo,
-                    'sulco' => $sulco,
-                    'nivel' => $sulco < $minimo ? 'CRÍTICO (abaixo do legal)' : 'atenção',
-                    'veiculo' => $veiculo?->prefixo ?? '—',
-                    'posicao' => $montagem?->posicao ?? '—',
-                ];
-            })
-            ->filter()
-            ->values()
-            ->all();
+        return $ok ? self::SUCCESS : self::FAILURE;
     }
 
-    protected function destinatarios(Company $company): array
+    private function simular(Company $empresa, AvaliadorPneus $avaliador): void
     {
-        if ($email = $this->option('email')) {
-            return [$email];
+        $achados = $avaliador->condicoes($empresa->id);
+        $this->line("Empresa: {$empresa->display_name} ({$achados->count()})");
+        $numeros = \App\Models\Frota\Pneu::withoutGlobalScopes()->whereKey($achados->pluck('pneu_id')->filter()->unique())->pluck('numero_fogo', 'id');
+        foreach ($achados as $a) {
+            $this->line("  [{$a['severidade']}] ".($a['pneu_id'] ? 'Pneu '.$numeros[$a['pneu_id']] : 'Estoque').": {$a['mensagem']}");
         }
+    }
 
-        $destinatarios = $company->users()
-            ->whereIn('users.type', ['admin', 'super_admin'])
-            ->whereNotNull('users.email')
-            ->pluck('users.email')
-            ->push($company->email)
-            ->filter()
-            ->unique()
-            ->values()
-            ->all();
+    private function reprocessar(AvisosPneus $avisos, array $empresas): int
+    {
+        $ok = true;
+        PneuAlertaEnvio::withoutGlobalScopes()->whereIn('company_id', $empresas)->where('situacao', 'falhou')->where('motivo', '!=', 'teste')
+            ->where('tentativas', '<', (int) config('frota_pneus.avisos.tentativas'))
+            ->where('created_at', '>=', now()->subHours((int) config('frota_pneus.avisos.reprocessar_horas')))
+            ->orderBy('id')->get()
+            ->each(function (PneuAlertaEnvio $envio) use ($avisos, &$ok) {
+                $r = $avisos->reenviar($envio);
+                $ok = $r?->situacao !== 'falhou' && $ok;
+            });
 
-        if ($destinatarios) {
-            return $destinatarios;
+        return $ok ? self::SUCCESS : self::FAILURE;
+    }
+
+    private function mostrar(Company $empresa, PneuAlertaEnvio $envio): bool
+    {
+        if ($envio->situacao === 'enviado') {
+            $this->info("{$empresa->display_name}: e-mail enviado para ".count($envio->destinatarios).' destinatário(s).');
+
+            return true;
         }
+        $this->error("{$empresa->display_name}: {$envio->erro}");
 
-        return collect((array) config('frota.alertas_email', []))->filter()->unique()->values()->all();
+        return false;
     }
 }

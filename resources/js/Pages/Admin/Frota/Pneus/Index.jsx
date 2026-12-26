@@ -50,7 +50,11 @@ export default function PneusIndex({ pneus, filtros = {}, resumo = {} }) {
             <h1 className="text-2xl font-bold">Gestão de Pneus</h1>
             <p className="text-sm text-gray-500">Carcaças, vidas, custo por km (CPK)</p>
           </div>
-          <Link href={route('admin.frota.pneus.create')} className="bg-rise-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-rise-700">+ Novo pneu</Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href={route('admin.frota.pneus.alertas.index')} title="Críticos e de atenção pendentes" className="border bg-white px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-50">Alertas{resumo.alertas > 0 ? ` (${resumo.alertas})` : ''}</Link>
+            <Link href={route('admin.frota.pneus.regras.index')} className="border bg-white px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-50">Regras</Link>
+            <Link href={route('admin.frota.pneus.create')} className="bg-rise-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-rise-700">+ Novo pneu</Link>
+          </div>
         </header>
 
 

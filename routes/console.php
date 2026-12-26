@@ -25,12 +25,15 @@ Schedule::command('frota:calcular-depreciacao')
     ->withoutOverlapping()
     ->runInBackground();
 
-// Alerta semanal de pneus com sulco critico (segunda, 07:00, hora de SP)
+// Pneus: avalia as regras e avisa o que é novo todo dia; às segundas, o resumo do que segue aberto.
 Schedule::command('frota:alertar-pneus')
-    ->weeklyOn(1, '07:00')
+    ->dailyAt('07:00')
     ->timezone('America/Sao_Paulo')
     ->withoutOverlapping()
     ->runInBackground();
+
+// E-mails de pneus que falharam (limites em config/frota_pneus.php > avisos).
+Schedule::command('frota:alertar-pneus --reprocessar')->hourlyAt(20)->withoutOverlapping();
 
 // Backup (config/backup.php): cópia diária, conferência semanal e aviso de atraso.
 // Em segundo plano, para uma cópia demorada não atrasar a entrega dos romaneios.
