@@ -8,6 +8,7 @@ use App\Models\Frota\PneuInspecao;
 use App\Models\Frota\PneuMontagemAtiva;
 use App\Models\Frota\PneuMovimentacao;
 use App\Models\Frota\Veiculo;
+use App\Services\Frota\CalculadorCpkPneu;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +19,8 @@ use Illuminate\Support\Facades\DB;
  */
 class AvaliadorPneus
 {
+    public function __construct(private readonly CalculadorCpkPneu $calculador) {}
+
     /** Depois de uma operação: só os pneus tocados e o estoque (null = todos). Um erro aqui nunca desfaz a operação. */
     public function depoisDe(int $companyId, ?array $pneuIds): void
     {
@@ -84,9 +87,10 @@ class AvaliadorPneus
                 $veiculos = Veiculo::withoutGlobalScopes()->where('company_id', $companyId)->whereIn('id', $montagens->pluck('veiculo_id'))
                     ->get(['id', 'prefixo', 'config_pneus'])->keyBy('id');
                 $leituras = $this->leituras($ids, $montagens);
+                $medicoes = $this->calculador->emLote($pneus);
                 foreach ($pneus as $pneu) {
                     $montagem = $montagens->get($pneu->id);
-                    $lista->push(...$this->doPneu($pneu, $montagem, $montagem ? $veiculos->get($montagem->veiculo_id) : null, $leituras[$pneu->id] ?? [], $regras, $hoje));
+                    $lista->push(...$this->doPneu($pneu, $montagem, $montagem ? $veiculos->get($montagem->veiculo_id) : null, ($leituras[$pneu->id] ?? []) + ['problemas' => $medicoes[$pneu->id]['problemas']], $regras, $hoje));
                 }
             });
 
@@ -173,29 +177,43 @@ class AvaliadorPneus
                 : ['informativo', "Última vida: {$pneu->vida_atual} de {$limite} recapagens permitidas"];
         }
 
+        // Sem medição no veículo não vira alerta por pneu: aparece uma vez, no painel. Rodar em km e horas não é erro.
+        $medicao = array_values(array_filter($leitura['problemas'], fn ($p) => ! in_array($p['tipo'], ['veiculo_sem_medicao', 'misto'], true)));
+        if ($medicao) {
+            $mais = count($medicao) > 1 ? ' (e mais '.(count($medicao) - 1).')' : '';
+            $achados['medicao'] = ['atencao', mb_substr($medicao[0]['mensagem'], 0, 240).$mais];
+        }
+
         return array_map(fn ($tipo, $a) => [
             'tipo' => $tipo, 'severidade' => $a[0], 'mensagem' => mb_substr($a[1], 0, 255), 'chave_aberta' => "{$pneu->company_id}:{$tipo}:{$pneu->id}",
             'pneu_id' => $pneu->id, 'veiculo_id' => $montagem?->veiculo_id, 'posicao' => $montagem?->posicao, 'medida' => $pneu->medida,
         ], array_keys($achados), $achados);
     }
 
-    /** Só conta o que está em estoque, pronto para montar. */
+    /** Pneus em estoque, prontos para montar, por medida. @return array<string, array{medida: ?string, saldo: int}> */
+    public static function saldos(int $companyId): array
+    {
+        $saldos = [];
+        foreach (Pneu::withoutGlobalScopes()->where('company_id', $companyId)->whereNull('deleted_at')->where('situacao', 'estoque')
+            ->groupBy('medida')->selectRaw('medida, count(*) as total')->toBase()->get() as $linha) {
+            $chave = RegrasPneus::chave($linha->medida);
+            $saldos[$chave] ??= ['medida' => $linha->medida, 'saldo' => 0];
+            $saldos[$chave]['saldo'] += (int) $linha->total;
+        }
+
+        return $saldos;
+    }
+
     private function doEstoque(int $companyId, RegrasPneus $regras): array
     {
         $comMinimo = array_filter($regras->medidas, fn ($r) => $r->estoque_minimo > 0);
         if (! $comMinimo) {
             return [];
         }
-        $saldos = [];
-        foreach (Pneu::withoutGlobalScopes()->where('company_id', $companyId)->whereNull('deleted_at')->where('situacao', 'estoque')
-            ->groupBy('medida')->selectRaw('medida, count(*) as total')->toBase()->get() as $linha) {
-            $chave = RegrasPneus::chave($linha->medida);
-            $saldos[$chave] = ($saldos[$chave] ?? 0) + (int) $linha->total;
-        }
-
+        $saldos = self::saldos($companyId);
         $achados = [];
         foreach ($comMinimo as $chave => $regra) {
-            $saldo = $saldos[$chave] ?? 0;
+            $saldo = $saldos[$chave]['saldo'] ?? 0;
             if ($saldo < $regra->estoque_minimo) {
                 $achados[] = [
                     'tipo' => 'estoque_minimo', 'severidade' => $saldo === 0 ? 'critico' : 'atencao',

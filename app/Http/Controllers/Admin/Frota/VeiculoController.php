@@ -1337,12 +1337,13 @@ class VeiculoController extends Controller
                 ->where('veiculo_id', $veiculo->id)
                 ->with('pneu.ultimaInspecao')
                 ->get();
+            $calculos = $cpk->emLote($montagens->pluck('pneu')->filter()->values());
             foreach ($montagens as $montagem) {
                 $pneu = $montagem->pneu;
                 if (! $pneu) {
                     continue;
                 }
-                $c = $cpk->calcular($pneu);
+                $c = $calculos[$pneu->id];
                 $montados[$montagem->posicao] = [
                     'id' => $pneu->id, 'numero_fogo' => $pneu->numero_fogo, 'marca' => $pneu->marca,
                     'medida' => $pneu->medida, 'vida_atual' => $pneu->vida_atual,

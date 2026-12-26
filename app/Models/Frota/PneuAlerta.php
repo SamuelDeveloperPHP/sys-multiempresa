@@ -23,6 +23,7 @@ class PneuAlerta extends Model
         'dot_ausente'      => 'Sem DOT',
         'limite_vidas'     => 'Limite de recapagens',
         'estoque_minimo'   => 'Estoque abaixo do mínimo',
+        'medicao'          => 'Medição inconsistente',
     ];
 
     protected $table = 'pneu_alertas';

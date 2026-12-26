@@ -890,6 +890,7 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                 Route::resource('preventivas', \App\Http\Controllers\Admin\Frota\VeiculoPreventivaController::class);
 
                 // Pneus: alertas e regras (antes do resource, senão "alertas" vira o id de um pneu)
+                Route::get('pneus/painel', [\App\Http\Controllers\Admin\Frota\PneuPainelController::class, 'index'])->moduleAbility('list')->name('pneus.painel');
                 Route::get('pneus/alertas', [\App\Http\Controllers\Admin\Frota\PneuAlertaController::class, 'index'])->moduleAbility('list')->name('pneus.alertas.index');
                 Route::post('pneus/alertas/reconhecer', [\App\Http\Controllers\Admin\Frota\PneuAlertaController::class, 'reconhecer'])->moduleAbility('edit')->name('pneus.alertas.reconhecer');
                 Route::post('pneus/alertas/avaliar', [\App\Http\Controllers\Admin\Frota\PneuAlertaController::class, 'avaliar'])->moduleAbility('edit')->name('pneus.alertas.avaliar');
@@ -905,6 +906,7 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                 Route::post('pneus/{pneu}/consertar',   [\App\Http\Controllers\Admin\Frota\PneuController::class, 'consertar'])->moduleAbility('edit')->name('pneus.consertar');
                 Route::post('pneus/{pneu}/sucatear',    [\App\Http\Controllers\Admin\Frota\PneuController::class, 'sucatear'])->moduleAbility('edit')->name('pneus.sucatear');
                 Route::post('pneus/{pneu}/inspecionar', [\App\Http\Controllers\Admin\Frota\PneuController::class, 'inspecionar'])->moduleAbility('edit')->name('pneus.inspecionar');
+                Route::patch('pneus/{pneu}/movimentacoes/{movimentacao}/medicao', [\App\Http\Controllers\Admin\Frota\PneuController::class, 'corrigirMedicao'])->whereNumber('movimentacao')->moduleAbility('edit')->name('pneus.medicao');
                 Route::resource('pneus', \App\Http\Controllers\Admin\Frota\PneuController::class);
 
                 // Defeitos 3D — o defeito é apontado na peça do modelo 3D do veículo.

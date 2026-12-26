@@ -4,6 +4,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Severidade from '@/Components/Frota/Severidade';
 
 const hoje = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD local
+const COM_MEDICAO = ['montagem', 'desmontagem', 'rodizio'];
 // São datas sem hora: passar por Date mostraria o dia anterior no fuso do Brasil.
 const fmtData = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
 const fmtMoney = (v) => (v == null ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
@@ -11,9 +12,11 @@ const vidaLabel = (v) => (v > 0 ? `${v}ª vida` : 'Novo');
 const TIPO_MOV = { compra: 'Compra', montagem: 'Montagem', desmontagem: 'Desmontagem', rodizio: 'Rodízio', recapagem: 'Recapagem', conserto: 'Conserto', sucateamento: 'Sucateamento' };
 const SIT = { estoque: 'Estoque', montado: 'Montado', recapadora: 'Recapadora', conserto: 'Conserto', sucata: 'Sucata' };
 
-export default function PneuShow({ pneu, cpk, movimentacoes, inspecoes, alertas = [], vidas = {}, fabricacao = null }) {
+export default function PneuShow({ pneu, cpk, movimentacoes, inspecoes, alertas = [], vidas = {}, fabricacao = null, pode_editar = false }) {
   const { flash } = usePage().props;
   const [modal, setModal] = useState(null); // 'recapar' | 'consertar' | 'sucatear' | 'inspecionar'
+  const [corrigindo, setCorrigindo] = useState(null);
+  const comProblema = new Set((cpk.problemas ?? []).map((p) => p.movimentacao_id));
   const sucata = pneu.situacao === 'sucata';
   const montado = pneu.situacao === 'montado';
 
@@ -63,6 +66,16 @@ export default function PneuShow({ pneu, cpk, movimentacoes, inspecoes, alertas 
           <Info label="Compra / Recap / Conserto" value={`${fmtMoney(cpk.custo_compra)} · ${fmtMoney(cpk.custo_recapagens)} · ${fmtMoney(cpk.custo_consertos)}`} small />
         </div>
 
+        {cpk.problemas?.length > 0 && (
+          <section aria-label="Problemas nas medições" className="mb-6 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <p className="font-semibold">{cpk.parcial ? 'O rodado e o CPK não contam toda a vida deste pneu' : 'Confira as medições deste pneu'}</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">
+              {cpk.problemas.map((p, i) => <li key={i}>{p.mensagem}</li>)}
+            </ul>
+            {pode_editar && cpk.problemas.some((p) => p.movimentacao_id) && <p className="mt-2">Se a medição foi digitada errado, use Corrigir no histórico abaixo.</p>}
+          </section>
+        )}
+
         {/* Ledger */}
         <h2 className="text-lg font-bold mb-2">Histórico (ledger)</h2>
         <div className="bg-white rounded-lg border overflow-x-auto mb-6">
@@ -80,10 +93,12 @@ export default function PneuShow({ pneu, cpk, movimentacoes, inspecoes, alertas 
               ) : movimentacoes.map((m) => (
                 <tr key={m.id} className="hover:bg-gray-50">
                   <td className="px-3 py-2">{fmtData(m.data)}</td>
-                  <td className="px-3 py-2 font-medium">{TIPO_MOV[m.tipo] ?? m.tipo}{m.tipo === 'recapagem' && m.vida_resultante ? ` (${m.vida_resultante}ª vida)` : ''}</td>
+                  <td className="px-3 py-2 font-medium">{TIPO_MOV[m.tipo] ?? m.tipo}{m.tipo === 'recapagem' && m.vida_resultante ? ` (${m.vida_resultante}ª vida)` : ''}{m.observacao && <span className="block max-w-md whitespace-pre-line text-xs font-normal text-gray-600 [overflow-wrap:anywhere]">{m.observacao}</span>}</td>
                   <td className="px-3 py-2 text-gray-600">{m.veiculo?.prefixo ?? '—'}</td>
                   <td className="px-3 py-2">{m.posicao_anterior ? `${m.posicao_anterior} → ${m.posicao}` : (m.posicao ?? '—')}</td>
-                  <td className="px-3 py-2 text-right">{m.medicao != null ? `${Number(m.medicao).toLocaleString('pt-BR')} ${m.medicao_tipo ?? ''}` : '—'}</td>
+                  <td className="px-3 py-2 text-right">{m.medicao != null ? `${Number(m.medicao).toLocaleString('pt-BR')} ${m.medicao_tipo ?? ''}` : '—'}
+                    {pode_editar && COM_MEDICAO.includes(m.tipo) && <button type="button" onClick={() => setCorrigindo(m)} className={`ml-2 text-xs font-medium underline-offset-2 hover:underline ${comProblema.has(m.id) ? 'text-red-700' : 'text-gray-500'}`} aria-label={`Corrigir a medição de ${fmtData(m.data)}`}>Corrigir</button>}
+                  </td>
                   <td className="px-3 py-2 text-right">{m.valor != null ? fmtMoney(m.valor) : '—'}</td>
                 </tr>
               ))}
@@ -119,6 +134,7 @@ export default function PneuShow({ pneu, cpk, movimentacoes, inspecoes, alertas 
         </div>
 
         {modal && <ModalAcao pneu={pneu} tipo={modal} onClose={() => setModal(null)} />}
+        {corrigindo && <ModalMedicao pneu={pneu} evento={corrigindo} onClose={() => setCorrigindo(null)} />}
       </div>
     </AuthenticatedLayout>
   );
@@ -142,6 +158,33 @@ function CampoModal({ label, name, type = 'text', step, data, setData, errors })
       <label className="block text-xs font-semibold text-gray-700 mb-1 uppercase">{label}</label>
       <input type={type} step={step} value={data[name]} onChange={(e) => setData(name, e.target.value)} className="w-full border border-gray-300 rounded px-3 py-2" />
       {errors[name] && <p className="text-red-600 text-xs mt-1">{errors[name]}</p>}
+    </div>
+  );
+}
+
+function ModalMedicao({ pneu, evento, onClose }) {
+  const { data, setData, patch, processing, errors } = useForm({ medicao: evento.medicao ?? '', medicao_tipo: evento.medicao_tipo ?? 'km', motivo: '' });
+  const salvar = (e) => {
+    e.preventDefault();
+    patch(route('admin.frota.pneus.medicao', [pneu.id, evento.id]), { preserveScroll: true, onSuccess: onClose });
+  };
+  const p = { data, setData, errors };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
+      <form onSubmit={salvar} role="dialog" aria-modal="true" aria-labelledby="titulo-medicao" className="grid w-full max-w-md grid-cols-2 gap-3 rounded-lg bg-white p-5 shadow-xl">
+        <h3 id="titulo-medicao" className="col-span-2 text-lg font-bold">Corrigir medição</h3>
+        <p className="col-span-2 text-sm text-gray-600">{TIPO_MOV[evento.tipo] ?? evento.tipo} em {fmtData(evento.data)}. O valor atual e o motivo ficam guardados no histórico.</p>
+        <CampoModal label="Medição" name="medicao" type="number" {...p} />
+        <label className="block text-xs font-semibold uppercase text-gray-700">Unidade
+          <select value={data.medicao_tipo} onChange={(e) => setData('medicao_tipo', e.target.value)} className="mt-1 w-full rounded border border-gray-300 px-3 py-2 text-base font-normal normal-case"><option value="km">km</option><option value="hr">horas</option></select>
+        </label>
+        <div className="col-span-2"><CampoModal label="Motivo" name="motivo" {...p} /></div>
+        <div className="col-span-2 flex justify-end gap-2">
+          <button type="button" onClick={onClose} className="rounded border px-4 py-2 hover:bg-gray-50">Cancelar</button>
+          <button type="submit" disabled={processing} className="rounded bg-rise-600 px-4 py-2 text-white hover:bg-rise-700 disabled:opacity-50">{processing ? 'Salvando...' : 'Corrigir medição'}</button>
+        </div>
+      </form>
     </div>
   );
 }

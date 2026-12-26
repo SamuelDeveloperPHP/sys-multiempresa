@@ -24,6 +24,9 @@ Disponibilizar a gestão de pneus com integridade transacional, isolamento por e
 - Regras por empresa e por medida (sulco, pressão por eixo, prazo de inspeção, idade pelo DOT, limite de recapagens e estoque mínimo) — PNEU-015 a 019.
 - Central de alertas com reconhecimento, resolução automática e histórico — PNEU-020.
 - E-mail diário do que é novo e resumo às segundas, com histórico, tentativas e reenvio — PNEU-021.
+- Painel operacional em que cada total abre a lista correspondente — PNEU-022.
+- CPK que descarta e sinaliza medição regressiva, ausente ou com unidade trocada, com correção registrada na ficha — PNEU-024.
+- Listagens sem consultas por pneu, índices e medição com volume (`docs/pneus-desempenho.md`) — PNEU-026 e 027; metas do PNEU-028 propostas, a confirmar no servidor.
 - Restrições de acesso por habilidade do módulo.
 - Escopo de empresa nos modelos de pneus, movimentações e inspeções.
 
@@ -134,7 +137,7 @@ O módulo só pode ser liberado quando todos os critérios abaixo estiverem aten
 - [ ] Desmontagem → sucata e bloqueio definitivo de montagem.
 - [ ] Troca registra corretamente saída e entrada na mesma medição.
 - [ ] CPK soma compra, recapagens e consertos sem duplicação.
-- [ ] CPK ignora e sinaliza intervalos inválidos.
+- [x] CPK ignora e sinaliza intervalos inválidos.
 
 ### Multiempresa e permissões
 

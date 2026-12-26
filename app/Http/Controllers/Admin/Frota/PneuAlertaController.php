@@ -6,6 +6,7 @@ use App\Helpers\CompanyContext;
 use App\Http\Controllers\Controller;
 use App\Models\Frota\PneuAlerta;
 use App\Models\Frota\PneuAlertaEnvio;
+use App\Models\Frota\Veiculo;
 use App\Models\User;
 use App\Services\Frota\Pneus\AvaliadorPneus;
 use App\Services\Frota\Pneus\AvisosPneus;
@@ -24,6 +25,7 @@ class PneuAlertaController extends Controller
             'situacao'   => ['nullable', Rule::in(['pendentes', 'reconhecidos', 'resolvidos'])],
             'severidade' => ['nullable', Rule::in(PneuAlerta::SEVERIDADES)],
             'tipo'       => ['nullable', Rule::in(array_keys(PneuAlerta::TIPOS))],
+            'veiculo'    => ['nullable', 'integer'],
         ]);
         $situacao = $filtros['situacao'] ?? 'pendentes';
         $porSituacao = fn ($q) => match ($situacao) {
@@ -32,7 +34,9 @@ class PneuAlertaController extends Controller
             default        => $q->whereNull('resolvido_em')->whereNull('reconhecido_em'),
         };
 
-        $alertas = $porSituacao(PneuAlerta::query())
+        $base = fn () => $porSituacao(PneuAlerta::query()->when($filtros['veiculo'] ?? null, fn ($q, $v) => $q->where('veiculo_id', $v)));
+
+        $alertas = $base()
             ->when($filtros['severidade'] ?? null, fn ($q, $s) => $q->where('severidade', $s))
             ->when($filtros['tipo'] ?? null, fn ($q, $t) => $q->where('tipo', $t))
             ->with(['pneu:id,numero_fogo,medida', 'veiculo:id,prefixo', 'quemReconheceu:id,name'])
@@ -52,10 +56,11 @@ class PneuAlertaController extends Controller
         return Inertia::render('Admin/Frota/Pneus/Alertas', [
             'alertas' => $alertas,
             'filtros' => ['situacao' => $situacao] + $filtros,
+            'veiculo' => isset($filtros['veiculo']) ? Veiculo::whereKey($filtros['veiculo'])->value('prefixo') : null,
             'tipos'   => PneuAlerta::TIPOS,
             'totais'  => [
-                'severidade' => $porSituacao(PneuAlerta::query())->groupBy('severidade')->selectRaw('severidade, count(*) as total')->pluck('total', 'severidade'),
-                'tipo'       => $porSituacao(PneuAlerta::query())->when($filtros['severidade'] ?? null, fn ($q, $s) => $q->where('severidade', $s))
+                'severidade' => $base()->groupBy('severidade')->selectRaw('severidade, count(*) as total')->pluck('total', 'severidade'),
+                'tipo'       => $base()->when($filtros['severidade'] ?? null, fn ($q, $s) => $q->where('severidade', $s))
                     ->groupBy('tipo')->selectRaw('tipo, count(*) as total')->pluck('total', 'tipo'),
             ],
             'envios' => PneuAlertaEnvio::query()->latest('id')->limit(10)->get()->map(fn (PneuAlertaEnvio $e) => [

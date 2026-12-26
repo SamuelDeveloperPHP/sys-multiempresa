@@ -348,6 +348,28 @@ class PneuOperationService
         $this->avaliador->depoisDe($pneu->company_id, [$pneu->id]);
     }
 
+    /** Corrige a medição de um evento já registrado. O valor antigo e o motivo ficam na observação e na auditoria. */
+    public function corrigirMedicao(Pneu $pneu, int $movimentacaoId, int $medicao, string $unidade, string $motivo, ?string $email): void
+    {
+        DB::transaction(function () use ($pneu, $movimentacaoId, $medicao, $unidade, $motivo, $email) {
+            $pneu = $this->bloquearPneu($pneu->id);
+            $evento = $pneu->movimentacoes()->whereKey($movimentacaoId)->whereIn('tipo', ['montagem', 'desmontagem', 'rodizio'])->lockForUpdate()->first();
+            if (! $evento) {
+                throw new DomainException('Este evento não existe mais ou não tem medição para corrigir.');
+            }
+            if ($evento->medicao === $medicao && $evento->medicao_tipo === $unidade) {
+                throw new DomainException('A medição informada é igual à registrada.');
+            }
+            $antes = $evento->medicao === null ? 'vazia' : trim("{$evento->medicao} {$evento->medicao_tipo}");
+            $evento->update([
+                'medicao' => $medicao,
+                'medicao_tipo' => $unidade,
+                'observacao' => trim($evento->observacao."\nMedição corrigida de {$antes} para {$medicao} {$unidade} em ".now('America/Sao_Paulo')->format('d/m/Y H:i').($email ? " por {$email}" : '').": {$motivo}"),
+            ]);
+        }, 3);
+        $this->avaliador->depoisDe($pneu->company_id, [$pneu->id]);
+    }
+
     private function bloquearPneu(int $id): Pneu
     {
         $pneu = Pneu::query()->whereKey($id)->lockForUpdate()->first();

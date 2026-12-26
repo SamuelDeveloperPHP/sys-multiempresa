@@ -1,6 +1,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import AbasPneus from '@/Components/Frota/AbasPneus';
 import Severidade, { SEVERIDADES } from '@/Components/Frota/Severidade';
 import { safeLabel } from '@/utils/sanitize';
 
@@ -13,7 +14,7 @@ const MOTIVO = { novos: 'Alertas novos', resumo: 'Resumo semanal', teste: 'Teste
 const quando = (d) => (d ? new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
 const botao = 'rounded-lg border bg-white px-3 py-1.5 text-sm font-medium hover:bg-gray-50 disabled:opacity-50';
 
-export default function PneuAlertas({ alertas, filtros, tipos, totais, envios, destinatarios, pode_editar }) {
+export default function PneuAlertas({ alertas, filtros, tipos, totais, veiculo, envios, destinatarios, pode_editar }) {
   const [marcados, setMarcados] = useState([]);
   const [observacao, setObservacao] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -40,15 +41,12 @@ export default function PneuAlertas({ alertas, filtros, tipos, totais, envios, d
       <Head title="Alertas de pneus" />
       <div className="p-4 md:p-6 w-full">
         <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold">Alertas de pneus</h1>
-            <Link href={route('admin.frota.pneus.index')} className="text-sm text-gray-600 hover:underline">← voltar ao catálogo</Link>
-          </div>
+          <h1 className="text-2xl font-bold">Alertas de pneus</h1>
           <div className="flex flex-wrap gap-2">
-            <Link href={route('admin.frota.pneus.regras.index')} className={botao}>Regras</Link>
             {pode_editar && <button type="button" disabled={enviando} onClick={() => postar(route('admin.frota.pneus.alertas.avaliar'))} className={botao}>Avaliar agora</button>}
           </div>
         </header>
+        <AbasPneus atual="Alertas" />
 
         <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Situação">
           {Object.entries(SITUACOES).map(([k, v]) => (
@@ -63,6 +61,8 @@ export default function PneuAlertas({ alertas, filtros, tipos, totais, envios, d
             <Total key={k} label={s.label} valor={totais.severidade[k] ?? 0} ativo={filtros.severidade === k} onClick={() => filtrar({ severidade: k })} />
           ))}
         </div>
+
+        {filtros.veiculo && <button type="button" onClick={() => filtrar({ veiculo: '' })} className={`${botao} mb-4`}>Veículo {veiculo ?? filtros.veiculo} <span aria-hidden="true">✕</span><span className="sr-only">remover filtro</span></button>}
 
         <label className="mb-4 block max-w-sm text-xs font-semibold uppercase text-gray-600">Tipo de alerta
           <select value={filtros.tipo ?? ''} onChange={(e) => filtrar({ tipo: e.target.value })} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm font-normal normal-case">
@@ -85,7 +85,7 @@ export default function PneuAlertas({ alertas, filtros, tipos, totais, envios, d
             </thead>
             <tbody className="divide-y">
               {alertas.data.length === 0 ? (
-                <tr><td colSpan={6} className="px-3 py-10 text-center text-gray-500">{filtros.tipo || filtros.severidade ? 'Nenhum alerta com estes filtros.' : { pendentes: 'Nenhum alerta pendente.', reconhecidos: 'Nenhum alerta reconhecido.', resolvidos: 'Nenhum alerta resolvido ainda.' }[situacao]}</td></tr>
+                <tr><td colSpan={6} className="px-3 py-10 text-center text-gray-500">{filtros.tipo || filtros.severidade || filtros.veiculo ? 'Nenhum alerta com estes filtros.' : { pendentes: 'Nenhum alerta pendente.', reconhecidos: 'Nenhum alerta reconhecido.', resolvidos: 'Nenhum alerta resolvido ainda.' }[situacao]}</td></tr>
               ) : alertas.data.map((a) => (
                 <tr key={a.id} className="align-top">
                   {selecionavel && <td className="px-3 py-2.5"><input type="checkbox" aria-label={`Selecionar ${a.tipo} ${a.numero_fogo ?? a.medida ?? ''}`} checked={marcados.includes(a.id)}
