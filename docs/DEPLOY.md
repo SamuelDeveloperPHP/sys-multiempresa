@@ -94,6 +94,12 @@ FROTA_ROUTER_URL=https://...     # compatível com OSRM
 # ROMANEIO_APPROVAL_SLA_HOURS=4   # parado "em aprovação"
 # ROMANEIO_RECEIPT_SLA_HOURS=4    # aprovado/disponibilizado e o motorista não recebeu
 
+# === Backup (docs/backup-restauracao.md) ===
+BACKUP_CHAVE=...                 # `php artisan backup:gerar-chave`. ⚠️ Guarde uma cópia fora do servidor
+BACKUP_PASTA=/home/seuuser/backups-gestao   # fora da pasta do sistema
+BACKUP_AVISOS_EMAIL=ti@empresa.com.br
+BACKUP_EXTERNO_DISCO=backup_externo         # + BACKUP_S3_*; sem isto a cópia fica só no servidor
+
 ```
 
 ### 3. Permissões de arquivo
@@ -192,6 +198,9 @@ O que esse cron executa (`routes/console.php`):
 | `frota:alertar-preventivas` | todo dia, 08:00 (SP) | e-mail de preventivas vencidas para `FROTA_ALERTAS_EMAIL` |
 | `frota:calcular-depreciacao` | dia 1, 03:00 (SP) | registro mensal da depreciação |
 | `frota:alertar-pneus` | segunda, 07:00 (SP) | e-mail de pneus com sulco crítico para `FROTA_ALERTAS_EMAIL` |
+| `backup:executar` | todo dia, 02:30 (SP) | cópia do banco e dos arquivos ([guia](backup-restauracao.md)) |
+| `backup:verificar` | domingo, 04:30 (SP) | confere se a cópia abre e restaura |
+| `backup:vigiar` | todo dia, 09:00 (SP) | e-mail se a cópia estiver atrasada |
 
 Confira com `php artisan schedule:list`.
 
@@ -319,7 +328,10 @@ curl -I https://seu-host.com.br/godot/patio/index.wasm
 
 # Agendador (no servidor)
 php artisan schedule:list
-# → as 5 tarefas do item 7
+# → as 8 tarefas do item 7
+
+# Backup (no servidor)
+php artisan backup:executar && php artisan backup:verificar
 
 # Lighthouse PWA audit
 # Chrome DevTools → Lighthouse → PWA category
