@@ -7,15 +7,17 @@ use App\Models\Frota\PneuInspecao;
 use App\Models\Frota\PneuMontagemAtiva;
 use App\Models\Frota\PneuMovimentacao;
 use App\Models\Frota\Veiculo;
-use App\Services\Frota\Pneus\AvaliadorPneus;
+use App\Services\Frota\Pneus\RegistroOperacoes;
 use App\Services\Frota\Pneus\RegrasPneus;
 use DomainException;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Facades\DB;
 
+/**
+ * Alterações de pneus. Todas passam pelo RegistroOperacoes, que cuida da transação, da auditoria e do reenvio.
+ * "chave" identifica a solicitação: repetir a mesma não registra de novo.
+ */
 class PneuOperationService
 {
-    public function __construct(private readonly AvaliadorPneus $avaliador) {}
+    public function __construct(private readonly RegistroOperacoes $registro) {}
 
     public function montar(
         Veiculo $veiculo,
@@ -24,50 +26,48 @@ class PneuOperationService
         string $data,
         ?int $medicao,
         ?string $email,
+        ?string $chave = null,
     ): void {
-        $this->executarComConflito(function () use ($veiculo, $pneuId, $posicao, $data, $medicao, $email) {
-            DB::transaction(function () use ($veiculo, $pneuId, $posicao, $data, $medicao, $email) {
-                $veiculo = $this->bloquearVeiculo($veiculo->id);
-                $pneu = $this->bloquearPneu($pneuId);
-                $this->mesmaEmpresa($pneu, $veiculo);
-                $this->validarPosicao($veiculo, $posicao);
+        $this->registro->executar('montagem', $veiculo->company_id, function () use ($veiculo, $pneuId, $posicao, $data, $medicao, $email) {
+            $veiculo = $this->bloquearVeiculo($veiculo->id);
+            $pneu = $this->bloquearPneu($pneuId);
+            $this->mesmaEmpresa($pneu, $veiculo);
+            $this->validarPosicao($veiculo, $posicao);
 
-                if ($pneu->situacao !== 'estoque') {
-                    throw new DomainException('Só é possível montar um pneu que está em estoque.');
-                }
+            if ($pneu->situacao !== 'estoque') {
+                throw new DomainException('Só é possível montar um pneu que está em estoque.');
+            }
 
-                if (PneuMontagemAtiva::query()->where('pneu_id', $pneu->id)->lockForUpdate()->exists()) {
-                    throw new DomainException('Este pneu já possui uma montagem ativa. Atualize a tela.');
-                }
+            if (PneuMontagemAtiva::query()->where('pneu_id', $pneu->id)->lockForUpdate()->exists()) {
+                throw new DomainException('Este pneu já possui uma montagem ativa. Atualize a tela.');
+            }
 
-                if ($this->posicaoAtiva($veiculo->id, $posicao, true)) {
-                    throw new DomainException('A posição já está ocupada. Atualize a tela.');
-                }
+            if ($this->posicaoAtiva($veiculo->id, $posicao, true)) {
+                throw new DomainException('A posição já está ocupada. Atualize a tela.');
+            }
 
-                [$medicaoAutomatica, $tipo] = $this->medicaoAtual($veiculo);
-                $movimento = $this->movimentar($pneu, [
-                    'tipo' => 'montagem',
-                    'veiculo_id' => $veiculo->id,
-                    'posicao' => $posicao,
-                    'medicao' => $medicao ?? $medicaoAutomatica,
-                    'medicao_tipo' => $tipo,
-                    'data' => $data,
-                    'user_create' => $email,
-                ]);
+            [$medicaoAutomatica, $tipo] = $this->medicaoAtual($veiculo);
+            $movimento = $this->movimentar($pneu, [
+                'tipo' => 'montagem',
+                'veiculo_id' => $veiculo->id,
+                'posicao' => $posicao,
+                'medicao' => $medicao ?? $medicaoAutomatica,
+                'medicao_tipo' => $tipo,
+                'data' => $data,
+                'user_create' => $email,
+            ]);
 
-                PneuMontagemAtiva::create([
-                    'company_id' => $pneu->company_id,
-                    'pneu_id' => $pneu->id,
-                    'veiculo_id' => $veiculo->id,
-                    'posicao' => $posicao,
-                    'movimentacao_id' => $movimento->id,
-                    'montado_em' => $data,
-                ]);
+            PneuMontagemAtiva::create([
+                'company_id' => $pneu->company_id,
+                'pneu_id' => $pneu->id,
+                'veiculo_id' => $veiculo->id,
+                'posicao' => $posicao,
+                'movimentacao_id' => $movimento->id,
+                'montado_em' => $data,
+            ]);
 
-                $pneu->update(['situacao' => 'montado', 'obra_id' => $veiculo->obra_id, 'user_edit' => $email]);
-            }, 3);
-        });
-        $this->avaliador->depoisDe($veiculo->company_id, [$pneuId]);
+            $pneu->update(['situacao' => 'montado', 'obra_id' => $veiculo->obra_id, 'user_edit' => $email]);
+        }, ['pneu_id' => $pneuId, 'posicao' => $posicao, 'data' => $data, 'medicao' => $medicao], $email, $chave, $veiculo->id);
     }
 
     public function desmontar(
@@ -78,8 +78,9 @@ class PneuOperationService
         string $destino,
         ?string $observacao,
         ?string $email,
+        ?string $chave = null,
     ): void {
-        DB::transaction(function () use ($veiculo, $pneuId, $data, $medicao, $destino, $observacao, $email) {
+        $this->registro->executar('desmontagem', $veiculo->company_id, function () use ($veiculo, $pneuId, $data, $medicao, $destino, $observacao, $email) {
             $veiculo = $this->bloquearVeiculo($veiculo->id);
             $pneu = $this->bloquearPneu($pneuId);
             $this->mesmaEmpresa($pneu, $veiculo);
@@ -109,8 +110,7 @@ class PneuOperationService
 
             $ativa->delete();
             $pneu->update(['situacao' => $destino, 'user_edit' => $email]);
-        }, 3);
-        $this->avaliador->depoisDe($veiculo->company_id, [$pneuId]);
+        }, ['pneu_id' => $pneuId, 'data' => $data, 'medicao' => $medicao, 'destino' => $destino], $email, $chave, $veiculo->id, $observacao);
     }
 
     public function rodiziar(
@@ -120,56 +120,52 @@ class PneuOperationService
         string $data,
         ?int $medicao,
         ?string $email,
+        ?string $chave = null,
     ): string {
-        $anterior = $this->executarComConflito(function () use ($veiculo, $pneuId, $novaPosicao, $data, $medicao, $email) {
-            return DB::transaction(function () use ($veiculo, $pneuId, $novaPosicao, $data, $medicao, $email) {
-                $veiculo = $this->bloquearVeiculo($veiculo->id);
-                $pneu = $this->bloquearPneu($pneuId);
-                $this->mesmaEmpresa($pneu, $veiculo);
-                $this->validarPosicao($veiculo, $novaPosicao);
+        return $this->registro->executar('rodizio', $veiculo->company_id, function () use ($veiculo, $pneuId, $novaPosicao, $data, $medicao, $email) {
+            $veiculo = $this->bloquearVeiculo($veiculo->id);
+            $pneu = $this->bloquearPneu($pneuId);
+            $this->mesmaEmpresa($pneu, $veiculo);
+            $this->validarPosicao($veiculo, $novaPosicao);
 
-                $ativa = PneuMontagemAtiva::query()
-                    ->where('pneu_id', $pneu->id)
-                    ->where('veiculo_id', $veiculo->id)
-                    ->lockForUpdate()
-                    ->first();
+            $ativa = PneuMontagemAtiva::query()
+                ->where('pneu_id', $pneu->id)
+                ->where('veiculo_id', $veiculo->id)
+                ->lockForUpdate()
+                ->first();
 
-                if ($pneu->situacao !== 'montado' || ! $ativa) {
-                    throw new DomainException('Este pneu não está montado neste veículo. Atualize a tela.');
-                }
+            if ($pneu->situacao !== 'montado' || ! $ativa) {
+                throw new DomainException('Este pneu não está montado neste veículo. Atualize a tela.');
+            }
 
-                if ($ativa->posicao === $novaPosicao) {
-                    throw new DomainException('O pneu já está nessa posição.');
-                }
+            if ($ativa->posicao === $novaPosicao) {
+                throw new DomainException('O pneu já está nessa posição.');
+            }
 
-                if ($this->posicaoAtiva($veiculo->id, $novaPosicao, true)) {
-                    throw new DomainException('A posição de destino já está ocupada. Atualize a tela.');
-                }
+            if ($this->posicaoAtiva($veiculo->id, $novaPosicao, true)) {
+                throw new DomainException('A posição de destino já está ocupada. Atualize a tela.');
+            }
 
-                [$medicaoAutomatica, $tipo] = $this->medicaoAtual($veiculo);
-                $posicaoAnterior = $ativa->posicao;
-                $movimento = $this->movimentar($pneu, [
-                    'tipo' => 'rodizio',
-                    'veiculo_id' => $veiculo->id,
-                    'posicao' => $novaPosicao,
-                    'posicao_anterior' => $posicaoAnterior,
-                    'medicao' => $medicao ?? $medicaoAutomatica,
-                    'medicao_tipo' => $tipo,
-                    'data' => $data,
-                    'user_create' => $email,
-                ]);
+            [$medicaoAutomatica, $tipo] = $this->medicaoAtual($veiculo);
+            $posicaoAnterior = $ativa->posicao;
+            $movimento = $this->movimentar($pneu, [
+                'tipo' => 'rodizio',
+                'veiculo_id' => $veiculo->id,
+                'posicao' => $novaPosicao,
+                'posicao_anterior' => $posicaoAnterior,
+                'medicao' => $medicao ?? $medicaoAutomatica,
+                'medicao_tipo' => $tipo,
+                'data' => $data,
+                'user_create' => $email,
+            ]);
 
-                $ativa->update([
-                    'posicao' => $novaPosicao,
-                    'movimentacao_id' => $movimento->id,
-                ]);
+            $ativa->update([
+                'posicao' => $novaPosicao,
+                'movimentacao_id' => $movimento->id,
+            ]);
 
-                return $posicaoAnterior;
-            }, 3);
-        });
-        $this->avaliador->depoisDe($veiculo->company_id, [$pneuId]);
-
-        return $anterior;
+            return $posicaoAnterior;
+        }, ['pneu_id' => $pneuId, 'posicao' => $novaPosicao, 'data' => $data, 'medicao' => $medicao], $email, $chave, $veiculo->id);
     }
 
     public function trocar(
@@ -181,87 +177,81 @@ class PneuOperationService
         string $destino,
         ?string $observacao,
         ?string $email,
+        ?string $chave = null,
     ): array {
-        $tocados = [$novoPneuId];
-        $numeros = $this->executarComConflito(function () use ($veiculo, $novoPneuId, $posicao, $data, $medicao, $destino, $observacao, $email, &$tocados) {
-            return DB::transaction(function () use ($veiculo, $novoPneuId, $posicao, $data, $medicao, $destino, $observacao, $email, &$tocados) {
-                $veiculo = $this->bloquearVeiculo($veiculo->id);
-                $this->validarPosicao($veiculo, $posicao);
+        return $this->registro->executar('troca', $veiculo->company_id, function () use ($veiculo, $novoPneuId, $posicao, $data, $medicao, $destino, $observacao, $email) {
+            $veiculo = $this->bloquearVeiculo($veiculo->id);
+            $this->validarPosicao($veiculo, $posicao);
 
-                $ativa = $this->posicaoAtiva($veiculo->id, $posicao, true);
-                if (! $ativa) {
-                    throw new DomainException('Não há pneu montado nessa posição. Atualize a tela.');
-                }
+            $ativa = $this->posicaoAtiva($veiculo->id, $posicao, true);
+            if (! $ativa) {
+                throw new DomainException('Não há pneu montado nessa posição. Atualize a tela.');
+            }
 
-                $ids = collect([$ativa->pneu_id, $novoPneuId])->unique()->sort()->values();
-                $pneus = Pneu::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
-                $saindo = $pneus->get($ativa->pneu_id);
-                $novo = $pneus->get($novoPneuId);
+            $ids = collect([$ativa->pneu_id, $novoPneuId])->unique()->sort()->values();
+            $pneus = Pneu::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $saindo = $pneus->get($ativa->pneu_id);
+            $novo = $pneus->get($novoPneuId);
 
-                if (! $saindo || ! $novo) {
-                    throw new DomainException('Um dos pneus não está disponível nesta empresa.');
-                }
-                $this->mesmaEmpresa($saindo, $veiculo);
-                $this->mesmaEmpresa($novo, $veiculo);
+            if (! $saindo || ! $novo) {
+                throw new DomainException('Um dos pneus não está disponível nesta empresa.');
+            }
+            $ids->each(fn ($id) => $this->registro->observar($id));
+            $this->mesmaEmpresa($saindo, $veiculo);
+            $this->mesmaEmpresa($novo, $veiculo);
 
-                if ($saindo->id === $novo->id) {
-                    throw new DomainException('Selecione um pneu diferente do que está montado.');
-                }
-                if ($novo->situacao !== 'estoque' || PneuMontagemAtiva::query()->where('pneu_id', $novo->id)->exists()) {
-                    throw new DomainException('O pneu que entra não está mais disponível no estoque. Atualize a tela.');
-                }
+            if ($saindo->id === $novo->id) {
+                throw new DomainException('Selecione um pneu diferente do que está montado.');
+            }
+            if ($novo->situacao !== 'estoque' || PneuMontagemAtiva::query()->where('pneu_id', $novo->id)->exists()) {
+                throw new DomainException('O pneu que entra não está mais disponível no estoque. Atualize a tela.');
+            }
 
-                $this->validarDestino($saindo, $destino);
+            $this->validarDestino($saindo, $destino);
 
-                [$medicaoAutomatica, $tipo] = $this->medicaoAtual($veiculo);
-                $medicaoFinal = $medicao ?? $medicaoAutomatica;
+            [$medicaoAutomatica, $tipo] = $this->medicaoAtual($veiculo);
+            $medicaoFinal = $medicao ?? $medicaoAutomatica;
 
-                $this->movimentar($saindo, [
-                    'tipo' => 'desmontagem',
-                    'veiculo_id' => $veiculo->id,
-                    'posicao' => $posicao,
-                    'medicao' => $medicaoFinal,
-                    'medicao_tipo' => $tipo,
-                    'data' => $data,
-                    'observacao' => $observacao ?: 'Troca (saída)',
-                    'user_create' => $email,
-                ]);
-                $ativa->delete();
-                $saindo->update(['situacao' => $destino, 'user_edit' => $email]);
+            $this->movimentar($saindo, [
+                'tipo' => 'desmontagem',
+                'veiculo_id' => $veiculo->id,
+                'posicao' => $posicao,
+                'medicao' => $medicaoFinal,
+                'medicao_tipo' => $tipo,
+                'data' => $data,
+                'observacao' => $observacao ?: 'Troca (saída)',
+                'user_create' => $email,
+            ]);
+            $ativa->delete();
+            $saindo->update(['situacao' => $destino, 'user_edit' => $email]);
 
-                $entrada = $this->movimentar($novo, [
-                    'tipo' => 'montagem',
-                    'veiculo_id' => $veiculo->id,
-                    'posicao' => $posicao,
-                    'medicao' => $medicaoFinal,
-                    'medicao_tipo' => $tipo,
-                    'data' => $data,
-                    'observacao' => 'Troca (entrada)',
-                    'user_create' => $email,
-                ]);
-                PneuMontagemAtiva::create([
-                    'company_id' => $novo->company_id,
-                    'pneu_id' => $novo->id,
-                    'veiculo_id' => $veiculo->id,
-                    'posicao' => $posicao,
-                    'movimentacao_id' => $entrada->id,
-                    'montado_em' => $data,
-                ]);
-                $novo->update(['situacao' => 'montado', 'obra_id' => $veiculo->obra_id, 'user_edit' => $email]);
+            $entrada = $this->movimentar($novo, [
+                'tipo' => 'montagem',
+                'veiculo_id' => $veiculo->id,
+                'posicao' => $posicao,
+                'medicao' => $medicaoFinal,
+                'medicao_tipo' => $tipo,
+                'data' => $data,
+                'observacao' => 'Troca (entrada)',
+                'user_create' => $email,
+            ]);
+            PneuMontagemAtiva::create([
+                'company_id' => $novo->company_id,
+                'pneu_id' => $novo->id,
+                'veiculo_id' => $veiculo->id,
+                'posicao' => $posicao,
+                'movimentacao_id' => $entrada->id,
+                'montado_em' => $data,
+            ]);
+            $novo->update(['situacao' => 'montado', 'obra_id' => $veiculo->obra_id, 'user_edit' => $email]);
 
-                $tocados = [$saindo->id, $novo->id];
-
-                return [$saindo->numero_fogo, $novo->numero_fogo];
-            }, 3);
-        });
-        $this->avaliador->depoisDe($veiculo->company_id, $tocados);
-
-        return $numeros;
+            return [$saindo->numero_fogo, $novo->numero_fogo];
+        }, ['pneu_id' => $novoPneuId, 'posicao' => $posicao, 'data' => $data, 'medicao' => $medicao, 'destino' => $destino], $email, $chave, $veiculo->id, $observacao);
     }
 
-    public function recapar(Pneu $pneu, array $data, ?string $email): int
+    public function recapar(Pneu $pneu, array $data, ?string $email, ?string $chave = null): int
     {
-        $vida = DB::transaction(function () use ($pneu, $data, $email) {
+        return $this->registro->executar('recapagem', $pneu->company_id, function () use ($pneu, $data, $email) {
             $pneu = $this->bloquearPneu($pneu->id);
             $this->garantirDesmontado($pneu, 'recapar');
             if ($pneu->situacao !== 'recapadora') {
@@ -282,15 +272,12 @@ class PneuOperationService
             ]);
             $pneu->update(['vida_atual' => $novaVida, 'situacao' => 'estoque', 'user_edit' => $email]);
             return $novaVida;
-        }, 3);
-        $this->avaliador->depoisDe($pneu->company_id, [$pneu->id]);
-
-        return $vida;
+        }, ['pneu_id' => $pneu->id] + $data, $email, $chave, null, $data['observacao'] ?? null);
     }
 
-    public function consertar(Pneu $pneu, array $data, ?string $email): void
+    public function consertar(Pneu $pneu, array $data, ?string $email, ?string $chave = null): void
     {
-        DB::transaction(function () use ($pneu, $data, $email) {
+        $this->registro->executar('conserto', $pneu->company_id, function () use ($pneu, $data, $email) {
             $pneu = $this->bloquearPneu($pneu->id);
             $this->garantirDesmontado($pneu, 'consertar');
             if ($pneu->situacao !== 'conserto') {
@@ -305,13 +292,12 @@ class PneuOperationService
                 'user_create' => $email,
             ]);
             $pneu->update(['situacao' => 'estoque', 'user_edit' => $email]);
-        }, 3);
-        $this->avaliador->depoisDe($pneu->company_id, [$pneu->id]);
+        }, ['pneu_id' => $pneu->id] + $data, $email, $chave, null, $data['observacao'] ?? null);
     }
 
-    public function sucatear(Pneu $pneu, array $data, ?string $email): void
+    public function sucatear(Pneu $pneu, array $data, ?string $email, ?string $chave = null): void
     {
-        DB::transaction(function () use ($pneu, $data, $email) {
+        $this->registro->executar('sucateamento', $pneu->company_id, function () use ($pneu, $data, $email) {
             $pneu = $this->bloquearPneu($pneu->id);
             $this->garantirDesmontado($pneu, 'sucatear');
             $this->movimentar($pneu, [
@@ -321,13 +307,12 @@ class PneuOperationService
                 'user_create' => $email,
             ]);
             $pneu->update(['situacao' => 'sucata', 'user_edit' => $email]);
-        }, 3);
-        $this->avaliador->depoisDe($pneu->company_id, [$pneu->id]);
+        }, ['pneu_id' => $pneu->id] + $data, $email, $chave, null, $data['observacao'] ?? null);
     }
 
-    public function inspecionar(Pneu $pneu, array $data, ?string $email): void
+    public function inspecionar(Pneu $pneu, array $data, ?string $email, ?string $chave = null): void
     {
-        DB::transaction(function () use ($pneu, $data, $email) {
+        $this->registro->executar('inspecao', $pneu->company_id, function () use ($pneu, $data, $email) {
             $pneu = $this->bloquearPneu($pneu->id);
             if ($pneu->situacao === 'sucata') {
                 throw new DomainException('Pneu sucateado não pode receber nova inspeção.');
@@ -344,14 +329,13 @@ class PneuOperationService
                 'medicao' => $data['medicao'] ?? $medicaoAutomatica,
                 'user_create' => $email,
             ]));
-        }, 3);
-        $this->avaliador->depoisDe($pneu->company_id, [$pneu->id]);
+        }, ['pneu_id' => $pneu->id] + $data, $email, $chave, null, $data['observacao'] ?? null);
     }
 
     /** Corrige a medição de um evento já registrado. O valor antigo e o motivo ficam na observação e na auditoria. */
-    public function corrigirMedicao(Pneu $pneu, int $movimentacaoId, int $medicao, string $unidade, string $motivo, ?string $email): void
+    public function corrigirMedicao(Pneu $pneu, int $movimentacaoId, int $medicao, string $unidade, string $motivo, ?string $email, ?string $chave = null): void
     {
-        DB::transaction(function () use ($pneu, $movimentacaoId, $medicao, $unidade, $motivo, $email) {
+        $this->registro->executar('correcao_medicao', $pneu->company_id, function () use ($pneu, $movimentacaoId, $medicao, $unidade, $motivo, $email) {
             $pneu = $this->bloquearPneu($pneu->id);
             $evento = $pneu->movimentacoes()->whereKey($movimentacaoId)->whereIn('tipo', ['montagem', 'desmontagem', 'rodizio'])->lockForUpdate()->first();
             if (! $evento) {
@@ -361,21 +345,59 @@ class PneuOperationService
                 throw new DomainException('A medição informada é igual à registrada.');
             }
             $antes = $evento->medicao === null ? 'vazia' : trim("{$evento->medicao} {$evento->medicao_tipo}");
+            $this->registro->detalhar($pneu->id, 'medicao', $evento->medicao === null ? null : $antes, "{$medicao} {$unidade}");
             $evento->update([
                 'medicao' => $medicao,
                 'medicao_tipo' => $unidade,
                 'observacao' => trim($evento->observacao."\nMedição corrigida de {$antes} para {$medicao} {$unidade} em ".now('America/Sao_Paulo')->format('d/m/Y H:i').($email ? " por {$email}" : '').": {$motivo}"),
             ]);
-        }, 3);
-        $this->avaliador->depoisDe($pneu->company_id, [$pneu->id]);
+        }, ['pneu_id' => $pneu->id, 'movimentacao_id' => $movimentacaoId, 'medicao' => $medicao, 'unidade' => $unidade], $email, $chave, null, $motivo);
+    }
+
+    public function cadastrar(int $empresa, array $data, ?string $email): Pneu
+    {
+        return Pneu::query()->findOrFail($this->registro->executar('cadastro', $empresa, function () use ($empresa, $data, $email) {
+            $pneu = Pneu::create(['company_id' => $empresa, 'situacao' => 'estoque', 'user_create' => $email] + $data);
+            $this->registro->observar($pneu->id, novo: true);
+
+            return $pneu->id;
+        }, [], $email));
+    }
+
+    /** @param  ?string  $versao  updated_at que a tela recebeu: impede gravar por cima do que mudou depois dela */
+    public function editar(Pneu $pneu, array $data, ?string $versao, ?string $email): void
+    {
+        $this->registro->executar('edicao', $pneu->company_id, function () use ($pneu, $data, $versao, $email) {
+            $pneu = $this->bloquearPneu($pneu->id);
+            if ($versao !== null && $versao !== $pneu->updated_at?->toJSON()) {
+                throw new DomainException('Este pneu mudou depois que você abriu a tela. Nada foi salvo; volte ao catálogo e abra a edição de novo.');
+            }
+            $pneu->update(['user_edit' => $email] + $data);
+        }, [], $email);
+    }
+
+    public function excluir(Pneu $pneu, ?string $email): void
+    {
+        $this->registro->executar('exclusao', $pneu->company_id, function () use ($pneu) {
+            $pneu = $this->bloquearPneu($pneu->id);
+            if ($pneu->montagemAtiva()->exists()) {
+                throw new DomainException('Desmonte o pneu do veículo antes de removê-lo.');
+            }
+            if ($pneu->movimentacoes()->exists() || $pneu->inspecoes()->exists()) {
+                throw new DomainException('Este pneu possui histórico e não pode ser removido. Sucateie-o para preservar a rastreabilidade.');
+            }
+            $pneu->delete();
+        }, [], $email);
     }
 
     private function bloquearPneu(int $id): Pneu
     {
         $pneu = Pneu::query()->whereKey($id)->lockForUpdate()->first();
         if (! $pneu) {
-            throw new DomainException('Pneu não encontrado nesta empresa.');
+            throw new DomainException('Este pneu não está mais no cadastro. Atualize a tela.');
         }
+        $this->registro->observar($pneu->id);
+
         return $pneu;
     }
 
@@ -449,18 +471,6 @@ class PneuOperationService
         }
         if ($pneu->situacao === 'montado' || PneuMontagemAtiva::query()->where('pneu_id', $pneu->id)->exists()) {
             throw new DomainException("Desmonte o pneu do veículo antes de {$acao}.");
-        }
-    }
-
-    private function executarComConflito(callable $callback): mixed
-    {
-        try {
-            return $callback();
-        } catch (QueryException $exception) {
-            if (in_array((string) $exception->getCode(), ['23000', '23505'], true)) {
-                throw new DomainException('Outro usuário alterou este pneu ou posição. Atualize a tela e tente novamente.');
-            }
-            throw $exception;
         }
     }
 }

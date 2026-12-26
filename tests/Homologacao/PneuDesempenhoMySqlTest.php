@@ -42,7 +42,7 @@ class PneuDesempenhoMySqlTest extends AdminFrotaTestCase
         ];
         $this->comContexto($usuario, $empresa);
         $telas = ['lista' => route('admin.frota.pneus.index'), 'painel' => route('admin.frota.pneus.painel'), 'alertas' => route('admin.frota.pneus.alertas.index'),
-            'indicadores' => route('admin.frota.pneus.indicadores.index', ['agrupar' => 'veiculo'])];
+            'indicadores' => route('admin.frota.pneus.indicadores.index', ['agrupar' => 'veiculo']), 'diagnostico' => route('admin.frota.pneus.diagnostico.index')];
         $primeiros = Pneu::orderBy('id')->limit(500)->get();
         $medir = fn () => array_map(fn ($sql) => $this->p95(fn () => DB::select($sql)), $consultas)
             + array_map(fn ($url) => $this->p95(fn () => $this->get($url)->assertOk(), 12), $telas)

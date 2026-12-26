@@ -33,6 +33,7 @@ export default function PneuForm({ pneu }) {
     data_compra:   pneu?.data_compra?.substring(0, 10) ?? '',
     nota_fiscal:   pneu?.nota_fiscal ?? '',
     sulco_novo_mm: pneu?.sulco_novo_mm ?? '',
+    versao:        pneu?.updated_at ?? '', // recusa gravar por cima do que outra pessoa mudou
   });
 
   const submit = (e) => {

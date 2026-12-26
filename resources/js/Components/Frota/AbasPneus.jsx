@@ -6,6 +6,8 @@ const ABAS = [
   ['admin.frota.pneus.alertas.index', 'Alertas'],
   ['admin.frota.pneus.indicadores.index', 'Indicadores'],
   ['admin.frota.pneus.regras.index', 'Regras'],
+  ['admin.frota.pneus.registro.index', 'Registro'],
+  ['admin.frota.pneus.diagnostico.index', 'Diagnóstico'],
 ];
 
 export default function AbasPneus({ atual }) {

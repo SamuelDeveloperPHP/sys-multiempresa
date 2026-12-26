@@ -2,6 +2,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Severidade from '@/Components/Frota/Severidade';
+import { novoUuid } from '@/utils/uuid';
 
 const hoje = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD local
 const COM_MEDICAO = ['montagem', 'desmontagem', 'rodizio'];
@@ -77,7 +78,10 @@ export default function PneuShow({ pneu, cpk, movimentacoes, inspecoes, alertas 
         )}
 
         {/* Ledger */}
-        <h2 className="text-lg font-bold mb-2">Histórico (ledger)</h2>
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold">Histórico (ledger)</h2>
+          <Link href={route('admin.frota.pneus.registro.index', { pneu: pneu.numero_fogo })} className="text-sm font-medium text-rise-700 hover:underline">Ver quem alterou este pneu</Link>
+        </div>
         <div className="bg-white rounded-lg border overflow-x-auto mb-6">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-left">
@@ -163,7 +167,7 @@ function CampoModal({ label, name, type = 'text', step, data, setData, errors })
 }
 
 function ModalMedicao({ pneu, evento, onClose }) {
-  const { data, setData, patch, processing, errors } = useForm({ medicao: evento.medicao ?? '', medicao_tipo: evento.medicao_tipo ?? 'km', motivo: '' });
+  const { data, setData, patch, processing, errors } = useForm({ medicao: evento.medicao ?? '', medicao_tipo: evento.medicao_tipo ?? 'km', motivo: '', chave: novoUuid() });
   const salvar = (e) => {
     e.preventDefault();
     patch(route('admin.frota.pneus.medicao', [pneu.id, evento.id]), { preserveScroll: true, onSuccess: onClose });
@@ -192,6 +196,7 @@ function ModalMedicao({ pneu, evento, onClose }) {
 function ModalAcao({ pneu, tipo, onClose }) {
   const { data, setData, post, processing, errors } = useForm({
     data: hoje(), valor: '', observacao: '', sulco_mm: '', pressao_psi: '', medicao: '',
+    chave: novoUuid(), // o reenvio deste formulário não registra a operação de novo
   });
   const submit = (e) => {
     e.preventDefault();

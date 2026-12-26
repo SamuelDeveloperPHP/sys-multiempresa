@@ -214,6 +214,8 @@ php artisan frota:alertar-pneus --dry-run --empresa=1   # mostra os alertas sem 
 php artisan frota:alertar-pneus --teste --empresa=1     # envia um e-mail de teste
 ```
 
+**Dados de pneus.** Depois da primeira migração em um banco com histórico, rode `php artisan frota:reconciliar-pneus`. Ele só mostra os dados que se contradizem, os mesmos de Pneus > Diagnóstico. Para corrigir pelo servidor, faça uma cópia do banco e use `--empresa=1 --aplicar`. O passo a passo de atendimento está em `docs/pneus-suporte.md`.
+
 **Painel de saúde.** Fica em Configurações do Sistema > Saúde do sistema: banco, agendador, backup, disco, romaneios, fila, pastas e configuração. Só o Administrador Master entra, e ele precisa da permissão "listar" do módulo "Saúde do sistema" (tela de permissões de usuários). Os limites estão em `config/saude.php`. Os e-mails vão para os mesmos destinatários do backup.
 
 **Registro de erros.** Fica em Configurações do Sistema > Erros do sistema, também só para o Administrador Master com a permissão do módulo. Junta os erros do servidor, das tarefas agendadas, do painel e do app do motorista, inclusive os que aconteceram sem rede. O mesmo problema aparece uma vez, com a contagem, a tela, a empresa e o usuário. O texto passa por uma limpeza que tira CPF, telefone, e-mail, placa, senhas e valores gravados no banco. Os registros são apagados depois de 90 dias (`ERROS_MANTER_DIAS`). `ERROS_ATIVO=false` desliga.

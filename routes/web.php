@@ -898,6 +898,9 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                 Route::post('pneus/alertas/avaliar', [\App\Http\Controllers\Admin\Frota\PneuAlertaController::class, 'avaliar'])->moduleAbility('edit')->name('pneus.alertas.avaliar');
                 Route::post('pneus/alertas/testar-email', [\App\Http\Controllers\Admin\Frota\PneuAlertaController::class, 'testar'])->moduleAbility('edit')->middleware('throttle:6,1')->name('pneus.alertas.testar');
                 Route::post('pneus/alertas/envios/{envio}/reenviar', [\App\Http\Controllers\Admin\Frota\PneuAlertaController::class, 'reenviar'])->moduleAbility('edit')->middleware('throttle:12,1')->name('pneus.alertas.reenviar');
+                Route::get('pneus/registro', [\App\Http\Controllers\Admin\Frota\PneuRegistroController::class, 'index'])->moduleAbility('list')->name('pneus.registro.index');
+                Route::get('pneus/diagnostico', [\App\Http\Controllers\Admin\Frota\PneuDiagnosticoController::class, 'index'])->moduleAbility('list')->name('pneus.diagnostico.index');
+                Route::post('pneus/diagnostico/{pneu}', [\App\Http\Controllers\Admin\Frota\PneuDiagnosticoController::class, 'corrigir'])->whereNumber('pneu')->moduleAbility('edit')->name('pneus.diagnostico.corrigir');
                 Route::get('pneus/regras', [\App\Http\Controllers\Admin\Frota\PneuRegraController::class, 'index'])->moduleAbility('list')->name('pneus.regras.index');
                 Route::put('pneus/regras', [\App\Http\Controllers\Admin\Frota\PneuRegraController::class, 'update'])->moduleAbility('edit')->name('pneus.regras.update');
                 Route::post('pneus/regras/medidas', [\App\Http\Controllers\Admin\Frota\PneuRegraController::class, 'salvarMedida'])->moduleAbility('edit')->name('pneus.regras.medida');

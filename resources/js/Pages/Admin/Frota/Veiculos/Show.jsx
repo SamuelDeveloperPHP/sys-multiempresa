@@ -1,3 +1,4 @@
+import { novoUuid } from '@/utils/uuid';
 import VehicleOverview, { VehicleAllocations, VehicleFacts } from './VehicleOverview';
 import { VEHICLE_AREAS, resolveVehicleSection } from './vehicle-navigation';
 import '../../../../../css/vehicle-detail.css';
@@ -2761,6 +2762,7 @@ function ModalPneuAcao({ veiculo, contexto, dados, posicoesLivres, onClose, onSa
     pneu_id: tipo === 'trocar' ? '' : (pneu?.id ?? ''), posicao: posicao ?? '', nova_posicao: '', destino: 'estoque',
     sulco_mm: '', pressao_psi: '', observacao: '',
     medicao: dados.medicao_atual ?? '', data: new Date().toLocaleDateString('en-CA'),
+    chave: novoUuid(), // o reenvio deste formulário não registra a operação de novo
   });
   const rotas = {
     montar: 'admin.frota.veiculos.pneus.montar',

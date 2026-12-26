@@ -389,9 +389,18 @@ class VeiculoController extends Controller
 
     public function destroy(Veiculo $veiculo): RedirectResponse
     {
+        // Com o veículo bloqueado, nenhum pneu é montado entre a conferência e a exclusão.
+        $pneus = \Illuminate\Support\Facades\DB::transaction(function () use ($veiculo) {
+            Veiculo::whereKey($veiculo->id)->lockForUpdate()->first();
+            $pneus = $veiculo->pneuMontagensAtivas()->count();
+            if ($pneus === 0) $veiculo->delete();
+            return $pneus;
+        }, 3);
+        if ($pneus > 0) {
+            return back()->with('error', "Este veículo tem {$pneus} ".($pneus === 1 ? 'pneu montado' : 'pneus montados').'. Desmonte antes de remover o veículo.');
+        }
         FileUploadHelper::delete($veiculo->imagem);
         foreach ($veiculo->imagens as $imagem) FileUploadHelper::delete($imagem->arquivo);
-        $veiculo->delete();
 
         return redirect()->route('admin.frota.veiculos.index')
             ->with('success', 'Veículo removido.');
@@ -1378,7 +1387,17 @@ class VeiculoController extends Controller
     {
         $slugs = array_keys(config('frota_pneus.layouts', []));
         $data = $request->validate(['config_pneus' => 'nullable|in:' . implode(',', $slugs)]);
-        $veiculo->update(['config_pneus' => $data['config_pneus'] ?? null]);
+        $novo = $data['config_pneus'] ?? null;
+        $validas = collect(config("frota_pneus.layouts.{$novo}.posicoes", []))->pluck('codigo');
+        $sobram = \Illuminate\Support\Facades\DB::transaction(function () use ($veiculo, $novo, $validas) {
+            $veiculo = Veiculo::whereKey($veiculo->id)->lockForUpdate()->firstOrFail();
+            $sobram = $veiculo->pneuMontagensAtivas()->pluck('posicao')->diff($validas)->sort()->values();
+            if ($sobram->isEmpty()) $veiculo->update(['config_pneus' => $novo]);
+            return $sobram;
+        }, 3);
+        if ($sobram->isNotEmpty()) {
+            return back()->with('error', 'O novo layout não tem estas posições, que estão com pneu montado: '.$sobram->implode(', ').'. Desmonte ou faça o rodízio antes de trocar o layout.');
+        }
         return back()->with('success', 'Layout de pneus definido.');
     }
 
@@ -1390,9 +1409,9 @@ class VeiculoController extends Controller
             'medicao' => 'nullable|integer|min:0',
             'data'    => 'required|date',
         ]);
-        $pneu = Pneu::findOrFail($data['pneu_id']);
+        $pneu = Pneu::withTrashed()->findOrFail($data['pneu_id']);
         try {
-            $operacoes->montar($veiculo, $pneu->id, $data['posicao'], $data['data'], $data['medicao'] ?? null, Auth::user()?->email);
+            $operacoes->montar($veiculo, $pneu->id, $data['posicao'], $data['data'], $data['medicao'] ?? null, Auth::user()?->email, PneuController::chave($request));
         } catch (DomainException $exception) {
             return back()->with('error', $exception->getMessage());
         }
@@ -1408,7 +1427,7 @@ class VeiculoController extends Controller
             'destino'    => 'nullable|in:estoque,conserto,recapadora',
             'observacao' => 'nullable|string',
         ]);
-        $pneu = Pneu::findOrFail($data['pneu_id']);
+        $pneu = Pneu::withTrashed()->findOrFail($data['pneu_id']);
         try {
             $operacoes->desmontar(
                 $veiculo,
@@ -1418,6 +1437,7 @@ class VeiculoController extends Controller
                 $data['destino'] ?? 'estoque',
                 $data['observacao'] ?? null,
                 Auth::user()?->email,
+                PneuController::chave($request),
             );
         } catch (DomainException $exception) {
             return back()->with('error', $exception->getMessage());
@@ -1433,7 +1453,7 @@ class VeiculoController extends Controller
             'medicao'      => 'nullable|integer|min:0',
             'data'         => 'required|date',
         ]);
-        $pneu = Pneu::findOrFail($data['pneu_id']);
+        $pneu = Pneu::withTrashed()->findOrFail($data['pneu_id']);
         try {
             $posAtual = $operacoes->rodiziar(
                 $veiculo,
@@ -1442,6 +1462,7 @@ class VeiculoController extends Controller
                 $data['data'],
                 $data['medicao'] ?? null,
                 Auth::user()?->email,
+                PneuController::chave($request),
             );
         } catch (DomainException $exception) {
             return back()->with('error', $exception->getMessage());
@@ -1463,7 +1484,7 @@ class VeiculoController extends Controller
             'destino' => 'nullable|in:estoque,conserto,recapadora', // do que sai
             'observacao' => 'nullable|string',
         ]);
-        $novo = Pneu::findOrFail($data['pneu_id']);
+        $novo = Pneu::withTrashed()->findOrFail($data['pneu_id']);
         try {
             [$numeroSaindo, $numeroEntrando] = $operacoes->trocar(
                 $veiculo,
@@ -1474,6 +1495,7 @@ class VeiculoController extends Controller
                 $data['destino'] ?? 'estoque',
                 $data['observacao'] ?? null,
                 Auth::user()?->email,
+                PneuController::chave($request),
             );
         } catch (DomainException $exception) {
             return back()->with('error', $exception->getMessage());

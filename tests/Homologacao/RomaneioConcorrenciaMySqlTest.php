@@ -9,52 +9,17 @@ use App\Services\Frota\{RomaneioWorkflow, RomaneioOutbox};
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Symfony\Component\Process\Process;
+use Tests\Homologacao\support\Disputa;
 use Tests\TestCase;
 
 class RomaneioConcorrenciaMySqlTest extends TestCase
 {
-    use DatabaseTruncation;
+    use DatabaseTruncation, Disputa;
 
     protected function beforeTruncatingDatabase(): void
     {
         if (DB::connection()->getDriverName() !== 'mysql' || DB::connection()->getDatabaseName() !== 'frota_qa') {
             $this->markTestSkipped('Exige a instância MySQL descartável do executor.');
-        }
-    }
-
-    private function race(Company $company, array $requests): array
-    {
-        $barrier = storage_path('romaneio-race-'.Str::uuid());
-        $processes = [];
-        try {
-            foreach ($requests as $i => [$actor, $url, $payload]) {
-                $input = $barrier.'.'.$i.'.json';
-                file_put_contents($input, json_encode([$company->id, $actor->id, $url, $payload, $barrier], JSON_THROW_ON_ERROR));
-                $process = new Process([PHP_BINARY, __DIR__.'/support/requisicao.php', $input], base_path(), timeout: 120);
-                $process->start(); $processes[] = $process;
-            }
-            $deadline = microtime(true) + 90;
-            foreach ($processes as $i => $process) {
-                while (!is_file($barrier.'.'.$i.'.json.ready')) {
-                    if (!$process->isRunning() || microtime(true) >= $deadline) $this->fail('Barreira não alcançada: '.$process->getErrorOutput());
-                    usleep(10000); clearstatcache();
-                }
-            }
-            touch($barrier); $statuses = [];
-            foreach ($processes as $process) {
-                $process->wait();
-                $this->assertTrue($process->isSuccessful(), $process->getErrorOutput());
-                $this->assertMatchesRegularExpression('/HTTP (200|302|409)/', $process->getOutput(), $process->getErrorOutput());
-                preg_match('/HTTP (\d+)/', $process->getOutput(), $match); $statuses[] = (int)$match[1];
-            }
-            sort($statuses); return $statuses;
-        } finally {
-            foreach ($processes as $i => $process) {
-                $process->stop();
-                foreach (['.json', '.json.ready'] as $suffix) if (is_file($barrier.'.'.$i.$suffix)) unlink($barrier.'.'.$i.$suffix);
-            }
-            if (is_file($barrier)) unlink($barrier);
         }
     }
 
