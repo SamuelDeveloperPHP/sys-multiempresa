@@ -30,7 +30,8 @@ class RequestActivityLogger
 
     private function record(Request $request, ?int $userId, ?int $companyId, int $status): void
     {
-        if ($request->isMethodSafe() || ! ($userId ?? $request->user()?->id)) {
+        // O envio automático de erros não é ação do usuário.
+        if ($request->isMethodSafe() || $request->routeIs('erros.registrar') || ! ($userId ?? $request->user()?->id)) {
             return;
         }
         // Erros de validação são redirecionados pelo Laravel com status 302.

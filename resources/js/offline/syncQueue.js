@@ -17,6 +17,7 @@ import { requireLocalAction } from './modulePermissions';
 
 import db, { newLocalId, activeScope } from './db';
 import apiClient from './api/client';
+import { registrarErro } from '../utils/registroErros';
 
 // Mapa de operações → método HTTP padrão
 const HTTP_METHOD = {
@@ -159,6 +160,8 @@ async function sendWithRetry(fn, { attempts = 3, baseDelay = 1000 } = {}) {
 // Marca o registro local como rejeitado (a UI mostra o erro e oferece
 // "Tentar novamente" / "Descartar").
 async function markRecordRejected(item, errorMsg) {
+    // O dado do motorista não entrou no sistema: a administração precisa saber (só a tabela e o motivo).
+    registrarErro(`${item.table}: ${errorMsg}`, { tipo: 'Envio recusado' });
     try {
         const key = item.op === 'create' ? item.local_id : item.server_id;
         if (key != null) {

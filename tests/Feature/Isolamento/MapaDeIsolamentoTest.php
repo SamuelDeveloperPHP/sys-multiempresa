@@ -33,6 +33,7 @@ class MapaDeIsolamentoTest extends IsolamentoTestCase
         'migrations' => 'sistema',
         'password_reset_tokens' => 'sistema',
         'sessions' => 'sistema',
+        'sistema_erros' => 'erros agrupados do servidor, só para o Master; a empresa fica em sistema_erro_ocorrencias',
         'sistema_saude' => 'situação do servidor, só para o Master',
         'sistema_tarefas' => 'tarefas agendadas do servidor, só para o Master',
 

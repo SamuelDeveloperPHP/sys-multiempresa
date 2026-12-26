@@ -265,6 +265,10 @@ Route::get('/health/ping', function () {
     return response()->noContent()->header('Cache-Control', 'no-store');
 })->name('health.ping');
 
+// Erros do navegador. Fora de /admin e /mobile porque atende os dois.
+Route::post('/registro-erros', \App\Http\Controllers\RegistrarErroController::class)
+    ->middleware(['auth', 'throttle:30,1'])->name('erros.registrar');
+
 Route::get('/manifest.webmanifest', function () {
     $file = public_path('build/manifest.webmanifest');
     if (!file_exists($file)) {
@@ -470,6 +474,12 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
             // Dados do servidor inteiro: além da permissão, só o Administrador Master entra.
             Route::get('configuracao/saude', [\App\Http\Controllers\Admin\SaudeController::class, 'index'])
                 ->name('admin.saude.index');
+            Route::get('configuracao/erros', [\App\Http\Controllers\Admin\ErroController::class, 'index'])
+                ->name('admin.erros.index');
+            Route::get('configuracao/erros/{erro}', [\App\Http\Controllers\Admin\ErroController::class, 'show'])
+                ->whereNumber('erro')->name('admin.erros.show');
+            Route::put('configuracao/erros/{erro}', [\App\Http\Controllers\Admin\ErroController::class, 'situacao'])
+                ->whereNumber('erro')->moduleAbility('edit')->name('admin.erros.situacao');
 
 
             /*

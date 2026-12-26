@@ -22,7 +22,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Uma instância só: é ela que impede o registro de erros de registrar a própria falha.
+        $this->app->singleton(\App\Services\Erros\RegistroErros::class);
     }
 
     /**
@@ -53,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
         ] as $evento => $metodo) {
             \Illuminate\Support\Facades\Event::listen($evento, [\App\Services\Saude\RegistroTarefas::class, $metodo]);
         }
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Log\Events\MessageLogged::class, [\App\Services\Erros\RegistroErros::class, 'log']);
         \Carbon\Carbon::setLocale('pt_BR');
 
         Gate::policy(VeiculoAbastecimento::class, VeiculoAbastecimentoPolicy::class);

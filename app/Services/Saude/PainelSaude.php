@@ -32,6 +32,7 @@ class PainelSaude
         'disco'        => 'Espaço em disco',
         'romaneios'    => 'Entrega de romaneios',
         'fila'         => 'Fila de tarefas internas',
+        'erros'        => 'Erros do sistema',
         'gravacao'     => 'Gravação de arquivos',
         'configuracao' => 'Configuração de produção',
     ];
@@ -240,6 +241,22 @@ class PainelSaude
             $parados ? "{$parados} parada(s) há mais de ".config('saude.fila_atraso_min').' minutos.' : null,
             $falhos ? "{$falhos} com falha nos últimos 7 dias." : null,
         ])), $parados ? 'Confira o queue worker (docs/DEPLOY.md, item 8).' : 'Veja com "php artisan queue:failed".');
+    }
+
+    private function erros(): array
+    {
+        if (! config('erros.ativo')) {
+            return $this->item(self::DESLIGADO, 'O registro de erros está desligado.');
+        }
+        $novos = DB::table('sistema_erros')->where('situacao', 'aberto')->where('ultimo_em', '>', Carbon::now()->subDay())->count();
+        $naHora = DB::table('sistema_erro_ocorrencias')->where('ocorrido_em', '>', Carbon::now()->subHour())->count();
+        if (! $novos) {
+            return $this->item(self::OK, 'Nenhum erro em aberto nas últimas 24 horas.');
+        }
+
+        return $this->item($naHora >= config('erros.critico_por_hora') ? self::CRITICO : self::ATENCAO,
+            "{$novos} erro(s) em aberto nas últimas 24 horas.", $naHora ? ["{$naHora} ocorrência(s) na última hora."] : [],
+            'Veja em Configurações do Sistema > Erros do sistema.');
     }
 
     private function gravacao(): array
