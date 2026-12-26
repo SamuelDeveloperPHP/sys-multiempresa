@@ -1,6 +1,7 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import AbasPneus from '@/Components/Frota/AbasPneus';
 
 const VAZIA = { medida: '', estoque_minimo: '', vidas_max: '', pressao_min: '', pressao_max: '', pressao_dianteiro_min: '', pressao_dianteiro_max: '' };
 const nulo = (v) => (v === '' ? null : v);
@@ -39,8 +40,8 @@ export default function PneuRegras({ politica, personalizada, medidas, medidas_s
         <header className="mb-5">
           <h1 className="text-2xl font-bold">Regras de pneus</h1>
           <p className="text-sm text-gray-600">Valem para a empresa selecionada e definem quando um alerta abre.{!personalizada && ' Hoje valem os padrões do sistema.'}</p>
-          <Link href={route('admin.frota.pneus.alertas.index')} className="text-sm text-gray-600 hover:underline">← voltar aos alertas</Link>
         </header>
+        <AbasPneus atual="Regras" />
 
         <form onSubmit={salvar} className="mb-8 rounded-lg border bg-white p-4 md:p-6">
           <fieldset disabled={!pode_editar} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

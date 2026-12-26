@@ -30,17 +30,23 @@ class PneuController extends Controller
     {
         $query = Pneu::query();
         if ($s = $request->input('situacao')) $query->where('situacao', $s);
+        if ($m = $request->string('medida')->trim()->value()) {
+            // A mesma medida pode estar cadastrada com grafias diferentes.
+            $iguais = Pneu::query()->distinct()->pluck('medida')->filter(fn ($x) => RegrasPneus::chave($x) === RegrasPneus::chave($m));
+            $query->whereIn('medida', $iguais->values());
+        }
         if ($q = $request->string('q')->trim()->value()) {
             $query->where(fn ($w) => $w->where('numero_fogo', 'like', "%{$q}%")
                 ->orWhere('marca', 'like', "%{$q}%")->orWhere('medida', 'like', "%{$q}%"));
         }
 
-        $pagina = $query->orderBy('numero_fogo')->paginate(20)->withQueryString();
+        $pagina = $query->with('montagemAtiva.veiculo:id,prefixo')->orderBy('numero_fogo')->paginate(20)->withQueryString();
 
-        // Posicao atual (ultima montagem/rodizio ativa) + CPK por linha da pagina.
-        $pagina->getCollection()->transform(function (Pneu $p) use ($cpk) {
-            $montagem = $p->montagemAtiva()->with('veiculo:id,prefixo')->first();
-            $c = $cpk->calcular($p);
+        // Posicao atual + CPK por linha, sem consultas por pneu.
+        $calculos = $cpk->emLote($pagina->getCollection());
+        $pagina->getCollection()->transform(function (Pneu $p) use ($calculos) {
+            $montagem = $p->montagemAtiva;
+            $c = $calculos[$p->id];
             return [
                 'id'            => $p->id,
                 'numero_fogo'   => $p->numero_fogo,
@@ -56,17 +62,20 @@ class PneuController extends Controller
                 'cpk'           => $c['cpk'],
                 'cpk_label'     => $c['cpk_label'],
                 'custo_total'   => $c['custo_total'],
+                'parcial'       => $c['parcial'],
             ];
         });
 
+        $porSituacao = Pneu::query()->groupBy('situacao')->selectRaw('situacao, count(*) as total')->toBase()->pluck('total', 'situacao');
+
         return Inertia::render('Admin/Frota/Pneus/Index', [
             'pneus'   => $pagina,
-            'filtros' => $request->only(['situacao', 'q']),
+            'filtros' => $request->only(['situacao', 'q', 'medida']),
             'resumo'  => [
-                'total'     => Pneu::count(),
-                'montados'  => Pneu::where('situacao', 'montado')->count(),
-                'estoque'   => Pneu::where('situacao', 'estoque')->count(),
-                'sucata'    => Pneu::where('situacao', 'sucata')->count(),
+                'total'     => (int) $porSituacao->sum(),
+                'montados'  => (int) ($porSituacao['montado'] ?? 0),
+                'estoque'   => (int) ($porSituacao['estoque'] ?? 0),
+                'sucata'    => (int) ($porSituacao['sucata'] ?? 0),
                 'alertas'   => PneuAlerta::whereNull('resolvido_em')->whereNull('reconhecido_em')->where('severidade', '!=', 'informativo')->count(),
             ],
         ]);
@@ -87,7 +96,7 @@ class PneuController extends Controller
         return redirect()->route('admin.frota.pneus.index')->with('success', 'Pneu cadastrado.');
     }
 
-    public function show(Pneu $pneu, CalculadorCpkPneu $cpk): InertiaResponse
+    public function show(Request $request, Pneu $pneu, CalculadorCpkPneu $cpk): InertiaResponse
     {
         $regras = RegrasPneus::daEmpresa($pneu->company_id);
         $limite = $regras->limiteVidas($pneu->medida);
@@ -99,6 +108,7 @@ class PneuController extends Controller
             'alertas'       => PneuAlerta::where('pneu_id', $pneu->id)->whereNull('resolvido_em')
                 ->orderByRaw("CASE severidade WHEN 'critico' THEN 1 WHEN 'atencao' THEN 2 ELSE 3 END")->get(['id', 'tipo', 'severidade', 'mensagem', 'reconhecido_em']),
             'cpk'           => $cpk->calcular($pneu),
+            'pode_editar'   => $request->user() !== null && PneuAlertaController::podeEditar($request->user()),
             'movimentacoes' => $pneu->movimentacoes()->with('veiculo:id,prefixo')
                 ->orderByDesc('data')->orderByDesc('id')->get(),
             'inspecoes'     => $pneu->inspecoes()->with('veiculo:id,prefixo')
@@ -188,6 +198,22 @@ class PneuController extends Controller
             return back()->with('error', $exception->getMessage());
         }
         return back()->with('success', 'Pneu sucateado.');
+    }
+
+    /** Corrige a medição errada de uma montagem, desmontagem ou rodízio. */
+    public function corrigirMedicao(Request $request, Pneu $pneu, int $movimentacao, PneuOperationService $operacoes): RedirectResponse
+    {
+        $data = $request->validate([
+            'medicao'      => 'required|integer|min:0|max:99999999',
+            'medicao_tipo' => 'required|in:km,hr',
+            'motivo'       => 'required|string|min:5|max:255',
+        ]);
+        try {
+            $operacoes->corrigirMedicao($pneu, $movimentacao, (int) $data['medicao'], $data['medicao_tipo'], $data['motivo'], Auth::user()?->email);
+        } catch (DomainException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+        return back()->with('success', 'Medição corrigida. O CPK já foi recalculado.');
     }
 
     /** Inspeção: mede sulco/pressão. */

@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import AbasPneus from '@/Components/Frota/AbasPneus';
 import { safeLabel } from '@/utils/sanitize';
 
 const SIT = {
@@ -11,7 +12,7 @@ const SIT = {
   sucata:     { label: 'Sucata',     cls: 'bg-gray-300 text-gray-700' },
 };
 const vidaLabel = (v) => (v > 0 ? `${v}ª vida` : 'Novo');
-const fmtCpk = (v, label) => (v == null ? '—' : `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 4 })} ${label}`);
+const fmtCpk = (v, label) => (v == null ? '—' : `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 4 })}${String(label).replace('R$', '')}`);
 
 export default function PneusIndex({ pneus, filtros = {}, resumo = {} }) {
   const { flash } = usePage().props;
@@ -19,7 +20,7 @@ export default function PneusIndex({ pneus, filtros = {}, resumo = {} }) {
   const [situacao, setSituacao] = useState(filtros?.situacao ?? '');
 
   const aplicar = (extra = {}) => router.get(route('admin.frota.pneus.index'),
-    { q: q || undefined, situacao: situacao || undefined, ...extra },
+    { q: q || undefined, situacao: situacao || undefined, medida: filtros?.medida || undefined, ...extra },
     { preserveState: true, preserveScroll: true });
 
   const primeira = useRef(true);
@@ -51,14 +52,11 @@ export default function PneusIndex({ pneus, filtros = {}, resumo = {} }) {
             <p className="text-sm text-gray-500">Carcaças, vidas, custo por km (CPK)</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href={route('admin.frota.pneus.alertas.index')} title="Críticos e de atenção pendentes" className="border bg-white px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-50">Alertas{resumo.alertas > 0 ? ` (${resumo.alertas})` : ''}</Link>
-            <Link href={route('admin.frota.pneus.regras.index')} className="border bg-white px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-gray-50">Regras</Link>
+            {resumo.alertas > 0 && <Link href={route('admin.frota.pneus.painel')} className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-sm font-medium text-amber-900 hover:bg-amber-100">{resumo.alertas} {resumo.alertas === 1 ? 'alerta pede' : 'alertas pedem'} atenção</Link>}
             <Link href={route('admin.frota.pneus.create')} className="bg-rise-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-rise-700">+ Novo pneu</Link>
           </div>
         </header>
-
-
-
+        <AbasPneus atual="Catálogo" />
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
           <Card label="Total" value={resumo.total} cls="bg-white" />
@@ -75,6 +73,7 @@ export default function PneusIndex({ pneus, filtros = {}, resumo = {} }) {
             <option value="">Todas as situações</option>
             {Object.entries(SIT).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select>
+          {filtros?.medida && <button type="button" onClick={() => aplicar({ medida: undefined })} className="rounded-lg border bg-white px-3 py-2 text-sm hover:bg-gray-50">Medida {filtros.medida} <span aria-hidden="true">✕</span><span className="sr-only">remover filtro</span></button>}
         </div>
 
         <div className="bg-white rounded-lg border overflow-x-auto">
@@ -102,7 +101,7 @@ export default function PneusIndex({ pneus, filtros = {}, resumo = {} }) {
                   <td className="px-3 py-2"><span className={`px-2 py-0.5 rounded text-xs ${SIT[p.situacao]?.cls ?? 'bg-gray-100'}`}>{SIT[p.situacao]?.label ?? p.situacao}</span></td>
                   <td className="px-3 py-2 text-gray-600">{p.veiculo ? `${p.veiculo} (${p.posicao})` : '—'}</td>
                   <td className="px-3 py-2 text-right">{p.rodado ? `${Number(p.rodado).toLocaleString('pt-BR')} ${p.unidade}` : '—'}</td>
-                  <td className="px-3 py-2 text-right font-medium">{fmtCpk(p.cpk, p.cpk_label)}</td>
+                  <td className="px-3 py-2 text-right font-medium">{fmtCpk(p.cpk, p.cpk_label)}{p.parcial && <span className="block text-xs font-normal text-amber-800">medição incompleta</span>}</td>
                   <td className="px-3 py-2 text-right space-x-1 whitespace-nowrap">
                     <Link href={route('admin.frota.pneus.show', p.id)} className="inline-flex items-center px-2.5 py-1 text-xs font-medium text-purple-700 bg-purple-50 border border-purple-200 rounded-md hover:bg-purple-100">Ficha</Link>
                     <Link href={route('admin.frota.pneus.edit', p.id)} className="inline-flex items-center px-2.5 py-1 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100">Editar</Link>
