@@ -41,7 +41,8 @@ class PneuDesempenhoMySqlTest extends AdminFrotaTestCase
             'maior km por veículo'  => "SELECT veiculo_id, MAX(quilometragem_nova) FROM veiculo_quilometragems WHERE veiculo_id IN ({$veiculos}) GROUP BY veiculo_id",
         ];
         $this->comContexto($usuario, $empresa);
-        $telas = ['lista' => route('admin.frota.pneus.index'), 'painel' => route('admin.frota.pneus.painel'), 'alertas' => route('admin.frota.pneus.alertas.index')];
+        $telas = ['lista' => route('admin.frota.pneus.index'), 'painel' => route('admin.frota.pneus.painel'), 'alertas' => route('admin.frota.pneus.alertas.index'),
+            'indicadores' => route('admin.frota.pneus.indicadores.index', ['agrupar' => 'veiculo'])];
         $primeiros = Pneu::orderBy('id')->limit(500)->get();
         $medir = fn () => array_map(fn ($sql) => $this->p95(fn () => DB::select($sql)), $consultas)
             + array_map(fn ($url) => $this->p95(fn () => $this->get($url)->assertOk(), 12), $telas)

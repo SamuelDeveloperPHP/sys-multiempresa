@@ -12,8 +12,11 @@ Medido em 26/12/2026 com `tests/Homologacao/PneuDesempenhoMySqlTest.php`: MySQL 
 | Tela: catálogo | 47 ms | 38 ms | 1,5 s |
 | Tela: painel | 268 ms | 121 ms | 1,5 s |
 | Tela: alertas | 67 ms | 66 ms | 1,5 s |
+| Tela: indicadores, por veículo¹ | 1.497 ms | 1.109 ms | 1,5 s |
 | CPK de 500 pneus | 192 ms | 115 ms | |
 | Avaliação de 5 mil pneus | não medida | 2,8 s (uma execução) | 60 s |
+
+¹ Medida em outra execução, no mesmo dia. É a tela mais pesada: calcula todos os pneus da empresa a cada abertura.
 
 As metas são uma proposta e o teste falha se forem ultrapassadas. Falta a equipe confirmá-las no servidor final.
 

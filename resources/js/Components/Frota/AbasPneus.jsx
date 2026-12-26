@@ -4,6 +4,7 @@ const ABAS = [
   ['admin.frota.pneus.index', 'Catálogo'],
   ['admin.frota.pneus.painel', 'Painel'],
   ['admin.frota.pneus.alertas.index', 'Alertas'],
+  ['admin.frota.pneus.indicadores.index', 'Indicadores'],
   ['admin.frota.pneus.regras.index', 'Regras'],
 ];
 
