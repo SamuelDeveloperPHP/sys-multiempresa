@@ -1,15 +1,17 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
+import Severidade from '@/Components/Frota/Severidade';
 
 const hoje = () => new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD local
-const fmtData = (d) => { if (!d) return '—'; const s = String(d); const dt = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(s + 'T00:00:00') : new Date(s); return dt.toLocaleDateString('pt-BR'); };
+// São datas sem hora: passar por Date mostraria o dia anterior no fuso do Brasil.
+const fmtData = (d) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—');
 const fmtMoney = (v) => (v == null ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const vidaLabel = (v) => (v > 0 ? `${v}ª vida` : 'Novo');
 const TIPO_MOV = { compra: 'Compra', montagem: 'Montagem', desmontagem: 'Desmontagem', rodizio: 'Rodízio', recapagem: 'Recapagem', conserto: 'Conserto', sucateamento: 'Sucateamento' };
 const SIT = { estoque: 'Estoque', montado: 'Montado', recapadora: 'Recapadora', conserto: 'Conserto', sucata: 'Sucata' };
 
-export default function PneuShow({ pneu, cpk, movimentacoes, inspecoes }) {
+export default function PneuShow({ pneu, cpk, movimentacoes, inspecoes, alertas = [], vidas = {}, fabricacao = null }) {
   const { flash } = usePage().props;
   const [modal, setModal] = useState(null); // 'recapar' | 'consertar' | 'sucatear' | 'inspecionar'
   const sucata = pneu.situacao === 'sucata';
@@ -24,21 +26,30 @@ export default function PneuShow({ pneu, cpk, movimentacoes, inspecoes }) {
             <h1 className="text-2xl font-bold flex items-center gap-3">
               Pneu {pneu.numero_fogo}
               <span className="px-2 py-0.5 rounded text-sm bg-gray-100 text-gray-700">{SIT[pneu.situacao] ?? pneu.situacao}</span>
-              <span className="px-2 py-0.5 rounded text-sm bg-indigo-50 text-indigo-700">{vidaLabel(pneu.vida_atual)}</span>
+              <span className="px-2 py-0.5 rounded text-sm bg-indigo-50 text-indigo-700">{vidaLabel(pneu.vida_atual)}{vidas.limite != null ? ` (limite: ${vidas.limite} recapagens)` : ''}</span>
             </h1>
-            <p className="text-gray-600">{[pneu.marca, pneu.modelo, pneu.medida, pneu.desenho].filter(Boolean).join(' · ') || '—'}</p>
+            <p className="text-gray-600">{[pneu.marca, pneu.modelo, pneu.medida, pneu.desenho, fabricacao && `fabricado em ${fabricacao}`].filter(Boolean).join(' · ') || '—'}</p>
             <Link href={route('admin.frota.pneus.index')} className="text-sm text-gray-600 hover:underline">← voltar ao catálogo</Link>
           </div>
           <div className="flex flex-wrap gap-2">
             <button onClick={() => setModal('inspecionar')} className="px-3 py-1.5 bg-teal-600 text-white rounded text-sm hover:bg-teal-700">Inspecionar</button>
-            <button onClick={() => setModal('recapar')} disabled={pneu.situacao !== 'recapadora'} title={pneu.situacao !== 'recapadora' ? 'Envie o pneu para a recapadora antes de registrar a recapagem' : undefined} className="px-3 py-1.5 bg-amber-600 text-white rounded text-sm hover:bg-amber-700 disabled:opacity-40">Recapar</button>
+            <button onClick={() => setModal('recapar')} disabled={pneu.situacao !== 'recapadora' || vidas.pode_recapar === false} title={vidas.pode_recapar === false ? 'O pneu chegou ao limite de recapagens' : pneu.situacao !== 'recapadora' ? 'Envie o pneu para a recapadora antes de registrar a recapagem' : undefined} className="px-3 py-1.5 bg-amber-600 text-white rounded text-sm hover:bg-amber-700 disabled:opacity-40">Recapar</button>
             <button onClick={() => setModal('consertar')} disabled={pneu.situacao !== 'conserto'} title={pneu.situacao !== 'conserto' ? 'Envie o pneu para conserto antes de registrar o serviço' : undefined} className="px-3 py-1.5 bg-orange-600 text-white rounded text-sm hover:bg-orange-700 disabled:opacity-40">Consertar</button>
             <button onClick={() => setModal('sucatear')} disabled={sucata || montado} title={montado ? 'Desmonte o pneu do veículo antes de sucatear' : undefined} className="px-3 py-1.5 bg-gray-700 text-white rounded text-sm hover:bg-gray-800 disabled:opacity-40">Sucatear</button>
           </div>
         </header>
 
-
-
+        {alertas.length > 0 && (
+          <section aria-label="Alertas do pneu" className="mb-6 rounded-lg border bg-white divide-y">
+            {alertas.map((a) => (
+              <p key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+                <Severidade valor={a.severidade} />
+                <span className="text-gray-800">{a.mensagem}</span>
+                {a.reconhecido_em && <span className="text-xs text-gray-500">Reconhecido</span>}
+              </p>
+            ))}
+          </section>
+        )}
 
         {/* CPK */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">

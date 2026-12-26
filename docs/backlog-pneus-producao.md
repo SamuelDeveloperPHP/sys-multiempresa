@@ -5,7 +5,7 @@
 **Escopo:** catálogo, estoque, montagem, desmontagem, troca, rodízio, inspeções, recapagem, consertos, sucateamento, CPK, indicadores e alertas.
 
 **Situação atual:** núcleo transacional implementado e validado localmente; **ainda depende de homologação operacional e do ambiente final** para aprovação de produção.
-**Revisão:** 24/11/2026
+**Revisão:** 26/12/2026
 
 ## 1. Objetivo de produção
 
@@ -21,7 +21,9 @@ Disponibilizar a gestão de pneus com integridade transacional, isolamento por e
 - Layouts de eixos e mapa visual do veículo.
 - Cálculo de custo total, rodado e CPK/CPH.
 - Contadores de total, montados, estoque e sucata.
-- Alerta semanal de sulco abaixo de 3 mm e classificação abaixo de 1,6 mm.
+- Regras por empresa e por medida (sulco, pressão por eixo, prazo de inspeção, idade pelo DOT, limite de recapagens e estoque mínimo) — PNEU-015 a 019.
+- Central de alertas com reconhecimento, resolução automática e histórico — PNEU-020.
+- E-mail diário do que é novo e resumo às segundas, com histórico, tentativas e reenvio — PNEU-021.
 - Restrições de acesso por habilidade do módulo.
 - Escopo de empresa nos modelos de pneus, movimentações e inspeções.
 

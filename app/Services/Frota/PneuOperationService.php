@@ -7,12 +7,16 @@ use App\Models\Frota\PneuInspecao;
 use App\Models\Frota\PneuMontagemAtiva;
 use App\Models\Frota\PneuMovimentacao;
 use App\Models\Frota\Veiculo;
+use App\Services\Frota\Pneus\AvaliadorPneus;
+use App\Services\Frota\Pneus\RegrasPneus;
 use DomainException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
 class PneuOperationService
 {
+    public function __construct(private readonly AvaliadorPneus $avaliador) {}
+
     public function montar(
         Veiculo $veiculo,
         int $pneuId,
@@ -63,6 +67,7 @@ class PneuOperationService
                 $pneu->update(['situacao' => 'montado', 'obra_id' => $veiculo->obra_id, 'user_edit' => $email]);
             }, 3);
         });
+        $this->avaliador->depoisDe($veiculo->company_id, [$pneuId]);
     }
 
     public function desmontar(
@@ -89,6 +94,7 @@ class PneuOperationService
                 throw new DomainException('Este pneu não está montado neste veículo. Atualize a tela.');
             }
 
+            $this->validarDestino($pneu, $destino);
             [$medicaoAutomatica, $tipo] = $this->medicaoAtual($veiculo);
             $this->movimentar($pneu, [
                 'tipo' => 'desmontagem',
@@ -104,6 +110,7 @@ class PneuOperationService
             $ativa->delete();
             $pneu->update(['situacao' => $destino, 'user_edit' => $email]);
         }, 3);
+        $this->avaliador->depoisDe($veiculo->company_id, [$pneuId]);
     }
 
     public function rodiziar(
@@ -114,7 +121,7 @@ class PneuOperationService
         ?int $medicao,
         ?string $email,
     ): string {
-        return $this->executarComConflito(function () use ($veiculo, $pneuId, $novaPosicao, $data, $medicao, $email) {
+        $anterior = $this->executarComConflito(function () use ($veiculo, $pneuId, $novaPosicao, $data, $medicao, $email) {
             return DB::transaction(function () use ($veiculo, $pneuId, $novaPosicao, $data, $medicao, $email) {
                 $veiculo = $this->bloquearVeiculo($veiculo->id);
                 $pneu = $this->bloquearPneu($pneuId);
@@ -160,6 +167,9 @@ class PneuOperationService
                 return $posicaoAnterior;
             }, 3);
         });
+        $this->avaliador->depoisDe($veiculo->company_id, [$pneuId]);
+
+        return $anterior;
     }
 
     public function trocar(
@@ -172,8 +182,9 @@ class PneuOperationService
         ?string $observacao,
         ?string $email,
     ): array {
-        return $this->executarComConflito(function () use ($veiculo, $novoPneuId, $posicao, $data, $medicao, $destino, $observacao, $email) {
-            return DB::transaction(function () use ($veiculo, $novoPneuId, $posicao, $data, $medicao, $destino, $observacao, $email) {
+        $tocados = [$novoPneuId];
+        $numeros = $this->executarComConflito(function () use ($veiculo, $novoPneuId, $posicao, $data, $medicao, $destino, $observacao, $email, &$tocados) {
+            return DB::transaction(function () use ($veiculo, $novoPneuId, $posicao, $data, $medicao, $destino, $observacao, $email, &$tocados) {
                 $veiculo = $this->bloquearVeiculo($veiculo->id);
                 $this->validarPosicao($veiculo, $posicao);
 
@@ -199,6 +210,8 @@ class PneuOperationService
                 if ($novo->situacao !== 'estoque' || PneuMontagemAtiva::query()->where('pneu_id', $novo->id)->exists()) {
                     throw new DomainException('O pneu que entra não está mais disponível no estoque. Atualize a tela.');
                 }
+
+                $this->validarDestino($saindo, $destino);
 
                 [$medicaoAutomatica, $tipo] = $this->medicaoAtual($veiculo);
                 $medicaoFinal = $medicao ?? $medicaoAutomatica;
@@ -236,18 +249,26 @@ class PneuOperationService
                 ]);
                 $novo->update(['situacao' => 'montado', 'obra_id' => $veiculo->obra_id, 'user_edit' => $email]);
 
+                $tocados = [$saindo->id, $novo->id];
+
                 return [$saindo->numero_fogo, $novo->numero_fogo];
             }, 3);
         });
+        $this->avaliador->depoisDe($veiculo->company_id, $tocados);
+
+        return $numeros;
     }
 
     public function recapar(Pneu $pneu, array $data, ?string $email): int
     {
-        return DB::transaction(function () use ($pneu, $data, $email) {
+        $vida = DB::transaction(function () use ($pneu, $data, $email) {
             $pneu = $this->bloquearPneu($pneu->id);
             $this->garantirDesmontado($pneu, 'recapar');
             if ($pneu->situacao !== 'recapadora') {
                 throw new DomainException('Envie o pneu para a recapadora antes de registrar a recapagem.');
+            }
+            if (! ($regras = RegrasPneus::daEmpresa($pneu->company_id))->podeRecapar($pneu->medida, $pneu->vida_atual)) {
+                throw new DomainException("Este pneu já chegou ao limite de recapagens ({$regras->limiteVidas($pneu->medida)}). Sucateie o pneu ou ajuste o limite em Pneus > Regras.");
             }
             $novaVida = $pneu->vida_atual + 1;
             $this->movimentar($pneu, [
@@ -262,6 +283,9 @@ class PneuOperationService
             $pneu->update(['vida_atual' => $novaVida, 'situacao' => 'estoque', 'user_edit' => $email]);
             return $novaVida;
         }, 3);
+        $this->avaliador->depoisDe($pneu->company_id, [$pneu->id]);
+
+        return $vida;
     }
 
     public function consertar(Pneu $pneu, array $data, ?string $email): void
@@ -282,6 +306,7 @@ class PneuOperationService
             ]);
             $pneu->update(['situacao' => 'estoque', 'user_edit' => $email]);
         }, 3);
+        $this->avaliador->depoisDe($pneu->company_id, [$pneu->id]);
     }
 
     public function sucatear(Pneu $pneu, array $data, ?string $email): void
@@ -297,6 +322,7 @@ class PneuOperationService
             ]);
             $pneu->update(['situacao' => 'sucata', 'user_edit' => $email]);
         }, 3);
+        $this->avaliador->depoisDe($pneu->company_id, [$pneu->id]);
     }
 
     public function inspecionar(Pneu $pneu, array $data, ?string $email): void
@@ -319,6 +345,7 @@ class PneuOperationService
                 'user_create' => $email,
             ]));
         }, 3);
+        $this->avaliador->depoisDe($pneu->company_id, [$pneu->id]);
     }
 
     private function bloquearPneu(int $id): Pneu
@@ -355,6 +382,13 @@ class PneuOperationService
         $validas = collect($layout['posicoes'] ?? [])->pluck('codigo');
         if (! $validas->containsStrict($posicao)) {
             throw new DomainException('A posição informada não existe no layout deste veículo.');
+        }
+    }
+
+    private function validarDestino(Pneu $pneu, string $destino): void
+    {
+        if ($destino === 'recapadora' && ! RegrasPneus::daEmpresa($pneu->company_id)->podeRecapar($pneu->medida, $pneu->vida_atual)) {
+            throw new DomainException("O pneu {$pneu->numero_fogo} já atingiu o limite de recapagens. Escolha outro destino.");
         }
     }
 

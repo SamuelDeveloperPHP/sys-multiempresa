@@ -5,8 +5,12 @@ namespace App\Http\Controllers\Admin\Frota;
 use App\Helpers\CompanyContext;
 use App\Http\Controllers\Controller;
 use App\Models\Frota\Pneu;
+use App\Models\Frota\PneuAlerta;
 use App\Services\Frota\CalculadorCpkPneu;
 use App\Services\Frota\PneuOperationService;
+use App\Services\Frota\Pneus\AvaliadorPneus;
+use App\Services\Frota\Pneus\LeitorDot;
+use App\Services\Frota\Pneus\RegrasPneus;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -63,6 +67,7 @@ class PneuController extends Controller
                 'montados'  => Pneu::where('situacao', 'montado')->count(),
                 'estoque'   => Pneu::where('situacao', 'estoque')->count(),
                 'sucata'    => Pneu::where('situacao', 'sucata')->count(),
+                'alertas'   => PneuAlerta::whereNull('resolvido_em')->whereNull('reconhecido_em')->where('severidade', '!=', 'informativo')->count(),
             ],
         ]);
     }
@@ -72,19 +77,27 @@ class PneuController extends Controller
         return Inertia::render('Admin/Frota/Pneus/Form', ['pneu' => null]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, AvaliadorPneus $avaliador): RedirectResponse
     {
         $data = $this->validar($request);
         $data['situacao']    = 'estoque';
         $data['user_create'] = Auth::user()?->email;
-        Pneu::create($data);
+        $pneu = Pneu::create($data);
+        $avaliador->depoisDe($pneu->company_id, [$pneu->id]);
         return redirect()->route('admin.frota.pneus.index')->with('success', 'Pneu cadastrado.');
     }
 
     public function show(Pneu $pneu, CalculadorCpkPneu $cpk): InertiaResponse
     {
+        $regras = RegrasPneus::daEmpresa($pneu->company_id);
+        $limite = $regras->limiteVidas($pneu->medida);
+
         return Inertia::render('Admin/Frota/Pneus/Show', [
             'pneu'          => $pneu,
+            'fabricacao'    => LeitorDot::ler($pneu->dot)['data']?->format('m/Y'),
+            'vidas'         => ['limite' => $limite, 'pode_recapar' => $regras->podeRecapar($pneu->medida, $pneu->vida_atual)],
+            'alertas'       => PneuAlerta::where('pneu_id', $pneu->id)->whereNull('resolvido_em')
+                ->orderByRaw("CASE severidade WHEN 'critico' THEN 1 WHEN 'atencao' THEN 2 ELSE 3 END")->get(['id', 'tipo', 'severidade', 'mensagem', 'reconhecido_em']),
             'cpk'           => $cpk->calcular($pneu),
             'movimentacoes' => $pneu->movimentacoes()->with('veiculo:id,prefixo')
                 ->orderByDesc('data')->orderByDesc('id')->get(),
@@ -98,15 +111,16 @@ class PneuController extends Controller
         return Inertia::render('Admin/Frota/Pneus/Form', ['pneu' => $pneu]);
     }
 
-    public function update(Request $request, Pneu $pneu): RedirectResponse
+    public function update(Request $request, Pneu $pneu, AvaliadorPneus $avaliador): RedirectResponse
     {
         $data = $this->validar($request, $pneu);
         $data['user_edit'] = Auth::user()?->email;
         $pneu->update($data);
+        $avaliador->depoisDe($pneu->company_id, [$pneu->id]);
         return redirect()->route('admin.frota.pneus.index')->with('success', 'Pneu atualizado.');
     }
 
-    public function destroy(Pneu $pneu): RedirectResponse
+    public function destroy(Pneu $pneu, AvaliadorPneus $avaliador): RedirectResponse
     {
         if ($pneu->montagemAtiva()->exists()) {
             return back()->with('error', 'Desmonte o pneu do veículo antes de removê-lo.');
@@ -115,6 +129,7 @@ class PneuController extends Controller
             return back()->with('error', 'Este pneu possui histórico e não pode ser removido. Sucateie-o para preservar a rastreabilidade.');
         }
         $pneu->delete();
+        $avaliador->depoisDe($pneu->company_id, [$pneu->id]);
         return redirect()->route('admin.frota.pneus.index')->with('success', 'Pneu removido.');
     }
 

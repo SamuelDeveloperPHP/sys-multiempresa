@@ -889,6 +889,17 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                     ->name('preventivas.duplicar');
                 Route::resource('preventivas', \App\Http\Controllers\Admin\Frota\VeiculoPreventivaController::class);
 
+                // Pneus: alertas e regras (antes do resource, senão "alertas" vira o id de um pneu)
+                Route::get('pneus/alertas', [\App\Http\Controllers\Admin\Frota\PneuAlertaController::class, 'index'])->moduleAbility('list')->name('pneus.alertas.index');
+                Route::post('pneus/alertas/reconhecer', [\App\Http\Controllers\Admin\Frota\PneuAlertaController::class, 'reconhecer'])->moduleAbility('edit')->name('pneus.alertas.reconhecer');
+                Route::post('pneus/alertas/avaliar', [\App\Http\Controllers\Admin\Frota\PneuAlertaController::class, 'avaliar'])->moduleAbility('edit')->name('pneus.alertas.avaliar');
+                Route::post('pneus/alertas/testar-email', [\App\Http\Controllers\Admin\Frota\PneuAlertaController::class, 'testar'])->moduleAbility('edit')->middleware('throttle:6,1')->name('pneus.alertas.testar');
+                Route::post('pneus/alertas/envios/{envio}/reenviar', [\App\Http\Controllers\Admin\Frota\PneuAlertaController::class, 'reenviar'])->moduleAbility('edit')->middleware('throttle:12,1')->name('pneus.alertas.reenviar');
+                Route::get('pneus/regras', [\App\Http\Controllers\Admin\Frota\PneuRegraController::class, 'index'])->moduleAbility('list')->name('pneus.regras.index');
+                Route::put('pneus/regras', [\App\Http\Controllers\Admin\Frota\PneuRegraController::class, 'update'])->moduleAbility('edit')->name('pneus.regras.update');
+                Route::post('pneus/regras/medidas', [\App\Http\Controllers\Admin\Frota\PneuRegraController::class, 'salvarMedida'])->moduleAbility('edit')->name('pneus.regras.medida');
+                Route::delete('pneus/regras/medidas/{regra}', [\App\Http\Controllers\Admin\Frota\PneuRegraController::class, 'excluirMedida'])->moduleAbility('edit')->name('pneus.regras.medida.excluir');
+
                 // Pneus (catálogo + ficha + ações de ciclo de vida)
                 Route::post('pneus/{pneu}/recapar',     [\App\Http\Controllers\Admin\Frota\PneuController::class, 'recapar'])->moduleAbility('edit')->name('pneus.recapar');
                 Route::post('pneus/{pneu}/consertar',   [\App\Http\Controllers\Admin\Frota\PneuController::class, 'consertar'])->moduleAbility('edit')->name('pneus.consertar');

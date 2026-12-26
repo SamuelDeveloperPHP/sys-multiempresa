@@ -197,7 +197,8 @@ O que esse cron executa (`routes/console.php`):
 | `romaneios:alertar-pendencias` | a cada 30 min | alerta no painel romaneio parado além do prazo (`ROMANEIO_*_SLA_HOURS`) |
 | `frota:alertar-preventivas` | todo dia, 08:00 (SP) | e-mail de preventivas vencidas para `FROTA_ALERTAS_EMAIL` |
 | `frota:calcular-depreciacao` | dia 1, 03:00 (SP) | registro mensal da depreciação |
-| `frota:alertar-pneus` | segunda, 07:00 (SP) | e-mail de pneus com sulco crítico para `FROTA_ALERTAS_EMAIL` |
+| `frota:alertar-pneus` | todo dia, 07:00 (SP) | avalia os pneus de cada empresa e avisa por e-mail o que é novo; às segundas, manda o resumo do que segue aberto |
+| `frota:alertar-pneus --reprocessar` | de hora em hora | tenta de novo os e-mails de pneus que falharam nas últimas 48 h, até 5 vezes |
 | `backup:executar` | todo dia, 02:30 (SP) | cópia do banco e dos arquivos ([guia](backup-restauracao.md)) |
 | `backup:verificar` | domingo, 04:30 (SP) | confere se a cópia abre e restaura |
 | `backup:vigiar` | todo dia, 09:00 (SP) | e-mail se a cópia estiver atrasada |
@@ -205,6 +206,13 @@ O que esse cron executa (`routes/console.php`):
 | `saude:vigiar` | a cada 5 min | e-mail de problema crítico que persiste por 10 min, e quando ele se resolve |
 
 Confira com `php artisan schedule:list`.
+
+**Alertas de pneus.** Ficam em Pneus > Alertas. As regras (sulco, prazo de inspeção, idade pelo DOT, limite de recapagens, pressão e estoque mínimo por medida) são de cada empresa, em Pneus > Regras. Sem regra salva, valem os padrões de `config/frota_pneus.php`. Os e-mails vão para os endereços das regras; sem eles, para os administradores ativos e o e-mail da empresa; por último, para `FROTA_ALERTAS_EMAIL`. Antes de liberar, confira:
+
+```bash
+php artisan frota:alertar-pneus --dry-run --empresa=1   # mostra os alertas sem gravar nem enviar
+php artisan frota:alertar-pneus --teste --empresa=1     # envia um e-mail de teste
+```
 
 **Painel de saúde.** Fica em Configurações do Sistema > Saúde do sistema: banco, agendador, backup, disco, romaneios, fila, pastas e configuração. Só o Administrador Master entra, e ele precisa da permissão "listar" do módulo "Saúde do sistema" (tela de permissões de usuários). Os limites estão em `config/saude.php`. Os e-mails vão para os mesmos destinatários do backup.
 
