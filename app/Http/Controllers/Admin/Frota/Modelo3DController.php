@@ -48,6 +48,7 @@ class Modelo3DController extends Controller
             'modelos'        => $registros->map(fn (Modelo3D $m) => array_merge($this->resumo($m), [
                 'pecas' => $m->pecas_count,
                 'url'   => route('admin.frota.modelos-3d.arquivo', ['modelo3d' => $m->id, 'v' => substr((string) $m->hash, 0, 12)]),
+                'url_chave' => $m->ehProtegido() ? route('admin.frota.modelos-3d.chave', ['modelo3d' => $m->id]) : null,
                 'nomes' => $m->nomesDasPecas(),
             ])),
             'veiculos'       => Veiculo::query()->orderBy('prefixo')->get(['id', 'prefixo', 'placa', 'modelo', 'modelo_3d_id'])
@@ -80,21 +81,29 @@ class Modelo3DController extends Controller
         return response()->json(['modelo' => $this->resumo($modelo)], 201);
     }
 
-    /** Arquivo GLB. O filtro da biblioteca garante que outra empresa receba 404. */
+    /** Arquivo do modelo (GLB, ou cifrado se protegido). O filtro da biblioteca garante que outra empresa receba 404. */
     public function arquivo(Modelo3D $modelo3d): StreamedResponse
     {
         abort_unless(Storage::disk(BibliotecaModelos3D::DISCO)->exists($modelo3d->arquivo), 404);
 
         return Storage::disk(BibliotecaModelos3D::DISCO)->response(
             $modelo3d->arquivo,
-            Str::slug($modelo3d->nome).'.glb',
+            Str::slug($modelo3d->nome).($modelo3d->ehProtegido() ? '.sm3d' : '.glb'),
             [
-                'Content-Type'           => 'model/gltf-binary',
+                'Content-Type'           => $modelo3d->ehProtegido() ? 'application/octet-stream' : 'model/gltf-binary',
                 // a URL leva ?v=hash: quando o arquivo muda, a URL muda
                 'Cache-Control'          => 'private, max-age=31536000, immutable',
                 'X-Content-Type-Options' => 'nosniff',
             ],
         );
+    }
+
+    /** Chave que abre o arquivo de um modelo protegido. Nunca fica em cache. */
+    public function chave(Modelo3D $modelo3d): JsonResponse
+    {
+        abort_unless($modelo3d->ehProtegido(), 404);
+
+        return response()->json(['chave' => $modelo3d->chave])->header('Cache-Control', 'private, no-store');
     }
 
     /** Nomes das peças (padrão, trocados pelos da empresa quando existem). */
@@ -175,6 +184,7 @@ class Modelo3DController extends Controller
             'proprio'       => $m->pertenceAEmpresaAtual(),
             'tamanho_bytes' => $m->tamanho_bytes,
             'url'           => $m->urlArquivo(),
+            'url_chave'     => $m->urlChave(),
         ];
     }
 }

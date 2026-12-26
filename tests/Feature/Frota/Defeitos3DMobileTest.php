@@ -47,6 +47,7 @@ class Defeitos3DMobileTest extends IsolamentoTestCase
         $arquivo = $this->comContexto($motorista, $empresaA)->getJson("/api/mobile/defeitos-3d/modelos/{$padrao->id}")
             ->assertOk()
             ->assertJsonPath('modelo.hash', $padrao->hash)
+            ->assertJsonPath('modelo.chave', null)
             ->assertJsonPath('pecas.Para-choque_dianteiro.rotulo', 'Para-choque dianteiro')
             ->json('modelo.arquivo');
         $glb = $this->comContexto($motorista, $empresaA)->get('/api/mobile'.$arquivo);
@@ -93,6 +94,24 @@ class Defeitos3DMobileTest extends IsolamentoTestCase
             ->assertOk()
             ->assertJsonPath('data.id', $id);
         $this->assertSame(1, Defeito::withoutGlobalScopes()->withTrashed()->count());
+    }
+
+    public function test_app_recebe_modelo_protegido_cifrado_e_a_chave_dele(): void
+    {
+        Storage::fake('local');
+        [$empresaA, $motorista, $empresaB] = $this->duasEmpresas('motorista');
+        $this->permitir($motorista, $empresaA, ['list', 'view', 'create']);
+        $glb = $this->glb(['Cabine']);
+        $comprado = app(BibliotecaModelos3D::class)->guardar($glb, 'Fresadora', null, protegido: true);
+        $daB = app(BibliotecaModelos3D::class)->guardar($glb, 'Comprado pela B', $empresaB->id, protegido: true);
+
+        $modelo = $this->comContexto($motorista, $empresaA)->getJson("/api/mobile/defeitos-3d/modelos/{$comprado->id}")
+            ->assertOk()->json('modelo');
+        $arquivo = $this->comContexto($motorista, $empresaA)->get('/api/mobile'.$modelo['arquivo'])->assertOk()->streamedContent();
+
+        $this->assertStringNotContainsString('Cabine', $arquivo);
+        $this->assertSame($glb, openssl_decrypt(substr($arquivo, 17, -16), 'aes-256-gcm', base64_decode($modelo['chave']), OPENSSL_RAW_DATA, substr($arquivo, 5, 12), substr($arquivo, -16)));
+        $this->comContexto($motorista, $empresaA)->getJson("/api/mobile/defeitos-3d/modelos/{$daB->id}")->assertNotFound();
     }
 
     public function test_sem_gps_grava_o_motivo_e_relogio_adiantado_nao_cria_defeito_no_futuro(): void

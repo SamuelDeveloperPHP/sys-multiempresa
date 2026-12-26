@@ -14,6 +14,7 @@ use App\Models\Obra;
 use App\Models\User;
 use App\Services\Frota\BibliotecaModelos3D;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -464,7 +465,95 @@ class Defeitos3DTest extends IsolamentoTestCase
         }
     }
 
+    public function test_modelo_protegido_sai_cifrado_e_a_chave_so_para_quem_ve_o_modelo(): void
+    {
+        Storage::fake('local');
+        [$empresaA, $usuarioA, $empresaB] = $this->duasEmpresas();
+        $this->liberar($usuarioA, $empresaA, 'admin.frota.modelos-3d.index');
+        $this->liberar($usuarioA, $empresaA, 'admin.frota.defeitos-3d.index');
+        $glb = $this->glb(['Cabine', 'Chassi']);
+        $comprado = app(BibliotecaModelos3D::class)->guardar($glb, 'Fresadora', null, protegido: true);
+        $comum = $this->modelo('Caminhão padrão', null);
+        $daB = app(BibliotecaModelos3D::class)->guardar($glb, 'Comprado pela B', $empresaB->id, protegido: true);
+
+        // No disco e no banco, nada aberto.
+        $this->assertStringEndsWith('.sm3d', $comprado->arquivo);
+        $this->assertStringNotContainsString('Cabine', Storage::disk('local')->get($comprado->arquivo));
+        $this->assertNotSame($comprado->chave, DB::table('frota_modelos_3d')->where('id', $comprado->id)->value('chave'));
+        $this->assertNotSame($comprado->chave, $daB->chave);
+        $this->assertSame(['Cabine', 'Chassi'], $comprado->pecas()->withoutGlobalScopes()->orderBy('id')->pluck('parte_nome')->all());
+
+        $app = fn () => $this->comContexto($usuarioA, $empresaA);
+        $lista = $app()->getJson('/admin/frota/modelos-3d')->assertOk();
+        $this->assertStringNotContainsString($comprado->chave, $lista->getContent());
+        $modelos = collect($lista->json('modelos'))->keyBy('nome');
+        $this->assertNull($modelos['Caminhão padrão']['url_chave']);
+        $this->assertArrayNotHasKey('chave', $modelos['Fresadora']);
+
+        $resposta = $app()->get($modelos['Fresadora']['url'])->assertOk()->assertHeader('Content-Type', 'application/octet-stream');
+        $this->assertStringContainsString('fresadora.sm3d', $resposta->headers->get('Content-Disposition'));
+        $arquivo = $resposta->streamedContent();
+        $this->assertSame(strlen($arquivo), $comprado->tamanho_bytes);
+
+        foreach ([$modelos['Fresadora']['url_chave'], "/admin/frota/modelos-3d/{$comprado->id}/chave"] as $url) {
+            $chave = $app()->getJson($url)->assertOk();
+            $this->assertStringContainsString('no-store', $chave->headers->get('Cache-Control'));
+            $this->assertSame($glb, $this->abrir($arquivo, $chave->json('chave')));
+        }
+
+        // Modelo comum não tem chave; o da outra empresa não existe para esta.
+        foreach (['defeitos-3d/modelos', 'modelos-3d'] as $rota) {
+            $app()->getJson("/admin/frota/{$rota}/{$comum->id}/chave")->assertNotFound();
+            $app()->getJson("/admin/frota/{$rota}/{$daB->id}/chave")->assertNotFound();
+        }
+    }
+
+    public function test_chave_exige_a_permissao_do_modulo(): void
+    {
+        Storage::fake('local');
+        [$empresaA, $usuarioA] = $this->duasEmpresas();
+        $comprado = app(BibliotecaModelos3D::class)->guardar($this->glb(['Cabine']), 'Fresadora', null, protegido: true);
+        $rotas = ["/admin/frota/defeitos-3d/modelos/{$comprado->id}/chave", "/admin/frota/modelos-3d/{$comprado->id}/chave"];
+
+        foreach ($rotas as $rota) {
+            $this->comContexto($usuarioA, $empresaA)->getJson($rota)->assertForbidden();
+        }
+        $this->liberar($usuarioA, $empresaA, 'admin.frota.modelos-3d.index', ['list']);
+        $this->comContexto($usuarioA, $empresaA)->getJson($rotas[1])->assertForbidden();
+    }
+
+    public function test_comando_importa_modelo_protegido_e_avisa_se_ja_existe_aberto(): void
+    {
+        Storage::fake('local');
+        $arquivo = tempnam(sys_get_temp_dir(), 'glb');
+        file_put_contents($arquivo, $glb = $this->glb(['Cabine']));
+
+        try {
+            $aberto = app(BibliotecaModelos3D::class)->guardar($glb, 'Aberto', null);
+            $argumentos = ['arquivo' => $arquivo, '--nome' => 'Fresadora', '--protegido' => true];
+            $this->artisan('frota:importar-modelo-3d', $argumentos)->expectsOutputToContain('SEM proteção')->assertFailed();
+
+            $aberto->delete();
+            $this->artisan('frota:importar-modelo-3d', $argumentos)->expectsOutputToContain('Arquivo protegido')->assertSuccessful();
+            $this->artisan('frota:importar-modelo-3d', $argumentos)->expectsOutputToContain('já está na biblioteca')->assertSuccessful();
+
+            $modelo = Modelo3D::withoutGlobalScopes()->whereNull('deleted_at')->sole();
+            $this->assertTrue($modelo->ehProtegido());
+            $this->assertSame($glb, $this->abrir(Storage::disk('local')->get($modelo->arquivo), $modelo->chave));
+        } finally {
+            unlink($arquivo);
+        }
+    }
+
     // ---------------------------------------------------------------------
+
+    /** Abre o arquivo protegido como o navegador faz (arquivo3d.js). */
+    private function abrir(string $arquivo, string $chave): string|false
+    {
+        $this->assertSame("SM3D\x01", substr($arquivo, 0, 5));
+
+        return openssl_decrypt(substr($arquivo, 17, -16), 'aes-256-gcm', base64_decode($chave), OPENSSL_RAW_DATA, substr($arquivo, 5, 12), substr($arquivo, -16));
+    }
 
     /**
      * Libera o módulo para o usuário. Usa o módulo cadastrado pela migration quando

@@ -893,6 +893,8 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                         ->whereNumber('defeito')->moduleAbility('edit')->name('manutencao');
                     Route::get('modelos/{modelo3d}/arquivo', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'arquivo'])
                         ->whereNumber('modelo3d')->moduleAbility('view')->name('modelos.arquivo');
+                    Route::get('modelos/{modelo3d}/chave', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'chave'])
+                        ->whereNumber('modelo3d')->moduleAbility('view')->name('modelos.chave');
                     Route::get('modelos/{modelo3d}/pecas', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'pecas'])
                         ->whereNumber('modelo3d')->moduleAbility('view')->name('modelos.pecas');
                 });
@@ -903,6 +905,8 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                     // O mesmo arquivo da rota de Defeitos 3D, para quem só tem o módulo da biblioteca.
                     Route::get('{modelo3d}/arquivo', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'arquivo'])
                         ->whereNumber('modelo3d')->moduleAbility('view')->name('arquivo');
+                    Route::get('{modelo3d}/chave', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'chave'])
+                        ->whereNumber('modelo3d')->moduleAbility('view')->name('chave');
                     Route::put('{modelo3d}/pecas', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'salvarPecas'])
                         ->whereNumber('modelo3d')->moduleAbility('edit')->name('pecas.update');
                     Route::delete('{modelo3d}', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'destroy'])->whereNumber('modelo3d')->name('destroy');

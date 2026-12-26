@@ -73,7 +73,8 @@ function database(name) {
     });
     // ---------- v7: Defeitos 3D ----------
     // modelos_3d: o GLB (ArrayBuffer) e o nome das peças, guardados para marcar
-    //             a peça sem rede. Troca quando o hash do servidor muda.
+    //             a peça sem rede. Troca quando o hash do servidor muda. Em modelo
+    //             protegido o arquivo fica cifrado e `chave` é a CryptoKey que o abre.
     // defeitos_3d: defeitos do veículo (do servidor) + os registrados no aparelho
     //             ainda não enviados (id = client_uuid enquanto pendente).
     db.version(7).stores({

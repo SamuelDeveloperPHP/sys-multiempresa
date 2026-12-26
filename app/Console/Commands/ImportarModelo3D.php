@@ -17,6 +17,7 @@ use InvalidArgumentException;
  *
  * Sem --empresa o modelo vai para a biblioteca padrão (todas as empresas veem).
  * --nomes aceita um JSON {"nome_da_malha": "Nome que aparece"}.
+ * --protegido é para modelo comprado: o arquivo fica cifrado no disco e no envio.
  */
 class ImportarModelo3D extends Command
 {
@@ -25,7 +26,8 @@ class ImportarModelo3D extends Command
         {--nome= : nome do modelo (padrão: nome do arquivo)}
         {--descricao= : descrição}
         {--nomes= : JSON com o nome de cada peça}
-        {--empresa= : id da empresa, para um modelo próprio dela}';
+        {--empresa= : id da empresa, para um modelo próprio dela}
+        {--protegido : modelo comprado, guarda e envia o arquivo cifrado}';
 
     protected $description = 'Importa um GLB para a biblioteca de modelos 3D do módulo Defeitos 3D';
 
@@ -54,6 +56,11 @@ class ImportarModelo3D extends Command
 
         $repetido = Modelo3D::withoutGlobalScopes()->where('hash', hash('sha256', $conteudo))
             ->where('company_id', $empresa)->whereNull('deleted_at')->first();
+        if ($repetido && $this->option('protegido') && ! $repetido->ehProtegido()) {
+            $this->error("Este arquivo já está na biblioteca SEM proteção como \"{$repetido->nome}\" (id {$repetido->id}). Exclua esse modelo antes de importar o protegido.");
+
+            return self::FAILURE;
+        }
         if ($repetido) {
             $this->warn("Este arquivo já está na biblioteca como \"{$repetido->nome}\" (id {$repetido->id}). Nada foi importado.");
 
@@ -61,7 +68,7 @@ class ImportarModelo3D extends Command
         }
 
         try {
-            $modelo = $biblioteca->guardar($conteudo, $nome, $empresa, $this->option('descricao'), 'importacao', $rotulos);
+            $modelo = $biblioteca->guardar($conteudo, $nome, $empresa, $this->option('descricao'), 'importacao', $rotulos, (bool) $this->option('protegido'));
         } catch (InvalidArgumentException $e) {
             $this->error($e->getMessage());
 
@@ -70,7 +77,7 @@ class ImportarModelo3D extends Command
 
         $pecas = $modelo->pecas()->withoutGlobalScopes()->count();
         $onde = $empresa ? "empresa {$empresa}" : 'biblioteca padrão';
-        $this->info("Importado \"{$modelo->nome}\" (id {$modelo->id}) na {$onde}: {$pecas} peças, ".round($modelo->tamanho_bytes / 1048576, 1).' MB.');
+        $this->info("Importado \"{$modelo->nome}\" (id {$modelo->id}) na {$onde}: {$pecas} peças, ".round($modelo->tamanho_bytes / 1048576, 1).' MB.'.($modelo->ehProtegido() ? ' Arquivo protegido.' : ''));
 
         return self::SUCCESS;
     }

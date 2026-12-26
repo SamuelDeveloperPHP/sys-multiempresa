@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { abrirArquivo } from './arquivo3d.js';
 
 const COR_DESTAQUE = new THREE.Color(0x39ff14); // verde neon da peça selecionada
 
@@ -120,10 +121,12 @@ export class Visualizador3D {
     });
   }
 
-  async carregar(url) {
+  /** `chave` só é usada em modelo protegido (ver arquivo3d.js). */
+  async carregar(url, chave = null) {
     if (url === this.urlAtual && this.modelo) return;
     this.limpar();
-    const gltf = await new GLTFLoader().loadAsync(url);
+    const arquivo = await new THREE.FileLoader().setResponseType('arraybuffer').loadAsync(url);
+    const gltf = await new GLTFLoader().parseAsync(await abrirArquivo(arquivo, chave), '');
     this.urlAtual = url;
     this.modelo = gltf.scene;
     this.meshes = [];
