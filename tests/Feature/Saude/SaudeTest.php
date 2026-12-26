@@ -13,6 +13,7 @@ use Illuminate\Console\Scheduling\Event as Tarefa;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Tests\Feature\Frota\AdminFrotaTestCase;
@@ -21,9 +22,17 @@ class SaudeTest extends AdminFrotaTestCase
 {
     private const OUTBOX = 'romaneios:processar-outbox';
 
+    private string $pasta;
+
     protected function setUp(): void
     {
         parent::setUp();
+        // Pasta própria: a situação não pode depender de onde os testes rodam.
+        $this->pasta = sys_get_temp_dir().'/saude-'.uniqid();
+        foreach (['app/private', 'app/public', 'logs', 'framework/views'] as $sub) {
+            File::ensureDirectoryExists("{$this->pasta}/{$sub}");
+        }
+        $this->app->useStoragePath($this->pasta);
         Carbon::setTestNow('2026-12-26 15:00:30');
         config(['mail.default' => 'array', 'backup.avisos_email' => ['ti@exemplo.test'], 'saude.disco_critico_mb' => 0, 'saude.disco_atencao_mb' => 0]);
     }
@@ -31,6 +40,7 @@ class SaudeTest extends AdminFrotaTestCase
     protected function tearDown(): void
     {
         Carbon::setTestNow();
+        File::deleteDirectory($this->pasta);
         parent::tearDown();
     }
 
@@ -149,6 +159,15 @@ class SaudeTest extends AdminFrotaTestCase
         $this->assertSame('atencao', $this->item('fila')['situacao']);
     }
 
+    public function test_pasta_que_falta_e_critica(): void
+    {
+        $this->assertSame('ok', $this->item('gravacao')['situacao']);
+        File::deleteDirectory("{$this->pasta}/app/public");
+        $item = $this->item('gravacao');
+        $this->assertSame('critico', $item['situacao']);
+        $this->assertSame(['Sem gravação em storage/app/public.'], $item['detalhes']);
+    }
+
     public function test_romaneio_parado_ou_esgotado_e_critico(): void
     {
         $this->assertSame('ok', $this->item('romaneios')['situacao']);
@@ -252,7 +271,7 @@ class SaudeTest extends AdminFrotaTestCase
         $this->assertSame([], $resposta->headers->getCookies());
 
         $this->agendadorEmDia();
-        $this->get("/saude/{$segredo}")->assertOk();
+        $this->get("/saude/{$segredo}")->assertJsonPath('criticos', [])->assertOk();
     }
 
     private function agendadorEmDia(): void
