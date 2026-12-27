@@ -169,7 +169,7 @@ class EstoqueModulesSeeder extends Seeder
         $now = now();
         DB::table('modules')->updateOrInsert(
             ['slug' => $m['slug']],
-            [
+            fn (bool $exists) => [
                 'parent_id'    => $parentId,
                 'name'         => $m['name'],
                 'route_name'   => $m['route_name'] ?? null,
@@ -178,7 +178,7 @@ class EstoqueModulesSeeder extends Seeder
                 'is_active'    => $m['is_active'] ?? true,
                 'show_in_menu' => $m['show_in_menu'] ?? true,
                 'updated_at'   => $now,
-                'created_at'   => DB::raw('COALESCE(created_at, NOW())'),
+                'created_at'   => $exists ? DB::raw('COALESCE(created_at, CURRENT_TIMESTAMP)') : now(),
             ]
         );
         return (int) DB::table('modules')->where('slug', $m['slug'])->value('id');
