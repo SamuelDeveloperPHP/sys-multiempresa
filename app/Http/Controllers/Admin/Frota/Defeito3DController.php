@@ -5,9 +5,13 @@ namespace App\Http\Controllers\Admin\Frota;
 use App\Helpers\CompanyContext;
 use App\Http\Controllers\Controller;
 use App\Models\Frota\Defeito;
+use App\Models\Frota\DefeitoEvento;
+use App\Models\Frota\DefeitoPolitica;
 use App\Models\Frota\Modelo3D;
 use App\Models\Frota\Veiculo;
 use App\Models\Frota\VeiculoManutencao;
+use App\Services\Frota\Defeitos\TratamentoDefeitos;
+use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -30,12 +34,23 @@ class Defeito3DController extends Controller
             'status'     => ['nullable', Rule::in(Defeito::STATUS)],
             'veiculo_id' => 'nullable|integer',
             'q'          => 'nullable|string|max:100',
+            'gravidade'  => ['nullable', Rule::in(Defeito::GRAVIDADES)],
+            'responsavel' => 'nullable|string|max:20',  // id, "eu" ou "ninguem"
+            'vencidos'   => 'nullable|boolean',
+            'ordem'      => 'nullable|in:recentes',     // padrão: o que vence primeiro
             'nao_lidos'  => 'nullable|boolean',     // vindo do sino de avisos
             'abrir'      => 'nullable|integer',     // defeito que abre selecionado
         ]);
 
         $consulta = Defeito::query()
-            ->with(['veiculo:id,prefixo,placa,modelo,modelo_3d_id', 'usuario:id,name'])
+            ->with(['veiculo:id,prefixo,placa,modelo,modelo_3d_id', 'usuario:id,name', 'responsavel:id,name'])
+            ->when($filtros['gravidade'] ?? null, fn ($q, $g) => $q->where('gravidade', $g))
+            ->when($filtros['vencidos'] ?? false, fn ($q) => $this->vencidos($q))
+            ->when($filtros['responsavel'] ?? null, fn ($q, $r) => match ($r) {
+                'eu' => $q->where('responsavel_id', Auth::id()),
+                'ninguem' => $q->whereNull('responsavel_id'),
+                default => $q->where('responsavel_id', (int) $r),
+            })
             ->when($filtros['nao_lidos'] ?? false, fn ($q) => $q->where('lido', false))
             ->when($filtros['status'] ?? null, fn ($q, $s) => $q->where('status', $s))
             ->when($filtros['veiculo_id'] ?? null, fn ($q, $v) => $q->where('veiculo_id', $v))
@@ -43,6 +58,9 @@ class Defeito3DController extends Controller
                 ->where('descricao', 'like', "%{$termo}%")
                 ->orWhere('tipo', 'like', "%{$termo}%")
                 ->orWhereHas('veiculo', fn (Builder $v) => $v->where('prefixo', 'like', "%{$termo}%")->orWhere('placa', 'like', "%{$termo}%"))))
+            ->when(($filtros['ordem'] ?? null) !== 'recentes', fn ($q) => $q
+                ->orderByRaw("CASE WHEN status IN ('aberto', 'em_andamento') THEN 0 ELSE 1 END")
+                ->orderByRaw("CASE WHEN status IN ('aberto', 'em_andamento') THEN COALESCE(prazo_em, '9999-12-31') END"))
             ->latest('id');
 
         if ($request->wantsJson()) {
@@ -58,6 +76,13 @@ class Defeito3DController extends Controller
             'filtros'   => $filtros,
             'contagem'  => Defeito::query()->select('status', DB::raw('count(*) as total'))->groupBy('status')->pluck('total', 'status'),
             'naoLidos'  => Defeito::query()->where('lido', false)->count(),
+            'vencidos'  => $this->vencidos(Defeito::query())->count(),
+            'prazos'    => DefeitoPolitica::daEmpresa(CompanyContext::id()),
+            'responsaveis' => app(TratamentoDefeitos::class)->responsaveis(CompanyContext::id()),
+            'pode'      => [
+                'registrar' => $request->user()->hasModulePermission(CompanyContext::id(), 'frota.defeitos-3d', 'create'),
+                'tratar'    => $request->user()->hasModulePermission(CompanyContext::id(), 'frota.defeitos-3d', 'edit'),
+            ],
             'veiculos'  => Veiculo::query()->orderBy('prefixo')->get(['id', 'prefixo', 'placa', 'modelo', 'modelo_3d_id'])
                 ->map(fn (Veiculo $v) => [
                     'id' => $v->id, 'prefixo' => $v->prefixo, 'placa' => $v->placa, 'modelo' => $v->modelo,
@@ -72,8 +97,30 @@ class Defeito3DController extends Controller
     public function show(Defeito $defeito): JsonResponse
     {
         return response()->json([
+            'linha'   => $this->linha($defeito, $this->modelosDosDefeitos(collect([$defeito]))),
             'defeito' => $defeito->load(['veiculo:id,prefixo,placa,modelo,modelo_3d_id', 'usuario:id,name', 'modelo3d:id,nome,hash']),
+            'eventos' => DefeitoEvento::query()->where('defeito_id', $defeito->id)->orderByDesc('id')->get()->map(fn (DefeitoEvento $e) => [
+                'id' => $e->id, 'tipo' => $e->tipo, 'de' => $e->de, 'para' => $e->para, 'texto' => $e->texto, 'ator' => $e->ator, 'quando' => $e->created_at?->toIso8601String(),
+            ]),
+            // Para juntar vários defeitos do veículo na mesma manutenção.
+            'manutencoes' => $defeito->manutencao_id || ! $defeito->emAberto() ? [] : VeiculoManutencao::query()
+                ->where('veiculo_id', $defeito->veiculo_id)->whereIn('situacao', [1, 2])->latest('id')->limit(20)->get(['id', 'tipo', 'descricao', 'data_de_execucao'])
+                ->map(fn (VeiculoManutencao $m) => ['id' => $m->id, 'nome' => "#{$m->id} · ".($m->tipo ?: 'Manutenção').' · '.str((string) $m->descricao)->squish()->limit(60)]),
         ]);
+    }
+
+    /** Prazo de cada gravidade na empresa. Vale para os próximos defeitos e para quem mudar de gravidade. */
+    public function prazos(Request $request): RedirectResponse
+    {
+        $horas = $request->validate(collect(Defeito::GRAVIDADES)->mapWithKeys(fn ($g) => ["horas_{$g}" => 'required|integer|min:1|max:8760'])->all());
+        for ($i = 1; $i < count(Defeito::GRAVIDADES); $i++) {
+            if ($horas['horas_'.Defeito::GRAVIDADES[$i]] < $horas['horas_'.Defeito::GRAVIDADES[$i - 1]]) {
+                return back()->withErrors(['prazos' => 'O prazo de um defeito menos grave não pode ser menor que o de um mais grave.']);
+            }
+        }
+        DefeitoPolitica::updateOrCreate(['company_id' => CompanyContext::id()], $horas + ['user_edit' => Auth::user()?->email]);
+
+        return back()->with('success', 'Prazos salvos. Eles valem para os próximos defeitos.');
     }
 
     public function store(Request $request): JsonResponse
@@ -82,6 +129,7 @@ class Defeito3DController extends Controller
             'veiculo_id'     => 'required|integer',
             'tipo'           => 'required|string|max:80',
             'descricao'      => 'required|string|max:5000',
+            'gravidade'      => ['nullable', Rule::in(Defeito::GRAVIDADES)],
             'parte_nome'     => 'nullable|string|max:191',
             'componente'     => 'nullable|string|max:120',
             'ponto_modelo'   => 'nullable|array|size:3',
@@ -129,77 +177,64 @@ class Defeito3DController extends Controller
         return response()->json(['defeito' => $defeito], 201);
     }
 
-    public function update(Request $request, Defeito $defeito): JsonResponse
+    public function update(Request $request, Defeito $defeito, TratamentoDefeitos $tratamento): JsonResponse
     {
         $dados = $request->validate([
-            'status' => ['sometimes', 'required', Rule::in(Defeito::STATUS)],
-            'lido'   => 'sometimes|boolean',
+            'status'         => ['sometimes', 'required', Rule::in(Defeito::STATUS)],
+            'texto'          => 'nullable|string|max:2000', // o que foi feito, ou o motivo da mudança
+            'gravidade'      => ['sometimes', 'required', Rule::in(Defeito::GRAVIDADES)],
+            'prazo_em'       => 'sometimes|nullable|date',  // vazio volta ao prazo da gravidade
+            'responsavel_id' => 'sometimes|nullable|integer',
+            'lido'           => 'sometimes|boolean',
         ]);
 
-        $defeito->update($dados + ['user_edit' => Auth::user()?->email]);
+        try {
+            $tratamento->alterar($defeito, $dados);
+        } catch (DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
 
         return response()->json(['defeito' => $defeito->fresh()]);
     }
 
-    /**
-     * Abre uma manutenção corretiva no veículo a partir do defeito (uma vez só) e
-     * passa o defeito para "em andamento". A OS segue pela aba Manutenções do veículo.
-     */
+    public function comentar(Request $request, Defeito $defeito, TratamentoDefeitos $tratamento): JsonResponse
+    {
+        $tratamento->comentar($defeito, $request->validate(['texto' => 'required|string|max:2000'])['texto']);
+
+        return response()->json(['ok' => true], 201);
+    }
+
+    /** Abre uma manutenção corretiva no veículo a partir do defeito. A OS segue pela aba Manutenções do veículo. */
     public function gerarManutencao(Defeito $defeito): RedirectResponse
     {
-        if ($defeito->manutencao_id) {
-            return back()->with('error', 'Este defeito já tem uma manutenção.');
-        }
-        if (in_array($defeito->status, [Defeito::STATUS_RESOLVIDO, Defeito::STATUS_CANCELADO], true)) {
-            return back()->with('error', 'Defeito resolvido ou cancelado não gera manutenção.');
-        }
-
-        $veiculo = Veiculo::query()->findOrFail($defeito->veiculo_id);
-        $peca = $defeito->parte_nome ? $this->rotuloDaPeca($defeito) : null;
-
-        // Dois cliques (ou duas abas) ao mesmo tempo: as duas requisições passam pelas
-        // conferências acima antes de qualquer uma gravar. Por isso o defeito é travado
-        // e conferido de novo aqui dentro; a segunda espera a primeira e desiste.
-        $erro = DB::transaction(function () use ($defeito, $veiculo, $peca) {
-            $defeito = Defeito::query()->lockForUpdate()->findOrFail($defeito->id);
-            if ($defeito->manutencao_id) {
-                return 'Este defeito já tem uma manutenção.';
-            }
-            if (in_array($defeito->status, [Defeito::STATUS_RESOLVIDO, Defeito::STATUS_CANCELADO], true)) {
-                return 'Defeito resolvido ou cancelado não gera manutenção.';
-            }
-
-            $manutencao = VeiculoManutencao::create([
-                'veiculo_id'       => $veiculo->id,
-                'id_obra'          => $veiculo->obra_id,
-                'tipo'             => 'Corretiva',
-                'situacao'         => 1, // Pendente
-                'data_de_execucao' => now()->toDateString(),
-                'descricao'        => trim(implode("\n", array_filter([
-                    "Defeito 3D #{$defeito->id}: {$defeito->tipo}".($peca ? " em {$peca}" : ''),
-                    $defeito->descricao,
-                ]))),
-                'user_create'      => Auth::user()?->email,
-            ]);
-
-            $defeito->update([
-                'manutencao_id' => $manutencao->id,
-                'status'        => Defeito::STATUS_EM_ANDAMENTO,
-                'lido'          => true,
-                'user_edit'     => Auth::user()?->email,
-            ]);
-
-            return null;
-        });
-
-        if ($erro) {
-            return back()->with('error', $erro);
+        try {
+            app(TratamentoDefeitos::class)->abrirManutencao($defeito);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('success', 'Manutenção corretiva aberta no veículo '.$veiculo->prefixo.'.');
+        return back()->with('success', 'Manutenção corretiva aberta no veículo '.$defeito->veiculo?->prefixo.'.');
+    }
+
+    /** Põe o defeito em uma manutenção que já está aberta no mesmo veículo. */
+    public function usarManutencao(Request $request, Defeito $defeito, TratamentoDefeitos $tratamento): RedirectResponse
+    {
+        $id = (int) $request->validate(['manutencao_id' => 'required|integer'])['manutencao_id'];
+        try {
+            $tratamento->usarManutencao($defeito, $id);
+        } catch (DomainException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', "Defeito incluído na manutenção #{$id}.");
     }
 
     // ---------------------------------------------------------------------
+
+    private function vencidos(Builder $q): Builder
+    {
+        return $q->whereIn('status', [Defeito::STATUS_ABERTO, Defeito::STATUS_EM_ANDAMENTO])->where('prazo_em', '<', now());
+    }
 
     /** @return array<int, Modelo3D> modelos (com o nome das peças) usados nos defeitos da página */
     private function modelosDosDefeitos($defeitos): array
@@ -223,6 +258,14 @@ class Defeito3DController extends Controller
             'descricao'     => $d->descricao,
             'status'        => $d->status,
             'lido'          => $d->lido,
+            'gravidade'     => $d->gravidade,
+            'prazo_em'      => $d->prazo_em?->toIso8601String(),
+            'prazo_manual'  => $d->prazo_manual,
+            'vencido'       => $d->vencido(),
+            'responsavel'   => $d->responsavel ? ['id' => $d->responsavel->id, 'nome' => $d->responsavel->name] : null,
+            'solucao'       => $d->solucao,
+            'encerrado_em'  => $d->encerrado_em?->toIso8601String(),
+            'transicoes'    => Defeito::TRANSICOES[$d->status] ?? [],
             'parte_nome'    => $d->parte_nome,
             'peca'          => $peca['rotulo'] ?? ($d->parte_nome ? str_replace('_', ' ', $d->parte_nome) : null),
             'componente'    => $d->componente ?? $peca['componente'] ?? null,
@@ -236,12 +279,5 @@ class Defeito3DController extends Controller
             ] : null,
             'modelo_3d'     => $modelo ? ['id' => $modelo->id, 'nome' => $modelo->nome, 'url' => $modelo->urlArquivo(), 'url_chave' => $modelo->urlChave()] : null,
         ];
-    }
-
-    private function rotuloDaPeca(Defeito $defeito): string
-    {
-        $modelo = Modelo3D::query()->find($defeito->modelo_3d_id);
-
-        return $modelo?->nomesDasPecas()[$defeito->parte_nome]['rotulo'] ?? str_replace('_', ' ', $defeito->parte_nome);
     }
 }
