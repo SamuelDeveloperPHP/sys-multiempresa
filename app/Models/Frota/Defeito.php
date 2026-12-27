@@ -81,6 +81,11 @@ class Defeito extends Model
         return $this->belongsTo(User::class, 'responsavel_id');
     }
 
+    public function fotos()
+    {
+        return $this->hasMany(DefeitoFoto::class, 'defeito_id');
+    }
+
     public function eventos()
     {
         return $this->hasMany(DefeitoEvento::class, 'defeito_id');

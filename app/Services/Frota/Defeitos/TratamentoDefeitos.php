@@ -64,6 +64,12 @@ class TratamentoDefeitos
         $this->bloqueado($defeito, fn (Defeito $d) => $this->anotar($d, 'comentario', null, null, $texto));
     }
 
+    public function registrarFoto(Defeito $defeito, string $momento, bool $removida = false): void
+    {
+        $nome = $momento === 'conserto' ? 'Foto do conserto' : 'Foto do defeito';
+        $this->bloqueado($defeito, fn (Defeito $d) => $this->anotar($d, 'foto', $removida ? $nome : null, $removida ? null : $nome));
+    }
+
     public function abrirManutencao(Defeito $defeito): VeiculoManutencao
     {
         $nova = null;

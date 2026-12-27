@@ -11,6 +11,8 @@ use App\Models\Module;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Tests\Homologacao\support\Disputa;
 use Tests\TestCase;
 
@@ -69,6 +71,27 @@ class DefeitoConcorrenciaMySqlTest extends TestCase
             $this->disputar([$this->um, 'manutencoes.update', $m, ['_method' => 'PUT', 'situacao' => 3]], [$this->dois, 'defeitos-3d.manutencao.usar', $outro, ['manutencao_id' => $m->id]]);
             $this->assertSame([3, 'resolvido'], [$m->fresh()->situacao, $d->fresh()->status]);
             $this->assertContains([$outro->fresh()->status, $outro->fresh()->manutencao_id], [['resolvido', $m->id], ['aberto', null]]);
+        }
+    }
+
+    /** O app e o envio em segundo plano podem mandar a mesma foto juntos. */
+    public function test_mesma_foto_enviada_duas_vezes_ao_mesmo_tempo_fica_uma(): void
+    {
+        $img = imagecreatetruecolor(20, 10);
+        ob_start();
+        imagejpeg($img);
+        $foto = 'data:image/jpeg;base64,'.base64_encode(ob_get_clean());
+        try {
+            for ($r = 0; $r < 2; $r++) {
+                $d = $this->defeito();
+                $d->update(['user_id' => $this->um->id, 'client_uuid' => (string) Str::uuid()]);
+                $pedido = [$this->um, route('mobile.api.defeitos-3d.fotos.store'), ['client_uuid' => (string) Str::uuid(), 'defeito_uuid' => $d->client_uuid, 'foto' => $foto]];
+                $this->assertSame([200, 201], $this->race($this->empresa, [$pedido, $pedido], '200|201'));
+                $this->assertSame(1, $d->fotos()->count());
+                $this->assertCount(1, Storage::disk('local')->files("empresas/{$this->empresa->id}/frota/defeitos/{$d->id}"));
+            }
+        } finally {
+            Storage::disk('local')->deleteDirectory("empresas/{$this->empresa->id}/frota/defeitos");
         }
     }
 

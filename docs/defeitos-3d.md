@@ -42,3 +42,16 @@ Um defeito pode abrir uma manutenção corretiva ou entrar em uma que já está 
 | Retomada depois de cancelada | Volta para em andamento, se o defeito ainda está aberto e sem outra manutenção |
 
 Isso vale em qualquer tela que altere a manutenção. Se alguém resolveu o defeito à mão, mexer na manutenção não muda o defeito.
+
+## Fotos
+- **No app:** até 3 por defeito, só pela câmera, como nas outras telas do app. Elas ficam no celular até o envio. O defeito vai primeiro e sozinho; cada foto segue em um envio próprio. Se a internet cair no meio, a oficina já tem o defeito, e as fotos vão na próxima sincronização.
+- **No painel:** fotos do defeito e do conserto, até 12 por defeito no total. A imagem é reduzida no navegador antes do envio (1600 px no lado maior), o que também tira a localização gravada na foto.
+- **Remover** exige a permissão de excluir no módulo. O arquivo é apagado de verdade, e o histórico guarda quem removeu.
+- Os arquivos ficam em `storage/app/private/empresas/<empresa>/frota/defeitos/<defeito>`. Entram no backup diário e só abrem para quem tem acesso ao defeito.
+
+## Defeitos do veículo
+Em **Veículo > Manutenção > Defeitos 3D**, todos os defeitos aparecem marcados no modelo, com a cor da gravidade. A lista é por peça, começando pelas que têm mais defeitos em aberto. "Todos" inclui os resolvidos, em verde; os cancelados não aparecem. São mostrados os 300 mais recentes.
+
+Um defeito apontado em outro modelo 3D não é marcado, porque o ponto cairia no lugar errado. Ele continua na lista.
+
+No app, ao tocar em uma peça que já tem um defeito em aberto, o motorista é avisado antes de registrar outro.

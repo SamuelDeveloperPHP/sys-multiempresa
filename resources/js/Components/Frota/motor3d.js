@@ -9,9 +9,10 @@ import { abrirArquivo } from './arquivo3d.js';
 const COR_DESTAQUE = new THREE.Color(0x39ff14); // verde neon da peça selecionada
 
 export class Visualizador3D {
-  constructor(container, { aoSelecionar, selecionavel = true } = {}) {
+  constructor(container, { aoSelecionar, aoTocarMarcador, selecionavel = true } = {}) {
     this.container = container;
     this.aoSelecionar = aoSelecionar;
+    this.aoTocarMarcador = aoTocarMarcador;
     this.selecionavel = selecionavel;
     this.meshes = [];
     this.marcadores = [];
@@ -90,18 +91,32 @@ export class Visualizador3D {
     let inicio = null;
     el.addEventListener('pointerdown', (e) => { inicio = { x: e.clientX, y: e.clientY }; });
     el.addEventListener('pointerup', (e) => {
-      if (!inicio || !this.selecionavel || !this.modelo) return;
+      if (!inicio || !this.modelo) return;
       const moveu = Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y);
       inicio = null;
       if (moveu > 6) return; // foi arrasto (girar a câmera), não toque
+      if (this._tocouMarcador(e.clientX, e.clientY) || !this.selecionavel) return;
       this._selecionarEm(e.clientX, e.clientY);
     });
   }
 
-  _selecionarEm(cx, cy) {
+  _mirar(cx, cy) {
     const r = this.renderer.domElement.getBoundingClientRect();
-    const ndc = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
-    this.raycaster.setFromCamera(ndc, this.camera);
+    this.raycaster.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), this.camera);
+  }
+
+  /** Só os marcadores de mostrarVarios têm id. O anel, maior que o ponto, facilita o toque. */
+  _tocouMarcador(cx, cy) {
+    const aneis = this.marcadores.filter((m) => m.userData.id != null).map((m) => m.userData.anel);
+    if (!aneis.length || !this.aoTocarMarcador) return false;
+    this._mirar(cx, cy);
+    const id = this.raycaster.intersectObjects(aneis, false)[0]?.object.parent.userData.id;
+    if (id != null) this.aoTocarMarcador(id);
+    return id != null;
+  }
+
+  _selecionarEm(cx, cy) {
+    this._mirar(cx, cy);
     const hit = this.raycaster.intersectObjects(this.meshes, false).find((h) => h.object.visible);
     if (!hit) return;
 
@@ -220,22 +235,23 @@ export class Visualizador3D {
   }
 
   /** Adiciona um marcador pulsante. `ponto` no espaço da cena do GLB. */
-  adicionarMarcador(ponto) {
+  adicionarMarcador(ponto, { cor = 0xdc2626, id = null, escala = 1 } = {}) {
     if (!this.modelo) return null;
-    const raio = this.tamanhoModelo * 0.012;
+    const raio = this.tamanhoModelo * 0.012 * escala;
     const grupo = new THREE.Group();
     const esfera = new THREE.Mesh(
       new THREE.SphereGeometry(raio, 24, 16),
-      new THREE.MeshBasicMaterial({ color: 0xdc2626, depthTest: false }),
+      new THREE.MeshBasicMaterial({ color: cor, depthTest: false }),
     );
     const anel = new THREE.Mesh(
       new THREE.SphereGeometry(raio * 2.2, 24, 16),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.45, depthTest: false }),
+      new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.45, depthTest: false }),
     );
     esfera.renderOrder = 999;
     anel.renderOrder = 998;
     grupo.add(anel, esfera);
     grupo.userData.anel = anel;
+    grupo.userData.id = id;
     grupo.position.fromArray(ponto);
     this.modelo.add(grupo);
     this.marcadores.push(grupo);
@@ -256,13 +272,32 @@ export class Visualizador3D {
     const malhas = this.destacarParte(d?.parte_nome ?? null);
     if (!d) return;
 
-    let ponto = d.ponto_modelo;
-    if (malhas[0] && d.ponto_local) {
-      const mundo = malhas[0].localToWorld(new THREE.Vector3().fromArray(d.ponto_local));
-      ponto = this.modelo.worldToLocal(mundo).toArray();
-    }
+    const ponto = this._pontoDe(d, malhas[0]);
     if (ponto) this.focarEm(this.adicionarMarcador(ponto));
     else if (malhas[0]) this.focarEm(malhas[0]);
+  }
+
+  /** Marca vários defeitos de uma vez. `itens`: { id, cor, parte_nome, ponto_modelo, ponto_local }. */
+  mostrarVarios(itens, escolhidoId = null) {
+    this.raiz.updateMatrixWorld(true); // logo após carregar, o modelo ainda não foi posicionado na cena
+    this.limparMarcadores();
+    const escolhido = itens.find((d) => d.id === escolhidoId) ?? null;
+    this.destacarParte(escolhido?.parte_nome ?? null);
+    for (const d of itens) {
+      const malha = this.meshes.find((m) => m.userData.parte === d.parte_nome);
+      // Sem ponto marcado, o centro da peça.
+      const ponto = this._pontoDe(d, malha) ?? (malha
+        ? this.modelo.worldToLocal(new THREE.Box3().setFromObject(malha).getCenter(new THREE.Vector3())).toArray() : null);
+      if (!ponto) continue;
+      const marcador = this.adicionarMarcador(ponto, { cor: d.cor, id: d.id, escala: d === escolhido ? 1.5 : 1.1 });
+      if (d === escolhido) this.focarEm(marcador);
+    }
+  }
+
+  /** O ponto na peça vale mais que o ponto no modelo: continua certo se a peça mudar de lugar no arquivo. */
+  _pontoDe(d, malha) {
+    if (!malha || !d.ponto_local) return d.ponto_modelo ?? null;
+    return this.modelo.worldToLocal(malha.localToWorld(new THREE.Vector3().fromArray(d.ponto_local))).toArray();
   }
 
   focarEm(obj) {

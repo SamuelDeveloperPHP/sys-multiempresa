@@ -6,10 +6,12 @@ use App\Helpers\CompanyContext;
 use App\Http\Controllers\Controller;
 use App\Models\Frota\Defeito;
 use App\Models\Frota\DefeitoEvento;
+use App\Models\Frota\DefeitoFoto;
 use App\Models\Frota\DefeitoPolitica;
 use App\Models\Frota\Modelo3D;
 use App\Models\Frota\Veiculo;
 use App\Models\Frota\VeiculoManutencao;
+use App\Services\Frota\Defeitos\FotosDefeito;
 use App\Services\Frota\Defeitos\TratamentoDefeitos;
 use DomainException;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Defeitos apontados no modelo 3D do veículo. Tudo passa pelo filtro da empresa
@@ -43,7 +46,7 @@ class Defeito3DController extends Controller
         ]);
 
         $consulta = Defeito::query()
-            ->with(['veiculo:id,prefixo,placa,modelo,modelo_3d_id', 'usuario:id,name', 'responsavel:id,name'])
+            ->with(['veiculo:id,prefixo,placa,modelo,modelo_3d_id', 'usuario:id,name', 'responsavel:id,name', 'fotos'])
             ->when($filtros['gravidade'] ?? null, fn ($q, $g) => $q->where('gravidade', $g))
             ->when($filtros['vencidos'] ?? false, fn ($q) => $this->vencidos($q))
             ->when($filtros['responsavel'] ?? null, fn ($q, $r) => match ($r) {
@@ -74,6 +77,9 @@ class Defeito3DController extends Controller
         return Inertia::render('Admin/Frota/Defeitos3D/Index', [
             'defeitos'  => $pagina,
             'filtros'   => $filtros,
+            // O defeito pedido pelo link pode estar em outra página da lista.
+            'pedido'    => ($pedido = isset($filtros['abrir']) ? Defeito::query()->find($filtros['abrir']) : null)
+                ? $this->linha($pedido, $this->modelosDosDefeitos(collect([$pedido]))) : null,
             'contagem'  => Defeito::query()->select('status', DB::raw('count(*) as total'))->groupBy('status')->pluck('total', 'status'),
             'naoLidos'  => Defeito::query()->where('lido', false)->count(),
             'vencidos'  => $this->vencidos(Defeito::query())->count(),
@@ -82,6 +88,7 @@ class Defeito3DController extends Controller
             'pode'      => [
                 'registrar' => $request->user()->hasModulePermission(CompanyContext::id(), 'frota.defeitos-3d', 'create'),
                 'tratar'    => $request->user()->hasModulePermission(CompanyContext::id(), 'frota.defeitos-3d', 'edit'),
+                'remover'   => $request->user()->hasModulePermission(CompanyContext::id(), 'frota.defeitos-3d', 'delete'),
             ],
             'veiculos'  => Veiculo::query()->orderBy('prefixo')->get(['id', 'prefixo', 'placa', 'modelo', 'modelo_3d_id'])
                 ->map(fn (Veiculo $v) => [
@@ -204,6 +211,50 @@ class Defeito3DController extends Controller
         return response()->json(['ok' => true], 201);
     }
 
+    /** Tudo o que já foi apontado no veículo, para marcar no modelo 3D atual dele. */
+    public function doVeiculo(Request $request, Veiculo $veiculo): JsonResponse
+    {
+        $defeitos = Defeito::query()->with(['veiculo:id,prefixo,placa,modelo,modelo_3d_id', 'usuario:id,name', 'responsavel:id,name', 'fotos'])
+            ->where('veiculo_id', $veiculo->id)->latest('id')->limit(300)->get();
+        $modelos = $this->modelosDosDefeitos($defeitos);
+        $modelo = $veiculo->modelo_3d_id ? Modelo3D::query()->find($veiculo->modelo_3d_id) : null;
+
+        return response()->json([
+            'modelo'   => $modelo ? ['id' => $modelo->id, 'nome' => $modelo->nome, 'url' => $modelo->urlArquivo(), 'url_chave' => $modelo->urlChave()] : null,
+            'defeitos' => $defeitos->map(fn (Defeito $d) => $this->linha($d, $modelos)),
+        ]);
+    }
+
+    public function guardarFoto(Request $request, Defeito $defeito, FotosDefeito $fotos, TratamentoDefeitos $tratamento): JsonResponse
+    {
+        $dados = $request->validate(['foto' => 'required|file|max:3072', 'momento' => 'required|in:defeito,conserto']);
+        try {
+            $foto = $fotos->guardar($defeito, (string) file_get_contents($dados['foto']->getRealPath()), $dados['momento']);
+        } catch (DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+        if ($foto->wasRecentlyCreated) {
+            $tratamento->registrarFoto($defeito, $foto->momento);
+        }
+
+        return response()->json(['foto' => $foto->paraTela()], $foto->wasRecentlyCreated ? 201 : 200);
+    }
+
+    public function foto(Defeito $defeito, DefeitoFoto $foto, FotosDefeito $fotos): StreamedResponse
+    {
+        abort_unless($foto->defeito_id === $defeito->id, 404);
+
+        return $fotos->servir($foto);
+    }
+
+    public function removerFoto(Defeito $defeito, DefeitoFoto $foto, FotosDefeito $fotos, TratamentoDefeitos $tratamento): JsonResponse
+    {
+        abort_unless($foto->defeito_id === $defeito->id, 404);
+        $fotos->remover($defeito, $foto, $tratamento);
+
+        return response()->json(['ok' => true]);
+    }
+
     /** Abre uma manutenção corretiva no veículo a partir do defeito. A OS segue pela aba Manutenções do veículo. */
     public function gerarManutencao(Defeito $defeito): RedirectResponse
     {
@@ -265,6 +316,7 @@ class Defeito3DController extends Controller
             'responsavel'   => $d->responsavel ? ['id' => $d->responsavel->id, 'nome' => $d->responsavel->name] : null,
             'solucao'       => $d->solucao,
             'encerrado_em'  => $d->encerrado_em?->toIso8601String(),
+            'fotos'         => $d->fotos->map(fn (DefeitoFoto $f) => $f->paraTela())->values(),
             'transicoes'    => Defeito::TRANSICOES[$d->status] ?? [],
             'parte_nome'    => $d->parte_nome,
             'peca'          => $peca['rotulo'] ?? ($d->parte_nome ? str_replace('_', ' ', $d->parte_nome) : null),

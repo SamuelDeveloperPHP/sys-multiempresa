@@ -2,6 +2,7 @@ import { Link, router } from '@inertiajs/react';
 import axios from 'axios';
 import { useEffect, useState } from 'react';
 import Visualizador3D from '@/Components/Frota/Visualizador3D';
+import FotosDefeito from './FotosDefeito';
 import { GRAVIDADES, STATUS, dataHora, frase, prazo } from '@/utils/defeitos3d';
 
 export const nomeVeiculo = (v) => (v ? [v.prefixo, v.placa].filter(Boolean).join(' · ') : '—');
@@ -24,7 +25,7 @@ const botao = 'rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm fo
 // O campo de data e hora do navegador trabalha no fuso do computador, sem o "Z".
 const paraCampo = (iso) => { const d = new Date(iso); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); };
 
-export default function DetalheDefeito({ defeito, responsaveis, podeTratar, onAlterado }) {
+export default function DetalheDefeito({ defeito, responsaveis, podeTratar, podeRemover, onAlterado }) {
   const [erro, setErro] = useState(null);
   const [salvando, setSalvando] = useState(false);
   const [detalhe, setDetalhe] = useState(null); // histórico e manutenções abertas
@@ -96,6 +97,8 @@ export default function DetalheDefeito({ defeito, responsaveis, podeTratar, onAl
           <p className="whitespace-pre-line text-gray-700">{d.solucao}</p>
         </div>
       )}
+
+      <FotosDefeito defeito={d} podeTratar={podeTratar} podeRemover={podeRemover} onAlterado={lerDetalhe} />
 
       {erro && <p role="alert" className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{erro}</p>}
 

@@ -11,15 +11,14 @@ import { GRAVIDADES, STATUS, dataHora, prazo } from '@/utils/defeitos3d';
 import { safeLabel } from '@/utils/sanitize';
 
 
-export default function Defeitos3DIndex({ defeitos, filtros = {}, contagem = {}, naoLidos = 0, vencidos = 0, veiculos = [], modelos = [], tipos = [], responsaveis = [], prazos, pode = {} }) {
+export default function Defeitos3DIndex({ defeitos, pedido = null, filtros = {}, contagem = {}, naoLidos = 0, vencidos = 0, veiculos = [], modelos = [], tipos = [], responsaveis = [], prazos, pode = {} }) {
   const [editandoPrazos, setEditandoPrazos] = useState(false);
   const [modo, setModo] = useState('ver'); // ver | novo
   // ?abrir=ID (link do sino de avisos) abre esse defeito; senão, o primeiro da lista.
-  const pedido = defeitos.data.find((d) => d.id === Number(filtros.abrir)) ?? null;
   const [selecionadoId, setSelecionadoId] = useState(pedido?.id ?? defeitos.data[0]?.id ?? null);
   const [q, setQ] = useState(filtros.q ?? '');
   // Com o filtro "não lidos", o defeito aberto sai da lista ao ser lido; o detalhe continua na tela.
-  const ultimoAberto = useRef(null);
+  const ultimoAberto = useRef(pedido);
 
   const selecionado = defeitos.data.find((d) => d.id === selecionadoId)
     ?? (ultimoAberto.current?.id === selecionadoId ? ultimoAberto.current : null);
@@ -163,6 +162,7 @@ export default function Defeitos3DIndex({ defeitos, filtros = {}, contagem = {},
                 <p className="text-sm text-gray-500 line-clamp-2">{d.descricao}</p>
                 <p className="text-xs text-gray-600 mt-1">
                   #{d.id} · {dataHora(d.registrado_em)}{d.usuario ? ` · ${d.usuario}` : ''}
+                  {d.fotos.length ? <span className="ml-1"><i className="fa-solid fa-camera" aria-hidden="true" /> {d.fotos.length}<span className="sr-only"> foto(s)</span></span> : null}
                   {d.manutencao_id ? <span className="ml-1 text-blue-600"><i className="fa-solid fa-wrench" /> OS aberta</span> : null}
                 </p>
               </button>
@@ -186,7 +186,7 @@ export default function Defeitos3DIndex({ defeitos, filtros = {}, contagem = {},
                 onCancelar={() => setModo('ver')}
                 onSalvo={(id) => { setModo('ver'); setSelecionadoId(id); recarregar(); }} />
             ) : selecionado ? (
-              <DetalheDefeito defeito={selecionado} responsaveis={responsaveis} podeTratar={!!pode.tratar} onAlterado={() => { recarregar(); atualizarAvisosDefeitos3D(); }} />
+              <DetalheDefeito defeito={selecionado} responsaveis={responsaveis} podeTratar={!!pode.tratar} podeRemover={!!pode.remover} onAlterado={() => { recarregar(); atualizarAvisosDefeitos3D(); }} />
             ) : (
               <div className="bg-white rounded-lg border p-8 text-center text-sm text-gray-500">
                 Escolha um defeito na lista ou registre um novo.

@@ -6,13 +6,17 @@ use App\Helpers\CompanyContext;
 use App\Http\Controllers\Admin\Frota\Modelo3DController;
 use App\Http\Controllers\Controller;
 use App\Models\Frota\Defeito;
+use App\Models\Frota\DefeitoFoto;
 use App\Models\Frota\Modelo3D;
 use App\Models\Frota\Veiculo;
+use App\Services\Frota\Defeitos\FotosDefeito;
+use DomainException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -54,6 +58,7 @@ class Defeito3DController extends Controller
         $defeitos = Defeito::query()
             ->where('company_id', CompanyContext::id())
             ->where('veiculo_id', $veiculo->id)
+            ->with('fotos')
             ->latest('id')
             ->limit(50)
             ->get();
@@ -141,6 +146,38 @@ class Defeito3DController extends Controller
         return $this->resposta($defeito, 201);
     }
 
+    /**
+     * Uma foto por envio: o defeito chega primeiro e nunca espera por elas. O aparelho só conhece
+     * o client_uuid do defeito, que pode ainda estar a caminho; nesse caso ele tenta de novo depois.
+     */
+    public function guardarFoto(Request $request, FotosDefeito $fotos): JsonResponse
+    {
+        $dados = $request->validate(['client_uuid' => 'required|uuid', 'defeito_uuid' => 'required|uuid', 'foto' => 'required|string|max:4300000']);
+        $defeito = $this->doMesmoEnvio($dados['defeito_uuid']);
+        if (! $defeito) {
+            $foraDoAlcance = Defeito::withoutGlobalScopes()->where('company_id', CompanyContext::id())->where('client_uuid', $dados['defeito_uuid'])->exists();
+
+            return $foraDoAlcance
+                ? response()->json(['message' => 'O defeito desta foto está em outra filial ou é de outro usuário.'], 422)
+                : response()->json(['message' => 'O defeito desta foto ainda não chegou.'], 503);
+        }
+        if ($defeito->trashed()) {
+            return response()->json(['message' => 'O defeito desta foto foi removido.'], 422);
+        }
+        try {
+            $foto = $fotos->guardar($defeito, (string) base64_decode(Str::after($dados['foto'], ','), true), 'defeito', $dados['client_uuid']);
+        } catch (DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json(['data' => $foto->paraTela(app: true) + ['client_uuid' => $dados['client_uuid'], 'defeito_uuid' => $dados['defeito_uuid']]], $foto->wasRecentlyCreated ? 201 : 200);
+    }
+
+    public function foto(DefeitoFoto $foto, FotosDefeito $fotos): StreamedResponse
+    {
+        return $fotos->servir($foto);
+    }
+
     // ---------------------------------------------------------------------
 
     /** Veículo da empresa (e da filial ativa). De fora: 404. */
@@ -214,6 +251,7 @@ class Defeito3DController extends Controller
             'gravidade'      => $d->gravidade,
             'solucao'        => $d->solucao, // o motorista vê o que foi feito
             'encerrado_em'   => $d->encerrado_em?->toIso8601String(),
+            'fotos'          => $d->fotos->map(fn (DefeitoFoto $f) => $f->paraTela(app: true))->values(),
             'tem_manutencao' => (bool) $d->manutencao_id,
             'meu'            => $meu,
             'registrado_em'  => ($d->registrado_em ?? $d->created_at)?->toIso8601String(),
