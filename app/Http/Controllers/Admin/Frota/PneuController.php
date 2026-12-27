@@ -8,7 +8,6 @@ use App\Models\Frota\Pneu;
 use App\Models\Frota\PneuAlerta;
 use App\Services\Frota\CalculadorCpkPneu;
 use App\Services\Frota\PneuOperationService;
-use App\Services\Frota\Pneus\AvaliadorPneus;
 use App\Services\Frota\Pneus\LeitorDot;
 use App\Services\Frota\Pneus\RegrasPneus;
 use DomainException;
@@ -86,13 +85,9 @@ class PneuController extends Controller
         return Inertia::render('Admin/Frota/Pneus/Form', ['pneu' => null]);
     }
 
-    public function store(Request $request, AvaliadorPneus $avaliador): RedirectResponse
+    public function store(Request $request, PneuOperationService $operacoes): RedirectResponse
     {
-        $data = $this->validar($request);
-        $data['situacao']    = 'estoque';
-        $data['user_create'] = Auth::user()?->email;
-        $pneu = Pneu::create($data);
-        $avaliador->depoisDe($pneu->company_id, [$pneu->id]);
+        $operacoes->cadastrar(CompanyContext::id(), $this->validar($request), Auth::user()?->email);
         return redirect()->route('admin.frota.pneus.index')->with('success', 'Pneu cadastrado.');
     }
 
@@ -121,25 +116,25 @@ class PneuController extends Controller
         return Inertia::render('Admin/Frota/Pneus/Form', ['pneu' => $pneu]);
     }
 
-    public function update(Request $request, Pneu $pneu, AvaliadorPneus $avaliador): RedirectResponse
+    public function update(Request $request, Pneu $pneu, PneuOperationService $operacoes): RedirectResponse
     {
         $data = $this->validar($request, $pneu);
-        $data['user_edit'] = Auth::user()?->email;
-        $pneu->update($data);
-        $avaliador->depoisDe($pneu->company_id, [$pneu->id]);
+        $versao = $request->validate(['versao' => 'nullable|string|max:40'])['versao'] ?? null;
+        try {
+            $operacoes->editar($pneu, $data, $versao, Auth::user()?->email);
+        } catch (DomainException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
         return redirect()->route('admin.frota.pneus.index')->with('success', 'Pneu atualizado.');
     }
 
-    public function destroy(Pneu $pneu, AvaliadorPneus $avaliador): RedirectResponse
+    public function destroy(Pneu $pneu, PneuOperationService $operacoes): RedirectResponse
     {
-        if ($pneu->montagemAtiva()->exists()) {
-            return back()->with('error', 'Desmonte o pneu do veículo antes de removê-lo.');
+        try {
+            $operacoes->excluir($pneu, Auth::user()?->email);
+        } catch (DomainException $exception) {
+            return back()->with('error', $exception->getMessage());
         }
-        if ($pneu->movimentacoes()->exists() || $pneu->inspecoes()->exists()) {
-            return back()->with('error', 'Este pneu possui histórico e não pode ser removido. Sucateie-o para preservar a rastreabilidade.');
-        }
-        $pneu->delete();
-        $avaliador->depoisDe($pneu->company_id, [$pneu->id]);
         return redirect()->route('admin.frota.pneus.index')->with('success', 'Pneu removido.');
     }
 
@@ -157,7 +152,7 @@ class PneuController extends Controller
             'observacao'    => 'nullable|string',
         ]);
         try {
-            $novaVida = $operacoes->recapar($pneu, $data, Auth::user()?->email);
+            $novaVida = $operacoes->recapar($pneu, $data, Auth::user()?->email, self::chave($request));
         } catch (DomainException $exception) {
             return back()->with('error', $exception->getMessage());
         }
@@ -178,7 +173,7 @@ class PneuController extends Controller
             'observacao'    => 'nullable|string',
         ]);
         try {
-            $operacoes->consertar($pneu, $data, Auth::user()?->email);
+            $operacoes->consertar($pneu, $data, Auth::user()?->email, self::chave($request));
         } catch (DomainException $exception) {
             return back()->with('error', $exception->getMessage());
         }
@@ -193,7 +188,7 @@ class PneuController extends Controller
             'observacao' => 'nullable|string',
         ]);
         try {
-            $operacoes->sucatear($pneu, $data, Auth::user()?->email);
+            $operacoes->sucatear($pneu, $data, Auth::user()?->email, self::chave($request));
         } catch (DomainException $exception) {
             return back()->with('error', $exception->getMessage());
         }
@@ -209,7 +204,7 @@ class PneuController extends Controller
             'motivo'       => 'required|string|min:5|max:255',
         ]);
         try {
-            $operacoes->corrigirMedicao($pneu, $movimentacao, (int) $data['medicao'], $data['medicao_tipo'], $data['motivo'], Auth::user()?->email);
+            $operacoes->corrigirMedicao($pneu, $movimentacao, (int) $data['medicao'], $data['medicao_tipo'], $data['motivo'], Auth::user()?->email, self::chave($request));
         } catch (DomainException $exception) {
             return back()->with('error', $exception->getMessage());
         }
@@ -227,11 +222,17 @@ class PneuController extends Controller
             'observacao'  => 'nullable|string',
         ]);
         try {
-            $operacoes->inspecionar($pneu, $data, Auth::user()?->email);
+            $operacoes->inspecionar($pneu, $data, Auth::user()?->email, self::chave($request));
         } catch (DomainException $exception) {
             return back()->with('error', $exception->getMessage());
         }
         return back()->with('success', 'Inspeção registrada.');
+    }
+
+    /** Gerada pela tela a cada formulário aberto: o reenvio da mesma solicitação não registra de novo. */
+    public static function chave(Request $request): ?string
+    {
+        return $request->validate(['chave' => 'nullable|uuid'])['chave'] ?? null;
     }
 
     protected function validar(Request $request, ?Pneu $pneu = null): array

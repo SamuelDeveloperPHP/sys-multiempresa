@@ -28,6 +28,11 @@ Disponibilizar a gestão de pneus com integridade transacional, isolamento por e
 - CPK que descarta e sinaliza medição regressiva, ausente ou com unidade trocada, com correção registrada na ficha — PNEU-024.
 - Listagens sem consultas por pneu, índices e medição com volume (`docs/pneus-desempenho.md`) — PNEU-026 e 027; metas do PNEU-028 propostas, a confirmar no servidor.
 - Indicadores de custo, rendimento por vida, recapagem e sucateamento, com exportação (`docs/pneus-indicadores.md`) — PNEU-023.
+- Registro de quem alterou cada pneu, com antes e depois, veículo, motivo e origem, gravado na mesma transação — PNEU-025.
+- Reenvio da mesma solicitação sem registrar de novo — PNEU-029.
+- Diagnóstico dos dados com correção registrada, pela tela ou por `frota:reconciliar-pneus` — PNEU-013.
+- Disputas simultâneas testadas em MySQL com processos separados (`tests/Homologacao/PneuConcorrenciaMySqlTest.php`) — PNEU-012.
+- Guia de suporte (`docs/pneus-suporte.md`) — PNEU-035; falta a equipe de suporte executar os cenários.
 - Restrições de acesso por habilidade do módulo.
 - Escopo de empresa nos modelos de pneus, movimentações e inspeções.
 
@@ -122,13 +127,13 @@ O módulo só pode ser liberado quando todos os critérios abaixo estiverem aten
 
 ### Concorrência
 
-- [ ] Dois usuários montam o mesmo pneu em veículos diferentes.
-- [ ] Dois usuários montam pneus diferentes na mesma posição.
-- [ ] Duas trocas simultâneas na mesma posição.
-- [ ] Desmontagem concorrente com rodízio.
-- [ ] Recapagem concorrente com sucateamento.
-- [ ] Exclusão concorrente com montagem.
-- [ ] Repetição da mesma requisição por timeout/reenvio.
+- [x] Dois usuários montam o mesmo pneu em veículos diferentes.
+- [x] Dois usuários montam pneus diferentes na mesma posição.
+- [x] Duas trocas simultâneas na mesma posição.
+- [x] Desmontagem concorrente com rodízio.
+- [x] Recapagem concorrente com sucateamento.
+- [x] Exclusão concorrente com montagem.
+- [x] Repetição da mesma requisição por timeout/reenvio.
 
 ### Ciclo de vida
 
@@ -163,8 +168,8 @@ O módulo só pode ser liberado quando todos os critérios abaixo estiverem aten
 - [ ] Banco MySQL vazio.
 - [ ] Banco existente sem pneus.
 - [ ] Banco com histórico consistente.
-- [ ] Banco com duplicidades e inconsistências conhecidas.
-- [ ] Dry-run e aplicação idempotente.
+- [x] Banco com duplicidades e inconsistências conhecidas.
+- [x] Dry-run e aplicação idempotente.
 - [ ] Reversão testada em homologação.
 
 ## 6. Roteiro de homologação operacional

@@ -160,6 +160,8 @@ class CalculadorCpkPneu
                 $trechos[] = ['veiculo_id' => $aberto->veiculo_id, 'vida' => $vida, 'unidade' => $de, 'rodado' => $atual - $aberto->medicao];
             }
             $unidade ??= $de;
+        } elseif ($aberto) {
+            $problemas[] = $this->problema('evento', "Montagem em {$this->dia($aberto)} sem a desmontagem, mas o pneu não está montado", $aberto);
         }
 
         $misto = $rodado['km'] > 0 && $rodado['hr'] > 0;
