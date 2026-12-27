@@ -364,7 +364,7 @@ class VeiculoController extends Controller
         ]);
     }
 
-    public function update(UpdateVeiculoRequest $request, Veiculo $veiculo): RedirectResponse
+    public function update(UpdateVeiculoRequest $request, Veiculo $veiculo, PneuOperationService $operacoes): RedirectResponse
     {
         $data = $request->validated();
         $data['user_edit'] = Auth::user()?->email;
@@ -372,7 +372,11 @@ class VeiculoController extends Controller
         $imagem = $request->file('imagem');
         unset($data['imagem']);
 
-        $veiculo->update($data);
+        try {
+            $operacoes->atualizarVeiculo($veiculo, $data, $data['user_edit']);
+        } catch (DomainException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
 
         if ($imagem) {
             FileUploadHelper::replace(

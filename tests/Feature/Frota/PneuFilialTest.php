@@ -303,6 +303,149 @@ class PneuFilialTest extends AdminFrotaTestCase
         $this->assertSame(['VEI-A', 'VEI-B', 'VEI-C'], array_column($tela(['agrupar' => 'veiculo', 'ordenar' => 'nome'])['linhas']['data'], 'nome'));
     }
 
+    public function test_veiculo_que_muda_de_filial_leva_os_pneus_montados(): void
+    {
+        [$montado, $novo, $solto] = [$this->pneu('MONTADO', $this->a), $this->pneu('NOVO', $this->b), $this->pneu('SOLTO', $this->a)];
+        $this->operacoes->montar($this->veiculoA, $montado->id, '1E', '2026-12-01', 100, null);
+
+        $this->naFilial(null);
+        $this->mudarFilial($this->veiculoA, $this->b)->assertSessionHas('success');
+        $this->assertSame([$this->b->id, $this->b->id, $this->a->id], [$this->veiculoA->fresh()->obra_id, $montado->fresh()->obra_id, $solto->fresh()->obra_id]);
+
+        $this->naFilial($this->b);
+        $montados = $this->getJson(route('admin.frota.veiculos.pneus.list', $this->veiculoA))->assertOk()->json('montados');
+        $this->assertSame(['1E' => 'MONTADO'], array_map(fn ($p) => $p['numero_fogo'], $montados));
+        $this->post(route('admin.frota.veiculos.pneus.trocar', $this->veiculoA), ['pneu_id' => $novo->id, 'posicao' => '1E', 'data' => '2026-12-02', 'medicao' => 200, 'destino' => 'estoque'])->assertSessionHas('success');
+        $this->assertSame(['montado', 'estoque'], [$novo->fresh()->situacao, $montado->fresh()->situacao]);
+    }
+
+    public function test_mudanca_de_filial_do_veiculo_fica_no_registro_dos_pneus(): void
+    {
+        foreach (['1E' => 'P1', '1D' => 'P2'] as $posicao => $numero) {
+            $this->operacoes->montar($this->veiculoA, $this->pneu($numero, $this->a)->id, $posicao, '2026-12-01', 100, null);
+        }
+        $this->naFilial(null);
+        $this->mudarFilial($this->veiculoA, $this->b);
+        $filial = fn () => collect($this->props('admin.frota.pneus.registro.index', ['tipo' => 'mudanca_filial'])['operacoes']['data'])
+            ->map(fn ($o) => [$o['acao'], $o['veiculo'], array_column($o['pneus'], 'numero'), $o['pneus'][0]['mudancas']])->all();
+        $this->assertSame([['Mudança de filial do veículo', 'VEI-A', ['P1', 'P2'], [['campo' => 'Filial', 'antes' => 'Filial A', 'depois' => 'Filial B']]]], $filial());
+
+        // A filial nova vê a mudança, mas não o nome da outra.
+        $this->naFilial($this->b);
+        $this->assertSame([['campo' => 'Filial', 'antes' => 'Outra filial', 'depois' => 'Filial B']], $filial()[0][3]);
+        $this->naFilial($this->a);
+        $this->assertSame([], $filial());
+    }
+
+    /** Vale a mesma regra da montagem: pneu montado tem a filial do veículo, inclusive nenhuma. */
+    public function test_veiculo_que_fica_sem_filial_deixa_os_pneus_sem_filial(): void
+    {
+        $pneu = $this->pneu('MONTADO', $this->a);
+        $this->operacoes->montar($this->veiculoA, $pneu->id, '1E', '2026-12-01', 100, null);
+        $this->naFilial(null);
+        $this->mudarFilial($this->veiculoA, null)->assertSessionHas('success');
+        $this->assertSame([null, null], [$this->veiculoA->fresh()->obra_id, $pneu->fresh()->obra_id]);
+        $this->mudarFilial($this->veiculoA, $this->a)->assertSessionHas('success');
+        $this->assertSame($this->a->id, $pneu->fresh()->obra_id);
+    }
+
+    public function test_salvar_o_veiculo_sem_mudar_a_filial_ou_sem_pneus_nao_cria_registro(): void
+    {
+        $pneu = $this->pneu('MONTADO', $this->a);
+        $this->operacoes->montar($this->veiculoA, $pneu->id, '1E', '2026-12-01', 100, null);
+        $antes = PneuOperacao::count();
+        $this->naFilial(null);
+        $this->mudarFilial($this->veiculoA, $this->a, ['modelo' => 'Outro'])->assertSessionHas('success');
+        $this->mudarFilial($this->veiculoB, $this->a)->assertSessionHas('success');
+        $this->assertSame(['Outro', $this->a->id, $antes], [$this->veiculoA->fresh()->modelo, $this->veiculoB->fresh()->obra_id, PneuOperacao::count()]);
+    }
+
+    /** Se um pneu não puder ser gravado, o veículo também não muda. */
+    public function test_falha_ao_mover_um_pneu_desfaz_a_mudanca_do_veiculo(): void
+    {
+        $pneu = $this->pneu('MONTADO', $this->a);
+        $this->operacoes->montar($this->veiculoA, $pneu->id, '1E', '2026-12-01', 100, null);
+        $this->naFilial(null);
+        Pneu::updating(fn () => throw new \DomainException('Falha de teste'));
+        $this->mudarFilial($this->veiculoA, $this->b)->assertSessionHas('error', 'Falha de teste');
+        $this->assertSame([$this->a->id, $this->a->id], [$this->veiculoA->fresh()->obra_id, $pneu->fresh()->obra_id]);
+        $this->assertDatabaseMissing('pneu_operacoes', ['tipo' => 'mudanca_filial']);
+    }
+
+    /** Dados de antes da correção: o veículo mudou de filial e os pneus ficaram. */
+    public function test_diagnostico_acha_e_corrige_pneu_em_filial_diferente_do_veiculo(): void
+    {
+        foreach (['1E' => 'PELA-TELA', '1D' => 'PELO-COMANDO'] as $posicao => $numero) {
+            $this->operacoes->montar($this->veiculoA, $this->pneu($numero, $this->a)->id, $posicao, '2026-12-01', 100, null);
+        }
+        $semFilial = $this->pneu('SEM', $this->b);
+        $this->operacoes->montar($this->veiculoB, $semFilial->id, '1E', '2026-12-01', 100, null);
+        DB::table('veiculos')->where('id', $this->veiculoA->id)->update(['obra_id' => $this->b->id]);
+        DB::table('veiculos')->where('id', $this->veiculoB->id)->update(['obra_id' => null]);
+        $pneu = Pneu::where('numero_fogo', 'PELA-TELA')->sole();
+
+        $this->naFilial($this->a);
+        $caso = $this->props('admin.frota.pneus.diagnostico.index')['problemas'][0];
+        $this->assertSame(['filial_diferente', 'Veículo fora desta filial, posição 1E', null], [$caso['tipo'], $caso['pneus'][0]['detalhe'], $caso['pneus'][0]['correcao']]);
+        $this->corrigir($pneu, 'filial_diferente')->assertSessionHas('error');
+        $this->assertSame($this->a->id, $pneu->fresh()->obra_id);
+
+        $this->naFilial(null);
+        $casos = collect($this->props('admin.frota.pneus.diagnostico.index')['problemas'][0]['pneus'])->keyBy('numero_fogo');
+        $this->assertSame(['VEI-A, posição 1E; pneu: Filial A; veículo: Filial B', 'Passar o pneu para "Filial B"'], [$casos['PELA-TELA']['detalhe'], $casos['PELA-TELA']['correcao']]);
+        $this->assertSame(['VEI-B, posição 1E; pneu: Filial B; veículo: sem filial', 'Deixar o pneu sem filial, como o veículo'], [$casos['SEM']['detalhe'], $casos['SEM']['correcao']]);
+        $this->corrigir($pneu, 'filial_diferente')->assertSessionHas('success', 'Correção feita: Passar o pneu para "Filial B".');
+        $this->assertSame($this->b->id, $pneu->fresh()->obra_id);
+        $this->assertSame('Correção de dados', $this->props('admin.frota.pneus.registro.index')['operacoes']['data'][0]['acao']);
+
+        $this->artisan("frota:reconciliar-pneus --empresa={$this->empresa->id} --aplicar --force")->assertSuccessful();
+        $this->assertSame([$this->b->id, null], [Pneu::where('numero_fogo', 'PELO-COMANDO')->sole()->obra_id, $semFilial->fresh()->obra_id]);
+        $this->assertSame([], $this->problemas());
+    }
+
+    public function test_correcao_que_mantem_o_pneu_no_veiculo_usa_a_filial_dele(): void
+    {
+        foreach (['1E' => 'MARCAR', '1D' => 'REFAZER', '2E' => 'RESTAURAR'] as $posicao => $numero) {
+            $this->operacoes->montar($this->veiculoA, $this->pneu($numero, $this->a)->id, $posicao, '2026-12-01', 100, null);
+        }
+        DB::table('pneus')->where('numero_fogo', 'MARCAR')->update(['situacao' => 'estoque']);
+        DB::table('pneus')->where('numero_fogo', 'RESTAURAR')->update(['deleted_at' => now()]);
+        DB::table('pneu_montagens_ativas')->where('posicao', '1D')->delete();
+        DB::table('veiculos')->where('id', $this->veiculoA->id)->update(['obra_id' => $this->b->id]);
+
+        $this->artisan("frota:reconciliar-pneus --empresa={$this->empresa->id} --aplicar --force")->assertSuccessful();
+        $this->assertSame(array_fill(0, 3, $this->b->id), Pneu::orderBy('id')->pluck('obra_id')->all());
+        $this->naFilial(null);
+        $this->assertSame([], $this->problemas());
+    }
+
+    public function test_marcar_como_montado_em_veiculo_removido_mantem_a_filial_do_pneu(): void
+    {
+        $pneu = $this->pneu('MARCAR', $this->a);
+        $this->operacoes->montar($this->veiculoA, $pneu->id, '1E', '2026-12-01', 100, null);
+        DB::table('pneus')->where('id', $pneu->id)->update(['situacao' => 'estoque']);
+        DB::table('veiculos')->where('id', $this->veiculoA->id)->update(['deleted_at' => now()]);
+        $this->naFilial(null);
+        $this->corrigir($pneu, 'posicao_sem_montado')->assertSessionHas('success');
+        $this->assertSame(['montado', $this->a->id], [$pneu->fresh()->situacao, $pneu->fresh()->obra_id]);
+    }
+
+    public function test_filial_removida_do_veiculo_e_caso_para_conferir(): void
+    {
+        $pneu = $this->pneu('MONTADO', $this->a);
+        $this->operacoes->montar($this->veiculoA, $pneu->id, '1E', '2026-12-01', 100, null);
+        DB::table('veiculos')->where('id', $this->veiculoA->id)->update(['obra_id' => $this->b->id]);
+        $this->b->delete();
+        $this->naFilial(null);
+        $caso = $this->props('admin.frota.pneus.diagnostico.index')['problemas'][0]['pneus'][0];
+        $this->assertSame(['VEI-A, posição 1E; pneu: Filial A; veículo: Filial B (removida)', null], [$caso['detalhe'], $caso['correcao']]);
+    }
+
+    private function mudarFilial(Veiculo $veiculo, ?Obra $filial, array $extra = [])
+    {
+        return $this->put(route('admin.frota.veiculos.update', $veiculo), $extra + ['prefixo' => $veiculo->prefixo, 'tipo_km' => true, 'obra_id' => $filial?->id]);
+    }
+
     private function naFilial(?Obra $filial): void
     {
         if ($filial) {

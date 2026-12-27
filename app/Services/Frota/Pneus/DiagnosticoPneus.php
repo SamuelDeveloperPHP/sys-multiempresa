@@ -26,6 +26,7 @@ class DiagnosticoPneus
         'pneu_removido'        => ['Removido com posição ocupada', 'O pneu foi removido, mas continua ocupando uma posição.'],
         'posicao_inexistente'  => ['Posição fora do layout', 'O layout do veículo mudou. Desmonte o pneu ou faça o rodízio para uma posição que exista.'],
         'empresa_diferente'    => ['Pneu e veículo de empresas diferentes', 'Confira a qual empresa cada um pertence antes de qualquer alteração.'],
+        'filial_diferente'     => ['Pneu em filial diferente do veículo', 'O pneu montado precisa ter a filial do veículo. Sem isso, a filial do veículo não vê o pneu e encontra a posição ocupada.'],
         'vida_menor'           => ['Vida menor que a recapagem registrada', 'O cadastro mostra menos vidas do que o histórico de recapagens.'],
         'historico_incompleto' => ['Histórico incompleto', 'Falta um evento no histórico, e a rodagem desse trecho não entra no CPK.'],
         'sucata_sem_data'      => ['Sucata sem registro do sucateamento', 'Sem a data, o pneu não entra na taxa de sucateamento.'],
@@ -50,6 +51,7 @@ class DiagnosticoPneus
         $soltos = $so(Pneu::withoutGlobalScopes()->where('company_id', $empresa)->whereNull('deleted_at')->where('situacao', 'montado'), 'id')
             ->whereNotIn('id', $vagas->keys())->get();
         $ultimos = $this->ultimosEventos($soltos->pluck('id')->merge($daVaga->where('situacao', '!=', 'montado')->pluck('id')));
+        $filiais = DB::table('obras')->where('company_id', $empresa)->get(['id', 'nome_fantasia', 'deleted_at'])->keyBy('id');
         $achados = collect();
         $anotar = function (string $tipo, object $p, string $detalhe, ?string $correcao = null) use ($achados) {
             $achados->push(['tipo' => $tipo, 'pneu_id' => $p->id, 'numero_fogo' => (string) $p->numero_fogo, 'detalhe' => $detalhe, 'correcao' => $correcao]);
@@ -85,6 +87,17 @@ class DiagnosticoPneus
                 $anotar('veiculo_removido', $p, $onde, $fora ? null : 'Registrar a desmontagem e devolver ao estoque');
             } elseif (! $this->posicaoExiste($v, $vaga->posicao)) {
                 $anotar('posicao_inexistente', $p, $onde);
+            }
+            // Pode acontecer junto com a posição fora do layout. Os outros casos acertam a filial na própria correção.
+            if ($p->situacao === 'montado' && ! $p->deleted_at && $v && ! $v->deleted_at && (int) $p->company_id === $empresa && (int) $v->company_id === $empresa
+                && (int) $p->obra_id !== (int) $v->obra_id) {
+                $nome = fn ($id) => $id ? ($filiais[$id]->nome_fantasia ?? "#{$id}").(($filiais[$id]->deleted_at ?? null) ? ' (removida)' : '') : 'sem filial';
+                $anotar('filial_diferente', $p, $onde.($fora ? '' : "; pneu: {$nome($p->obra_id)}; veículo: {$nome($v->obra_id)}"), match (true) {
+                    $fora => null,
+                    ! $v->obra_id => 'Deixar o pneu sem filial, como o veículo',
+                    ! isset($filiais[$v->obra_id]) || $filiais[$v->obra_id]->deleted_at !== null => null,
+                    default => "Passar o pneu para \"{$nome($v->obra_id)}\"",
+                });
             }
         }
 
@@ -174,12 +187,15 @@ class DiagnosticoPneus
             }
             $this->registro->observar($pneuId);
             $vaga = PneuMontagemAtiva::withoutGlobalScopes()->where('pneu_id', $pneuId)->lockForUpdate()->first();
+            // Continuar no veículo inclui ter a filial dele; sem isso, a correção de um problema criaria outro.
+            $noVeiculo = fn () => ['obra_id' => $this->filialNoVeiculo($pneu, $this->bloquearVeiculo($vaga->veiculo_id)), 'user_edit' => $email];
             match ($tipo) {
                 'montado_sem_posicao' => $this->devolverPosicao($pneu, $email),
                 'posicao_sem_montado' => in_array($this->ultimosEventos(collect([$pneuId]))->get($pneuId)?->tipo, ['montagem', 'rodizio'], true)
-                    ? $pneu->update(['situacao' => 'montado', 'user_edit' => $email]) : $vaga->delete(),
+                    ? $pneu->update(['situacao' => 'montado'] + $noVeiculo()) : $vaga->delete(),
+                'filial_diferente'    => $pneu->update($noVeiculo()),
                 'veiculo_removido'    => $this->tirarDoVeiculoRemovido($pneu, $vaga, $email),
-                'pneu_removido'       => $pneu->restore(),
+                'pneu_removido'       => $pneu->fill($noVeiculo())->restore(),
                 'vida_menor'          => $pneu->update(['vida_atual' => (int) $pneu->movimentacoes()->withoutGlobalScopes()->whereNull('deleted_at')->where('tipo', 'recapagem')->max('vida_resultante'), 'user_edit' => $email]),
             };
 
@@ -190,8 +206,7 @@ class DiagnosticoPneus
     private function devolverPosicao(Pneu $pneu, ?string $email): void
     {
         $e = $this->ultimosEventos(collect([$pneu->id]))->get($pneu->id);
-        // Bloquear o veículo evita que ele seja removido no meio da correção.
-        $veiculo = $e?->veiculo_id ? Veiculo::withoutGlobalScopes()->whereNull('deleted_at')->whereKey($e->veiculo_id)->lockForUpdate()->first() : null;
+        $veiculo = $e?->veiculo_id ? $this->bloquearVeiculo($e->veiculo_id) : null;
         if (! $veiculo || ! $this->vagaDoEvento($pneu, $e)) {
             $pneu->update(['situacao' => 'estoque', 'user_edit' => $email]);
 
@@ -199,6 +214,21 @@ class DiagnosticoPneus
         }
         PneuMontagemAtiva::create(['company_id' => $pneu->company_id, 'pneu_id' => $pneu->id, 'veiculo_id' => $e->veiculo_id, 'posicao' => $e->posicao,
             'movimentacao_id' => $e->id, 'montado_em' => $e->data]);
+        $pneu->update(['obra_id' => $this->filialNoVeiculo($pneu, $veiculo), 'user_edit' => $email]);
+    }
+
+    /** A do veículo. Se ele ou a filial dele foi removido, o pneu fica na que está, para alguém conferir. */
+    private function filialNoVeiculo(Pneu $pneu, ?Veiculo $veiculo): ?int
+    {
+        $vale = $veiculo && (! $veiculo->obra_id || DB::table('obras')->where('id', $veiculo->obra_id)->whereNull('deleted_at')->exists());
+
+        return $vale ? $veiculo->obra_id : $pneu->obra_id;
+    }
+
+    /** Evita que o veículo seja removido ou mude de filial no meio da correção. */
+    private function bloquearVeiculo(int $id): ?Veiculo
+    {
+        return Veiculo::withoutGlobalScopes()->whereNull('deleted_at')->whereKey($id)->lockForUpdate()->first();
     }
 
     /** O veículo já não recebe operações; a desmontagem usa a última medição que ele teve. */
