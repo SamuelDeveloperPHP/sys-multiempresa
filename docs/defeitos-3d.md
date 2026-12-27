@@ -55,3 +55,27 @@ Em **Veículo > Manutenção > Defeitos 3D**, todos os defeitos aparecem marcado
 Um defeito apontado em outro modelo 3D não é marcado, porque o ponto cairia no lugar errado. Ele continua na lista.
 
 No app, ao tocar em uma peça que já tem um defeito em aberto, o motorista é avisado antes de registrar outro.
+
+## Avisos por e-mail
+Configurados em **Frota > Defeitos 3D > Prazos e avisos**. Já vêm ligados.
+
+| Aviso | Quando | Para quem |
+|---|---|---|
+| Não dá para rodar | defeito crítico novo, ainda sem tratamento, em até 5 minutos, a qualquer hora | lista da empresa |
+| Vencem em até 24 horas | um dia antes do prazo, se o prazo era maior que um dia | lista da empresa e responsável |
+| Fora do prazo | quando o prazo vence | lista da empresa e responsável |
+| Sob sua responsabilidade | quando outra pessoa passa o defeito para o responsável | responsável |
+| Resumo | segunda-feira, 7h, com tudo o que segue atrasado | lista da empresa |
+
+- Fora os críticos, os avisos saem das 7h às 19h (São Paulo). O horário fica em `config/frota_defeitos.php`.
+- Cada aviso sai uma vez por prazo e por destinatário. Se o prazo ou o responsável muda, volta a valer.
+- Sem lista, vão para os administradores ativos e o e-mail da empresa; por último, para `FROTA_ALERTAS_EMAIL`. Quem está na lista e é responsável recebe um e-mail só.
+- Se o envio falha, o sistema tenta de novo com espera crescente, até de hora em hora. Os últimos envios e o erro aparecem na mesma janela, que também tem **Enviar teste**.
+- No painel, o sino mostra quantos defeitos sob a sua responsabilidade estão fora do prazo.
+
+No servidor:
+
+```
+php artisan frota:alertar-defeitos --dry-run             # mostra o que seria avisado, sem enviar
+php artisan frota:alertar-defeitos --teste --empresa=1   # envia um e-mail de teste
+```

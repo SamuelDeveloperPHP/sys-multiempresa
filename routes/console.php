@@ -35,6 +35,10 @@ Schedule::command('frota:alertar-pneus')
 // E-mails de pneus que falharam (limites em config/frota_pneus.php > avisos).
 Schedule::command('frota:alertar-pneus --reprocessar')->hourlyAt(20)->withoutOverlapping();
 
+// Defeitos 3D: o crítico avisa em até 5 minutos; prazo vencendo e vencido, no horário de config/frota_defeitos.php.
+Schedule::command('frota:alertar-defeitos')->everyFiveMinutes()->withoutOverlapping(30);
+Schedule::command('frota:alertar-defeitos --resumo')->weeklyOn(1, '07:00')->timezone('America/Sao_Paulo')->withoutOverlapping();
+
 // Backup (config/backup.php): cópia diária, conferência semanal e aviso de atraso.
 // Em segundo plano, para uma cópia demorada não atrasar a entrega dos romaneios.
 Schedule::command('backup:executar')

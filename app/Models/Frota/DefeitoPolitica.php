@@ -12,7 +12,17 @@ class DefeitoPolitica extends Model
 
     protected $table = 'frota_defeito_politicas';
 
-    protected $fillable = ['company_id', 'horas_critica', 'horas_alta', 'horas_media', 'horas_baixa', 'user_edit'];
+    protected $fillable = ['company_id', 'horas_critica', 'horas_alta', 'horas_media', 'horas_baixa', 'avisar', 'emails', 'user_edit'];
+
+    protected $casts = ['avisar' => 'boolean', 'emails' => 'array'];
+
+    /** @return array{avisar: bool, emails: list<string>} */
+    public static function avisosDaEmpresa(int $empresa): array
+    {
+        $p = static::withoutGlobalScopes()->where('company_id', $empresa)->first();
+
+        return ['avisar' => $p?->avisar ?? true, 'emails' => $p?->emails ?? []];
+    }
 
     /** @return array{critica: int, alta: int, media: int, baixa: int} horas por gravidade */
     public static function daEmpresa(int $empresa): array

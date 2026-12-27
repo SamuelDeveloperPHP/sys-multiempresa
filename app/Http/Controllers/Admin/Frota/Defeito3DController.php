@@ -5,12 +5,14 @@ namespace App\Http\Controllers\Admin\Frota;
 use App\Helpers\CompanyContext;
 use App\Http\Controllers\Controller;
 use App\Models\Frota\Defeito;
+use App\Models\Frota\DefeitoEnvio;
 use App\Models\Frota\DefeitoEvento;
 use App\Models\Frota\DefeitoFoto;
 use App\Models\Frota\DefeitoPolitica;
 use App\Models\Frota\Modelo3D;
 use App\Models\Frota\Veiculo;
 use App\Models\Frota\VeiculoManutencao;
+use App\Services\Frota\Defeitos\AvisosPrazo;
 use App\Services\Frota\Defeitos\FotosDefeito;
 use App\Services\Frota\Defeitos\TratamentoDefeitos;
 use DomainException;
@@ -84,6 +86,7 @@ class Defeito3DController extends Controller
             'naoLidos'  => Defeito::query()->where('lido', false)->count(),
             'vencidos'  => $this->vencidos(Defeito::query())->count(),
             'prazos'    => DefeitoPolitica::daEmpresa(CompanyContext::id()),
+            'avisos'    => fn () => $request->user()->hasModulePermission(CompanyContext::id(), 'frota.defeitos-3d', 'edit') ? $this->avisos() : null,
             'responsaveis' => app(TratamentoDefeitos::class)->responsaveis(CompanyContext::id()),
             'pode'      => [
                 'registrar' => $request->user()->hasModulePermission(CompanyContext::id(), 'frota.defeitos-3d', 'create'),
@@ -120,14 +123,43 @@ class Defeito3DController extends Controller
     public function prazos(Request $request): RedirectResponse
     {
         $horas = $request->validate(collect(Defeito::GRAVIDADES)->mapWithKeys(fn ($g) => ["horas_{$g}" => 'required|integer|min:1|max:8760'])->all());
+        $avisos = $request->validate(['avisar' => 'sometimes|boolean', 'emails' => 'sometimes|array|max:20', 'emails.*' => 'email|max:191'], ['emails.*.email' => 'Há um endereço de e-mail inválido na lista.']);
+        if (isset($avisos['emails'])) {
+            $avisos['emails'] = array_values(array_unique($avisos['emails']));
+        }
         for ($i = 1; $i < count(Defeito::GRAVIDADES); $i++) {
             if ($horas['horas_'.Defeito::GRAVIDADES[$i]] < $horas['horas_'.Defeito::GRAVIDADES[$i - 1]]) {
                 return back()->withErrors(['prazos' => 'O prazo de um defeito menos grave não pode ser menor que o de um mais grave.']);
             }
         }
-        DefeitoPolitica::updateOrCreate(['company_id' => CompanyContext::id()], $horas + ['user_edit' => Auth::user()?->email]);
+        DefeitoPolitica::updateOrCreate(['company_id' => CompanyContext::id()], $horas + $avisos + ['user_edit' => Auth::user()?->email]);
 
-        return back()->with('success', 'Prazos salvos. Eles valem para os próximos defeitos.');
+        return back()->with('success', 'Prazos e avisos salvos. Os prazos valem para os próximos defeitos.');
+    }
+
+    public function testarAviso(AvisosPrazo $avisos): RedirectResponse
+    {
+        $envio = $avisos->testar(CompanyContext::current());
+
+        return $envio->situacao === 'enviado'
+            ? back()->with('success', 'E-mail de teste enviado para '.implode(', ', $envio->destinatarios).'.')
+            : back()->with('error', $envio->erro);
+    }
+
+    private function avisos(): array
+    {
+        $politica = DefeitoPolitica::avisosDaEmpresa(CompanyContext::id());
+        $nomes = fn ($ids) => \App\Models\User::whereKey($ids)->pluck('name', 'id');
+        $envios = DefeitoEnvio::query()->latest('id')->limit(5)->get();
+        $pessoas = $nomes($envios->pluck('user_id')->filter());
+
+        return $politica + [
+            'padrao' => $politica['emails'] ? [] : app(AvisosPrazo::class)->destinatarios(CompanyContext::current()),
+            'envios' => $envios->map(fn (DefeitoEnvio $e) => [
+                'id' => $e->id, 'motivo' => $e->motivo, 'situacao' => $e->situacao, 'erro' => $e->erro, 'defeitos' => count($e->defeitos), 'tentativas' => $e->tentativas,
+                'para' => $e->user_id ? ($pessoas[$e->user_id] ?? 'Responsável') : implode(', ', $e->destinatarios), 'quando' => $e->ultima_tentativa_em?->toIso8601String(),
+            ]),
+        ];
     }
 
     public function store(Request $request): JsonResponse

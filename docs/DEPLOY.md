@@ -199,6 +199,8 @@ O que esse cron executa (`routes/console.php`):
 | `frota:calcular-depreciacao` | dia 1, 03:00 (SP) | registro mensal da depreciação |
 | `frota:alertar-pneus` | todo dia, 07:00 (SP) | avalia os pneus de cada empresa e avisa por e-mail o que é novo; às segundas, manda o resumo do que segue aberto |
 | `frota:alertar-pneus --reprocessar` | de hora em hora | tenta de novo os e-mails de pneus que falharam nas últimas 48 h, até 5 vezes |
+| `frota:alertar-defeitos` | a cada 5 min | e-mail de defeito 3D crítico, perto do prazo e fora do prazo ([guia](defeitos-3d.md)) |
+| `frota:alertar-defeitos --resumo` | segunda, 07:00 (SP) | lembra os defeitos que seguem fora do prazo |
 | `backup:executar` | todo dia, 02:30 (SP) | cópia do banco e dos arquivos ([guia](backup-restauracao.md)) |
 | `backup:verificar` | domingo, 04:30 (SP) | confere se a cópia abre e restaura |
 | `backup:vigiar` | todo dia, 09:00 (SP) | e-mail se a cópia estiver atrasada |
