@@ -9,6 +9,7 @@ use App\Models\Frota\Veiculo;
 use App\Services\Frota\CalculadorCpkPneu;
 use DomainException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Procura dados de pneus que se contradizem. Listar nunca altera nada.
@@ -33,13 +34,19 @@ class DiagnosticoPneus
 
     public function __construct(private readonly CalculadorCpkPneu $calculador, private readonly RegistroOperacoes $registro) {}
 
-    /** @return Collection<int, array{tipo: string, pneu_id: int, numero_fogo: string, detalhe: string, correcao: ?string}> */
-    public function listar(int $empresa, ?int $pneuId = null): Collection
+    /**
+     * Com a filial, só os pneus dela. O caso que depende de um veículo de fora aparece sem o nome dele e sem correção.
+     *
+     * @return Collection<int, array{tipo: string, pneu_id: int, numero_fogo: string, detalhe: string, correcao: ?string}>
+     */
+    public function listar(int $empresa, ?int $pneuId = null, ?int $filial = null): Collection
     {
-        $so = fn ($q, string $coluna) => $pneuId ? $q->where($coluna, $pneuId) : $q;
+        $so = fn ($q, string $coluna) => $q->when($pneuId, fn ($w) => $w->where($coluna, $pneuId))
+            ->when($filial, fn ($w) => $coluna === 'id' ? $w->where('obra_id', $filial) : $w->whereIn($coluna, DB::table('pneus')->select('id')->where('obra_id', $filial)));
+        $deFora = fn (?Veiculo $v) => $filial && $v && (int) $v->obra_id !== $filial;
         $vagas = $so(PneuMontagemAtiva::withoutGlobalScopes()->where('company_id', $empresa), 'pneu_id')->get()->keyBy('pneu_id');
         $daVaga = $vagas->isEmpty() ? collect() : Pneu::withoutGlobalScopes()->whereIn('id', $vagas->keys())->get()->keyBy('id');
-        $veiculos = Veiculo::withoutGlobalScopes()->whereIn('id', $vagas->pluck('veiculo_id')->unique())->get(['id', 'company_id', 'prefixo', 'config_pneus', 'deleted_at'])->keyBy('id');
+        $veiculos = Veiculo::withoutGlobalScopes()->whereIn('id', $vagas->pluck('veiculo_id')->unique())->get(['id', 'company_id', 'obra_id', 'prefixo', 'config_pneus', 'deleted_at'])->keyBy('id');
         $soltos = $so(Pneu::withoutGlobalScopes()->where('company_id', $empresa)->whereNull('deleted_at')->where('situacao', 'montado'), 'id')
             ->whereNotIn('id', $vagas->keys())->get();
         $ultimos = $this->ultimosEventos($soltos->pluck('id')->merge($daVaga->where('situacao', '!=', 'montado')->pluck('id')));
@@ -51,22 +58,31 @@ class DiagnosticoPneus
         foreach ($soltos as $p) {
             $e = $ultimos->get($p->id);
             $volta = $this->vagaDoEvento($p, $e);
-            $anotar('montado_sem_posicao', $p, $e ? $this->evento($e) : 'Sem nenhum evento no histórico',
-                $volta ? "Montar de novo em {$volta->prefixo}, posição {$e->posicao}" : 'Voltar para o estoque');
+            $anotar('montado_sem_posicao', $p, ($e ? $this->evento($e) : 'Sem nenhum evento no histórico').($deFora($volta) ? ', em veículo fora desta filial' : ''),
+                match (true) {
+                    ! $volta => 'Voltar para o estoque',
+                    $deFora($volta) => null,
+                    default => "Montar de novo em {$volta->prefixo}, posição {$e->posicao}",
+                });
         }
         foreach ($vagas as $id => $vaga) {
             $p = $daVaga[$id];
             $v = $veiculos->get($vaga->veiculo_id);
-            $onde = ($v->prefixo ?? "Veículo {$vaga->veiculo_id}").", posição {$vaga->posicao}";
+            $fora = $deFora($v);
+            $onde = ($fora ? 'Veículo fora desta filial' : $v->prefixo ?? "Veículo {$vaga->veiculo_id}").", posição {$vaga->posicao}";
             if ((int) $p->company_id !== $empresa || ! $v || (int) $v->company_id !== $empresa) {
                 $anotar('empresa_diferente', $p, $onde);
             } elseif ($p->deleted_at) {
-                $anotar('pneu_removido', $p, $onde, 'Restaurar o pneu no cadastro');
+                $anotar('pneu_removido', $p, $onde, $fora ? null : 'Restaurar o pneu no cadastro');
             } elseif ($p->situacao !== 'montado') {
                 $montou = in_array($ultimos->get($id)?->tipo, ['montagem', 'rodizio'], true);
-                $anotar('posicao_sem_montado', $p, "{$onde}; situação: {$p->situacao}", $montou ? 'Marcar o pneu como montado' : "Liberar a posição {$vaga->posicao} de {$v->prefixo}");
+                $anotar('posicao_sem_montado', $p, "{$onde}; situação: {$p->situacao}", match (true) {
+                    $fora => null,
+                    $montou => 'Marcar o pneu como montado',
+                    default => "Liberar a posição {$vaga->posicao} de {$v->prefixo}",
+                });
             } elseif ($v->deleted_at) {
-                $anotar('veiculo_removido', $p, $onde, 'Registrar a desmontagem e devolver ao estoque');
+                $anotar('veiculo_removido', $p, $onde, $fora ? null : 'Registrar a desmontagem e devolver ao estoque');
             } elseif (! $this->posicaoExiste($v, $vaga->posicao)) {
                 $anotar('posicao_inexistente', $p, $onde);
             }
@@ -141,12 +157,15 @@ class DiagnosticoPneus
         return [$vidas, $sucateados, array_keys(array_intersect_key($incompletos, $pneus))];
     }
 
-    /** Refaz o diagnóstico com o pneu bloqueado e aplica a correção sugerida. Devolve o que foi feito. */
-    public function corrigir(int $empresa, int $pneuId, string $tipo, string $motivo, ?string $email, ?string $chave = null): string
+    /** Refaz o diagnóstico com o pneu bloqueado e aplica a correção sugerida. Devolve o que foi feito. Com a filial, recusa pneu de fora dela. */
+    public function corrigir(int $empresa, int $pneuId, string $tipo, string $motivo, ?string $email, ?string $chave = null, ?int $filial = null): string
     {
-        return $this->registro->executar('reconciliacao', $empresa, function () use ($empresa, $pneuId, $tipo, $email) {
+        return $this->registro->executar('reconciliacao', $empresa, function () use ($empresa, $pneuId, $tipo, $email, $filial) {
             $pneu = Pneu::withoutGlobalScopes()->where('company_id', $empresa)->whereKey($pneuId)->lockForUpdate()->first();
-            $achado = $pneu ? $this->listar($empresa, $pneuId)->firstWhere('tipo', $tipo) : null;
+            if ($pneu && $filial && (int) $pneu->obra_id !== $filial) {
+                throw new DomainException('Este pneu não é da filial selecionada. Troque para a filial dele ou para a visão geral da empresa.');
+            }
+            $achado = $pneu ? $this->listar($empresa, $pneuId, $filial)->firstWhere('tipo', $tipo) : null;
             if (! $achado) {
                 throw new DomainException('Este problema não existe mais. Atualize a tela.');
             }

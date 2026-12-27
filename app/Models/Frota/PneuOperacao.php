@@ -2,11 +2,14 @@
 
 namespace App\Models\Frota;
 
+use App\Models\Scopes\FilialDoPneuScope;
 use App\Models\Traits\Tenantable;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Model;
 
 /** Registro de quem alterou um ou mais pneus, gravado na mesma transação da alteração. */
+#[ScopedBy(FilialDoPneuScope::class)]
 class PneuOperacao extends Model
 {
     use Tenantable;

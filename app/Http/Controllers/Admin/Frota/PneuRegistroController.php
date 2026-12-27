@@ -5,13 +5,17 @@ namespace App\Http\Controllers\Admin\Frota;
 use App\Http\Controllers\Controller;
 use App\Models\Frota\PneuOperacao;
 use App\Models\Frota\Veiculo;
+use App\Support\OperationalContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Quem alterou cada pneu, quando, de onde e o que mudou. Somente leitura. */
+/**
+ * Quem alterou cada pneu, quando, de onde e o que mudou. Somente leitura.
+ * Com uma filial ativa, a operação com mais de um pneu (troca) mostra só os da filial (FilialDoPneuScope).
+ */
 class PneuRegistroController extends Controller
 {
     private const FUSO = 'America/Sao_Paulo';
@@ -65,7 +69,7 @@ class PneuRegistroController extends Controller
         return match (true) {
             $campo === 'deleted_at' => $v ? 'Sim' : 'Não',
             $v === null || $v === '' => null,
-            $campo === 'veiculo_id' => $prefixos[$v] ?? "#{$v}",
+            $campo === 'veiculo_id' => $prefixos[$v] ?? (OperationalContext::branch() ? 'Veículo fora desta filial' : "#{$v}"),
             in_array($campo, ['data', 'data_compra'], true) => CarbonImmutable::parse($v)->format('d/m/Y'),
             $campo === 'vida_atual' => $v > 0 ? "{$v}ª vida" : 'Novo',
             in_array($campo, ['valor', 'valor_compra'], true) => 'R$ '.number_format((float) $v, 2, ',', '.'),

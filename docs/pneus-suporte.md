@@ -9,6 +9,24 @@ Para quem atende o usuário. Todos os passos usam a tela; os comandos do servido
 
 O Registro começa na versão que criou essa tela. Alterações mais antigas aparecem só no histórico da ficha.
 
+## Filial ativa
+Com uma filial selecionada no topo da tela, o catálogo, o painel, os alertas, os indicadores, o Registro e o Diagnóstico mostram só os pneus dela. Na **Visão geral da empresa**, mostram todos.
+
+| Caso | O que acontece |
+|---|---|
+| Qual é a filial do pneu | A do cadastro dele hoje. Montar o pneu em um veículo passa o pneu para a filial do veículo |
+| Pneu que mudou de filial | O histórico, os alertas e os custos vão com ele. A filial antiga deixa de ver, inclusive o que foi registrado antes |
+| Veículo que mudou de filial com pneus montados | Os pneus **continuam** na filial antiga até serem montados de novo |
+| Pneu sem filial | Só aparece na visão da empresa |
+| Troca com pneus que hoje são de filiais diferentes | Cada filial vê a operação só com o pneu dela; a visão da empresa mostra os dois |
+| Veículo de outra filial no histórico do pneu | Aparece como "Veículo fora desta filial". Nos indicadores por veículo, todos eles ficam em uma linha só |
+| Estoque mínimo | É da empresa: o mínimo e o alerta dele só aparecem na visão da empresa. Na filial, o painel mostra só o saldo dela |
+| Números de fogo parecidos | Na filial, só compara os pneus dela. Para achar repetição entre filiais, use a visão da empresa |
+
+**Corrigir** no Diagnóstico só aceita pneu da filial selecionada. Se a correção depende de um veículo de fora dela, o caso aparece sem o botão: use a visão da empresa.
+
+Continuam valendo para a empresa inteira, com ou sem filial: as regras, **Avaliar agora**, os e-mails de alerta com o histórico de envios, e os comandos do servidor.
+
 ## Situações comuns
 
 ### Pneu duplicado

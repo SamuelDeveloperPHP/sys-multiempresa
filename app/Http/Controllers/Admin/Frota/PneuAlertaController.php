@@ -16,7 +16,7 @@ use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** Central de alertas de pneus da empresa selecionada. */
+/** Central de alertas de pneus da empresa ou da filial selecionada. Avaliar e enviar e-mail valem sempre para a empresa inteira. */
 class PneuAlertaController extends Controller
 {
     public function index(Request $request, AvisosPneus $avisos): Response
@@ -107,7 +107,7 @@ class PneuAlertaController extends Controller
     {
         $r = $avaliador->avaliar(CompanyContext::id());
 
-        return back()->with('success', "Pneus avaliados: {$r['abertos']} alerta(s) novo(s) e {$r['resolvidos']} resolvido(s).");
+        return back()->with('success', "Pneus da empresa avaliados: {$r['abertos']} alerta(s) novo(s) e {$r['resolvidos']} resolvido(s).");
     }
 
     public function testar(AvisosPneus $avisos): RedirectResponse

@@ -190,12 +190,12 @@ class AvaliadorPneus
         ], array_keys($achados), $achados);
     }
 
-    /** Pneus em estoque, prontos para montar, por medida. @return array<string, array{medida: ?string, saldo: int}> */
-    public static function saldos(int $companyId): array
+    /** Pneus em estoque, prontos para montar, por medida, na empresa ou em uma filial. @return array<string, array{medida: ?string, saldo: int}> */
+    public static function saldos(int $companyId, ?int $filial = null): array
     {
         $saldos = [];
         foreach (Pneu::withoutGlobalScopes()->where('company_id', $companyId)->whereNull('deleted_at')->where('situacao', 'estoque')
-            ->groupBy('medida')->selectRaw('medida, count(*) as total')->toBase()->get() as $linha) {
+            ->when($filial, fn ($q) => $q->where('obra_id', $filial))->groupBy('medida')->selectRaw('medida, count(*) as total')->toBase()->get() as $linha) {
             $chave = RegrasPneus::chave($linha->medida);
             $saldos[$chave] ??= ['medida' => $linha->medida, 'saldo' => 0];
             $saldos[$chave]['saldo'] += (int) $linha->total;

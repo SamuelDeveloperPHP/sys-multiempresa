@@ -19,6 +19,18 @@ Medido em 26/12/2026 com `tests/Homologacao/PneuDesempenhoMySqlTest.php`: MySQL 
 
 ¹ Medida em outra execução, no mesmo dia. A de indicadores é a mais pesada: calcula todos os pneus da empresa a cada abertura. O diagnóstico lê o histórico uma vez e só calcula os pneus com sequência de eventos incompleta.
 
+### Com uma filial ativa
+Medido em 27/12/2026, no mesmo volume, mais 40 mil operações no registro por empresa. A filial tem metade dos pneus e dos veículos.
+
+| Tela, p95 | Empresa inteira | Filial ativa |
+|---|---:|---:|
+| Catálogo | 38 ms | 114 ms |
+| Painel | 206 ms | 116 ms |
+| Alertas | 40 ms | 59 ms |
+| Indicadores, por veículo | 1.367 ms | 803 ms |
+| Diagnóstico | 520 ms | 440 ms |
+| Registro | 88 ms | 207 ms |
+
 As metas são uma proposta e o teste falha se forem ultrapassadas. Falta a equipe confirmá-las no servidor final.
 
 ## Índices
