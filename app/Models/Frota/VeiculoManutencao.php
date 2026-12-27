@@ -32,6 +32,17 @@ class VeiculoManutencao extends Model
         'situacao'              => 'integer',
     ];
 
+    protected static function booted(): void
+    {
+        // Os defeitos 3D ligados acompanham a manutenção, seja qual for a tela que a alterou.
+        static::updated(function (self $m) {
+            if ($m->wasChanged('situacao')) {
+                app(\App\Services\Frota\Defeitos\TratamentoDefeitos::class)->aoMudarManutencao($m, (int) $m->getOriginal('situacao'));
+            }
+        });
+        static::deleted(fn (self $m) => app(\App\Services\Frota\Defeitos\TratamentoDefeitos::class)->aoMudarManutencao($m, (int) $m->situacao, removida: true));
+    }
+
     public function veiculo() { return $this->belongsTo(Veiculo::class, 'veiculo_id'); }
     public function fornecedor() { return $this->belongsTo(\App\Models\Fornecedor::class, 'fornecedor_id'); }
     public function obra() { return $this->belongsTo(\App\Models\Obra::class, 'id_obra'); }

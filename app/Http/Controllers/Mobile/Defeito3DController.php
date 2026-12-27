@@ -73,6 +73,7 @@ class Defeito3DController extends Controller
             'modelo_3d_id'   => 'nullable|integer',
             'tipo'           => 'required|string|max:80',
             'descricao'      => 'required|string|max:5000',
+            'gravidade'      => 'nullable|in:'.implode(',', Defeito::GRAVIDADES), // o app antigo não manda
             'parte_nome'     => 'nullable|string|max:191',
             'componente'     => 'nullable|string|max:120',
             'ponto_modelo'   => 'nullable|array|size:3',
@@ -107,6 +108,7 @@ class Defeito3DController extends Controller
             'client_uuid'   => $dados['client_uuid'],
             'tipo'          => $dados['tipo'],
             'descricao'     => $dados['descricao'],
+            'gravidade'     => $dados['gravidade'] ?? 'media',
             'parte_nome'    => $dados['parte_nome'] ?? null,
             'componente'    => $dados['componente'] ?? null,
             'ponto_modelo'  => $dados['ponto_modelo'] ?? null,
@@ -209,6 +211,9 @@ class Defeito3DController extends Controller
             'ponto_modelo'   => $d->ponto_modelo,
             'ponto_local'    => $d->ponto_local,
             'status'         => $d->status,
+            'gravidade'      => $d->gravidade,
+            'solucao'        => $d->solucao, // o motorista vê o que foi feito
+            'encerrado_em'   => $d->encerrado_em?->toIso8601String(),
             'tem_manutencao' => (bool) $d->manutencao_id,
             'meu'            => $meu,
             'registrado_em'  => ($d->registrado_em ?? $d->created_at)?->toIso8601String(),

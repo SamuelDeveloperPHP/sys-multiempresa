@@ -923,6 +923,11 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                     Route::patch('{defeito}', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'update'])->whereNumber('defeito')->name('update');
                     Route::post('{defeito}/manutencao', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'gerarManutencao'])
                         ->whereNumber('defeito')->moduleAbility('edit')->name('manutencao');
+                    Route::post('{defeito}/manutencao/usar', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'usarManutencao'])
+                        ->whereNumber('defeito')->moduleAbility('edit')->name('manutencao.usar');
+                    Route::post('{defeito}/comentarios', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'comentar'])
+                        ->whereNumber('defeito')->moduleAbility('edit')->name('comentar');
+                    Route::put('prazos', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'prazos'])->moduleAbility('edit')->name('prazos');
                     Route::get('modelos/{modelo3d}/arquivo', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'arquivo'])
                         ->whereNumber('modelo3d')->moduleAbility('view')->name('modelos.arquivo');
                     Route::get('modelos/{modelo3d}/chave', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'chave'])

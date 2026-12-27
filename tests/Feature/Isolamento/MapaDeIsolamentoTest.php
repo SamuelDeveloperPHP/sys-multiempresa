@@ -74,6 +74,7 @@ class MapaDeIsolamentoTest extends IsolamentoTestCase
         'estoque_inventario_itens' => 'filha de estoque_inventarios; filtrada pela empresa do pai (config/operational_context.php)',
         'estoque_requisicao_itens' => 'filha de estoque_requisicoes; filtrada pela empresa do pai (config/operational_context.php)',
         'jarvis_messages' => 'filha de jarvis_conversations',
+        'frota_defeito_manutencao' => 'liga frota_defeitos a veiculo_manutencaos; só é lida a partir de um deles, que filtram pela empresa',
         'pneu_operacao_itens' => 'filha de pneu_operacoes; só é lida pelo registro pai, que filtra pela empresa',
     ];
 

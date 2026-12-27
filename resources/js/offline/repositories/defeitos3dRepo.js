@@ -124,7 +124,7 @@ export async function syncDoVeiculo(veiculoId) {
 
 /**
  * Registra o defeito no aparelho e põe na fila de envio.
- * dados: veiculo_id, modelo_3d_id, tipo, descricao, parte_nome, peca, componente,
+ * dados: veiculo_id, modelo_3d_id, tipo, descricao, gravidade, parte_nome, peca, componente,
  *        ponto_modelo, ponto_local, latitude, longitude, precisao_m, geo_erro
  */
 export async function registrar(dados) {
@@ -137,6 +137,7 @@ export async function registrar(dados) {
         modelo_3d_id: dados.modelo_3d_id ? Number(dados.modelo_3d_id) : null,
         tipo: dados.tipo,
         descricao: dados.descricao,
+        gravidade: dados.gravidade || null,
         parte_nome: dados.parte_nome || null,
         componente: dados.componente || null,
         ponto_modelo: dados.ponto_modelo || null,
