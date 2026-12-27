@@ -2,8 +2,11 @@
 
 namespace App\Models\Frota;
 
+use App\Models\Scopes\FilialDoPneuScope;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Model;
 
+#[ScopedBy(FilialDoPneuScope::class)]
 class PneuOperacaoItem extends Model
 {
     public $timestamps = false;

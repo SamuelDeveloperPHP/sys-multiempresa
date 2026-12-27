@@ -25,12 +25,14 @@ class IndicadoresPneus
     public function __construct(private readonly CalculadorCpkPneu $calculador) {}
 
     /**
+     * Com a filial, só os pneus que são dela hoje, com o custo e a rodagem da vida toda.
+     *
      * @param  array{agrupar: string, marca?: ?string, medida?: ?string, situacao?: ?string, de: string, ate: string}  $filtros
      * @return array{linhas: Collection, totais: array, base: array, periodo: array}
      */
-    public function calcular(int $companyId, array $filtros): array
+    public function calcular(int $companyId, array $filtros, ?int $filial = null): array
     {
-        $pneus = $this->pneus($companyId, $filtros);
+        $pneus = $this->pneus($companyId, $filtros, $filial);
         $eventos = $this->eventos($companyId, $pneus);
         $semValor = $eventos->where('tipo', 'recapagem')->filter(fn ($e) => ! ($e->valor > 0))->pluck('pneu_id')->flip();
 
@@ -47,7 +49,7 @@ class IndicadoresPneus
             }
         });
 
-        $linhas = $this->agrupar($companyId, $partes, $filtros['agrupar'], $pneus);
+        $linhas = $this->agrupar($companyId, $partes, $filtros['agrupar'], $pneus, $filial);
 
         return [
             'linhas' => $linhas,
@@ -59,9 +61,10 @@ class IndicadoresPneus
     }
 
     /** @return array{marcas: array, medidas: array} opções dos filtros, sem repetir grafias */
-    public function opcoes(int $companyId): array
+    public function opcoes(int $companyId, ?int $filial = null): array
     {
-        $linhas = Pneu::withoutGlobalScopes()->where('company_id', $companyId)->whereNull('deleted_at')->distinct()->toBase()->get(['marca', 'medida']);
+        $linhas = Pneu::withoutGlobalScopes()->where('company_id', $companyId)->whereNull('deleted_at')
+            ->when($filial, fn ($q) => $q->where('obra_id', $filial))->distinct()->toBase()->get(['marca', 'medida']);
         $unicos = fn ($campo, $chave) => $linhas->pluck($campo)->filter()->unique($chave)->sort(SORT_NATURAL | SORT_FLAG_CASE)->values()->all();
 
         return ['marcas' => $unicos('marca', self::marca(...)), 'medidas' => $unicos('medida', RegrasPneus::chave(...))];
@@ -72,9 +75,10 @@ class IndicadoresPneus
         return mb_strtoupper(trim(preg_replace('/\s+/u', ' ', (string) $marca)));
     }
 
-    private function pneus(int $companyId, array $f): Collection
+    private function pneus(int $companyId, array $f, ?int $filial): Collection
     {
         return Pneu::withoutGlobalScopes()->where('company_id', $companyId)->whereNull('deleted_at')
+            ->when($filial, fn ($q) => $q->where('obra_id', $filial))
             ->when(($f['situacao'] ?? null) === 'sucata', fn ($q) => $q->where('situacao', 'sucata'))
             ->when(($f['situacao'] ?? null) === 'ativos', fn ($q) => $q->where('situacao', '!=', 'sucata'))
             ->orderBy('id')->get(['id', 'company_id', 'numero_fogo', 'marca', 'medida', 'vida_atual', 'valor_compra', 'data_compra', 'situacao', 'created_at'])
@@ -139,11 +143,17 @@ class IndicadoresPneus
         return ['pneus' => $partes->pluck('pneu_id')->unique()->count(), 'custo' => round($custo, 2), 'rodado' => $rodado, 'cpk' => $rodado > 0 ? round($custo / $rodado, 4) : null];
     }
 
-    private function agrupar(int $companyId, array $partes, string $agrupar, Collection $pneus): Collection
+    private function agrupar(int $companyId, array $partes, string $agrupar, Collection $pneus, ?int $filial): Collection
     {
         $partes = collect($partes);
+        if ($filial && $agrupar === 'veiculo') {
+            // O pneu pode ter rodado em veículos de fora: ficam em uma linha só (grupo 0), sem o nome deles.
+            $daFilial = Veiculo::withoutGlobalScopes()->where('company_id', $companyId)->where('obra_id', $filial)->pluck('id')->flip();
+            $partes = $partes->map(fn ($p) => $daFilial->has($p['grupo']) ? $p : ['grupo' => 0] + $p);
+        }
         $nomes = match ($agrupar) {
-            'veiculo' => Veiculo::withoutGlobalScopes()->where('company_id', $companyId)->whereKey($partes->pluck('grupo')->unique())->pluck('prefixo', 'id'),
+            'veiculo' => Veiculo::withoutGlobalScopes()->where('company_id', $companyId)->whereKey($partes->pluck('grupo')->unique())->pluck('prefixo', 'id')
+                ->put(0, 'Veículos fora desta filial'),
             'marca'   => $pneus->mapWithKeys(fn ($p) => [self::marca($p->marca) => trim((string) $p->marca)]),
             'medida'  => $pneus->mapWithKeys(fn ($p) => [(string) RegrasPneus::chave($p->medida) => $p->medida]),
             'vida'    => $partes->pluck('grupo')->unique()->mapWithKeys(fn ($v) => [$v => $v > 0 ? "{$v}ª vida" : 'Novo']),

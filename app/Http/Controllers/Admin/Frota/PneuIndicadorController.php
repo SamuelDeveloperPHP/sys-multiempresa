@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin\Frota;
 
 use App\Helpers\CompanyContext;
+use App\Helpers\ObraContext;
 use App\Http\Controllers\Controller;
 use App\Services\Frota\Pneus\IndicadoresPneus;
+use App\Support\OperationalContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -22,7 +24,7 @@ class PneuIndicadorController extends Controller
     public function index(Request $request, IndicadoresPneus $indicadores): Response
     {
         $filtros = $this->filtros($request);
-        $dados = $indicadores->calcular(CompanyContext::id(), $filtros);
+        $dados = $indicadores->calcular(CompanyContext::id(), $filtros, OperationalContext::branch());
         $linhas = $this->ordenar($dados['linhas'], $filtros);
         $pagina = LengthAwarePaginator::resolveCurrentPage();
 
@@ -34,19 +36,20 @@ class PneuIndicadorController extends Controller
             'filtros' => $filtros,
             'grupos'  => IndicadoresPneus::GRUPOS,
             'motivos' => IndicadoresPneus::MOTIVOS,
-            'opcoes'  => $indicadores->opcoes(CompanyContext::id()),
+            'opcoes'  => $indicadores->opcoes(CompanyContext::id(), OperationalContext::branch()),
         ]);
     }
 
     public function exportar(Request $request, IndicadoresPneus $indicadores): StreamedResponse
     {
         $filtros = $this->filtros($request);
-        $dados = $indicadores->calcular(CompanyContext::id(), $filtros);
+        $dados = $indicadores->calcular(CompanyContext::id(), $filtros, OperationalContext::branch());
         $linhas = $this->ordenar($dados['linhas'], $filtros);
         $porVida = $filtros['agrupar'] === 'vida';
+        [$empresa, $filial] = [CompanyContext::current()->name, ObraContext::current()?->nome_fantasia];
         $n = fn ($v, int $casas) => $v === null ? '' : number_format($v, $casas, ',', '');
 
-        return response()->streamDownload(function () use ($linhas, $dados, $filtros, $porVida, $n) {
+        return response()->streamDownload(function () use ($linhas, $dados, $filtros, $porVida, $n, $empresa, $filial) {
             $saida = fopen('php://output', 'w');
             fwrite($saida, "\xEF\xBB\xBF"); // o Excel só reconhece os acentos com o BOM
             $linha = fn (array $celulas) => fputcsv($saida, array_map(self::semFormula(...), $celulas), ';', '"', '');
@@ -58,7 +61,10 @@ class PneuIndicadorController extends Controller
                 $linha(['Total', $t['pneus'], $n($t['custo'], 2), $t['rodado'], $t['unidade'], $n($t['cpk'], 4)]);
             }
             $linha([]);
-            $linha(['Empresa', CompanyContext::current()->name]);
+            $linha(['Empresa', $empresa]);
+            if ($filial) {
+                $linha(['Filial', $filial]);
+            }
             foreach (['marca' => 'Marca', 'medida' => 'Medida', 'situacao' => 'Situação'] as $campo => $nome) {
                 $linha([$nome, ['sucata' => 'Sucateados', 'ativos' => 'Em uso ou estoque'][$filtros[$campo] ?? ''] ?? $filtros[$campo] ?? 'Todas']);
             }

@@ -11,11 +11,12 @@ use App\Models\Frota\Veiculo;
 use App\Services\Frota\CalculadorCpkPneu;
 use App\Services\Frota\Pneus\AvaliadorPneus;
 use App\Services\Frota\Pneus\RegrasPneus;
+use App\Support\OperationalContext;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Painel operacional de pneus da empresa selecionada. Cada total usa o mesmo
+ * Painel operacional de pneus da empresa ou da filial selecionada. Cada total usa o mesmo
  * filtro da lista que ele abre, para os dois números sempre baterem.
  */
 class PneuPainelController extends Controller
@@ -47,22 +48,23 @@ class PneuPainelController extends Controller
 
     private function veiculosComAlerta($pendentes): array
     {
-        $linhas = $pendentes->whereNotNull('veiculo_id')->whereIn('severidade', ['critico', 'atencao'])->groupBy('veiculo_id')
+        $linhas = $pendentes->whereIn('veiculo_id', Veiculo::query()->select('id'))->whereIn('severidade', ['critico', 'atencao'])->groupBy('veiculo_id')
             ->selectRaw("veiculo_id, SUM(CASE WHEN severidade = 'critico' THEN 1 ELSE 0 END) as criticos, count(*) as total")
             ->orderByDesc('criticos')->orderByDesc('total')->orderBy('veiculo_id')->limit(self::LINHAS)->toBase()->get();
         $prefixos = Veiculo::whereKey($linhas->pluck('veiculo_id'))->pluck('prefixo', 'id');
 
-        return $linhas->filter(fn ($l) => isset($prefixos[$l->veiculo_id]))->map(fn ($l) => [
+        return $linhas->map(fn ($l) => [
             'id' => $l->veiculo_id, 'prefixo' => $prefixos[$l->veiculo_id], 'critico' => (int) $l->criticos, 'atencao' => (int) $l->total - (int) $l->criticos,
         ])->values()->all();
     }
 
-    /** Estoque pronto para montar, por medida, contra o mínimo da regra. */
+    /** Estoque pronto para montar, por medida, contra o mínimo da regra. O mínimo é da empresa: não se compara com o saldo de uma filial. */
     private function estoque(int $empresa): array
     {
-        $saldos = AvaliadorPneus::saldos($empresa);
+        $filial = OperationalContext::branch();
+        $saldos = AvaliadorPneus::saldos($empresa, $filial);
         $linhas = array_map(fn ($s) => $s + ['minimo' => null], $saldos);
-        foreach (RegrasPneus::daEmpresa($empresa)->medidas as $chave => $regra) {
+        foreach ($filial ? [] : RegrasPneus::daEmpresa($empresa)->medidas as $chave => $regra) {
             if ($regra->estoque_minimo > 0) {
                 $linhas[$chave] = ['medida' => $regra->medida, 'saldo' => $saldos[$chave]['saldo'] ?? 0, 'minimo' => $regra->estoque_minimo];
             }

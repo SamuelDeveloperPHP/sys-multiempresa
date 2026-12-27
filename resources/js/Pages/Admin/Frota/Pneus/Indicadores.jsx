@@ -117,7 +117,7 @@ function Escolha({ rotulo, vazio, valor, opcoes, aoMudar }) {
 function Nome({ linha, agrupar }) {
   const rota = {
     pneu: () => route('admin.frota.pneus.show', linha.grupo),
-    veiculo: () => (linha.nome === 'Veículo removido' ? null : route('admin.frota.veiculos.show', linha.grupo)),
+    veiculo: () => (!linha.grupo || linha.nome === 'Veículo removido' ? null : route('admin.frota.veiculos.show', linha.grupo)),
     medida: () => (linha.grupo ? route('admin.frota.pneus.index', { medida: linha.nome }) : null),
   }[agrupar]?.();
   return rota ? <Link href={rota} className={elo}>{linha.nome}</Link> : linha.nome;

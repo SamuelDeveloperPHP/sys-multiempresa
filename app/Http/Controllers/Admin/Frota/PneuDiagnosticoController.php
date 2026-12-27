@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin\Frota;
 use App\Helpers\CompanyContext;
 use App\Http\Controllers\Controller;
 use App\Services\Frota\Pneus\DiagnosticoPneus;
+use App\Support\OperationalContext;
 use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +20,7 @@ class PneuDiagnosticoController extends Controller
 
     public function index(Request $request, DiagnosticoPneus $diagnostico): Response
     {
-        $achados = $diagnostico->listar(CompanyContext::id())->groupBy('tipo');
+        $achados = $diagnostico->listar(CompanyContext::id(), filial: OperationalContext::branch())->groupBy('tipo');
 
         return Inertia::render('Admin/Frota/Pneus/Diagnostico', [
             'problemas' => collect(DiagnosticoPneus::TIPOS)->only($achados->keys())->map(fn ($t, $tipo) => [
@@ -38,7 +39,7 @@ class PneuDiagnosticoController extends Controller
             'motivo' => 'required|string|min:5|max:255',
         ]);
         try {
-            $feito = $diagnostico->corrigir(CompanyContext::id(), $pneu, $dados['tipo'], $dados['motivo'], $request->user()->email, PneuController::chave($request));
+            $feito = $diagnostico->corrigir(CompanyContext::id(), $pneu, $dados['tipo'], $dados['motivo'], $request->user()->email, PneuController::chave($request), OperationalContext::branch());
         } catch (DomainException $exception) {
             return back()->with('error', $exception->getMessage());
         }

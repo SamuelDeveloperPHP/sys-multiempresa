@@ -2,10 +2,13 @@
 
 namespace App\Models\Frota;
 
+use App\Models\Scopes\FilialDoPneuScope;
 use App\Models\Traits\Tenantable;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Attributes\ScopedBy;
 use Illuminate\Database\Eloquent\Model;
 
+#[ScopedBy(FilialDoPneuScope::class)]
 class PneuAlerta extends Model
 {
     use Tenantable;

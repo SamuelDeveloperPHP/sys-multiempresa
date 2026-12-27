@@ -14,6 +14,8 @@ Não dependem do período: consideram toda a vida registrada do pneu.
 
 Km e horas nunca se somam: cada unidade tem suas linhas e seu total.
 
+Com uma filial ativa, só entram os pneus que são dela hoje, com o custo e a rodagem da vida toda, inclusive o que rodaram em outras filiais. Por veículo, os de fora ficam somados em "Veículos fora desta filial".
+
 ### Como o custo é dividido
 - **Marca, medida e pneu:** custo inteiro do pneu.
 - **Veículo:** o custo do pneu é repartido na proporção do que ele rodou em cada veículo.
