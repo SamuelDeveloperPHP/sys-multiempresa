@@ -60,13 +60,13 @@ class ModulesFrotaSeeder extends Seeder
     {
         DB::table('modules')->updateOrInsert(
             ['slug' => $m['slug']],
-            [
+            fn (bool $exists) => [
                 'name' => $m['name'],
                 'icon' => $m['icon'],
                 'url' => $m['url'],
                 'parent_id' => $parentId,
                 'updated_at' => now(),
-                'created_at' => DB::raw('COALESCE(created_at, NOW())'),
+                'created_at' => $exists ? DB::raw('COALESCE(created_at, CURRENT_TIMESTAMP)') : now(),
             ]
         );
     }
