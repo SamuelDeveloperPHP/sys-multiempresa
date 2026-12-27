@@ -22,6 +22,7 @@ import repo, { TIPOS } from '@/offline/repositories/defeitos3dRepo';
 import useOnlineStatus from '@/offline/hooks/useOnlineStatus';
 import useSyncStatus from '@/offline/hooks/useSyncStatus';
 import { obterPosicao } from '@/offline/geolocalizacao';
+import { GRAVIDADES } from '@/utils/defeitos3d';
 import { Aviso, Campo, FaixaVeiculo, Opcoes, SeloEnvio, botao, patio } from '@/Components/Mobile/Patio';
 
 const STATUS = {
@@ -49,6 +50,7 @@ export default function DefeitoCreate({ veiculoId }) {
     const [emDestaque, setEmDestaque] = useState(null); // defeito mostrado no modelo
     const [tipo, setTipo] = useState('');
     const [descricao, setDescricao] = useState('');
+    const [gravidade, setGravidade] = useState('');
     const [gps, setGps] = useState({ estado: 'buscando' });
     const gpsPromessa = useRef(null);
     const [salvando, setSalvando] = useState(false);
@@ -130,7 +132,7 @@ export default function DefeitoCreate({ veiculoId }) {
         e.preventDefault();
         setErro(null);
         setTentou(true);
-        if (!tipo || !descricao.trim()) { setErro('Falta escolher o tipo ou descrever o defeito.'); return; }
+        if (!tipo || !gravidade || !descricao.trim()) { setErro('Falta preencher o que está marcado em vermelho.'); return; }
         setSalvando(true);
         try {
             // Espera o GPS por no máximo 3 s; depois vai sem posição, com o motivo.
@@ -142,6 +144,7 @@ export default function DefeitoCreate({ veiculoId }) {
                 veiculo_id: id,
                 modelo_3d_id: selecao ? modelo?.id : null,
                 tipo,
+                gravidade,
                 descricao: descricao.trim(),
                 parte_nome: selecao?.parte_nome ?? null,
                 peca: pecaSelecionada,
@@ -158,6 +161,7 @@ export default function DefeitoCreate({ veiculoId }) {
             setEmDestaque(registro); // o modelo passa a mostrar o defeito salvo
             setTipo('');
             setDescricao('');
+            setGravidade('');
             setTentou(false);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } catch (err) {
@@ -265,10 +269,24 @@ export default function DefeitoCreate({ veiculoId }) {
                         {faltaTipo && <p className={patio.erroDoCampo}>Escolha o tipo do defeito.</p>}
                     </div>
 
+                    <fieldset>
+                        <legend className={patio.rotulo}>Dá para rodar?<span className="text-red-700 ml-0.5" aria-hidden="true">*</span></legend>
+                        <div className="grid grid-cols-1 gap-2" role="radiogroup" aria-label="Dá para rodar?">
+                            {Object.entries(GRAVIDADES).map(([k, g]) => (
+                                <button key={k} type="button" role="radio" aria-checked={gravidade === k} onClick={() => setGravidade(k)}
+                                    className={`min-h-12 px-3 py-2 rounded-md border-2 border-patio-ink text-left text-[15px] font-bold leading-tight ${
+                                        gravidade === k ? 'bg-patio-ink text-patio-amarelo' : 'bg-white text-patio-ink active:bg-patio-painel'}`}>
+                                    {g.ajuda}
+                                </button>
+                            ))}
+                        </div>
+                        {tentou && !gravidade && <p className={patio.erroDoCampo}>Diga se dá para rodar.</p>}
+                    </fieldset>
+
                     <Campo rotulo="O que aconteceu" htmlFor="descricao-defeito" obrigatorio erro={faltaDescricao ? 'Descreva o defeito.' : null}>
                         <textarea id="descricao-defeito" rows={4} maxLength={5000} value={descricao}
                             onChange={(e) => setDescricao(e.target.value)}
-                            placeholder="O que você viu, onde, se dá para rodar…"
+                            placeholder="O que você viu e onde"
                             aria-invalid={faltaDescricao ? 'true' : undefined}
                             className={faltaDescricao ? patio.textoLongoComErro : patio.textoLongo} />
                     </Campo>
@@ -320,7 +338,9 @@ export default function DefeitoCreate({ veiculoId }) {
                                                     <Situacao d={d} />
                                                 </div>
                                                 <p className="text-[14px] text-[#45453F] line-clamp-2 mt-0.5">{d.descricao}</p>
+                                                {d.solucao && <p className="mt-1 text-[14px] font-semibold">{d.status === 'resolvido' ? 'Feito: ' : 'Motivo: '}{d.solucao}</p>}
                                                 <p className="text-[13px] text-patio-cinza mt-1">
+                                                    {GRAVIDADES[d.gravidade] ? `${GRAVIDADES[d.gravidade].ajuda} · ` : ''}
                                                     {dataHora(d.registrado_em)}{d.meu ? ' · por você' : ''}
                                                     {d.tem_manutencao ? ' · OS aberta' : ''}
                                                 </p>

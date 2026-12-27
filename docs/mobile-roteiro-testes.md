@@ -97,7 +97,7 @@ módulo no painel. O GPS só funciona com o sistema em **HTTPS**.
    (o botão **Sincronizar** também baixa os modelos de todos os veículos).
 2. **Modo avião**. Abra o veículo → **Apontar defeito**:
    ✅ o modelo 3D abre do celular; toque numa peça → ela fica verde e o nome aparece.
-3. Escolha o tipo, descreva e **Salvar defeito** → ✅ "Defeito salvo no celular";
+3. Escolha o tipo, responda **Dá para rodar?**, descreva e **Salvar defeito** → ✅ "Defeito salvo no celular";
    na lista do veículo ele aparece como **Pendente de envio**; a localização
    aparece com a precisão (ou o motivo, se o GPS falhou).
 4. Desligue o modo avião → **Sincronizar** (ou **Enviar agora**):
@@ -107,6 +107,8 @@ módulo no painel. O GPS só funciona com o sistema em **HTTPS**.
 6. No painel, entre com um gestor de **outra empresa** (ou outra filial) →
    ✅ o defeito não aparece nem no sino.
 7. Abra o defeito no painel → ✅ o sino zera (o defeito fica lido).
+8. No painel, resolva o defeito contando o que foi feito e sincronize o celular → ✅ na tela do
+   veículo o defeito aparece **Resolvido** com o texto.
 
 ---
 
