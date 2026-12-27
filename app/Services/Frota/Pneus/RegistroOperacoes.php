@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  */
 class RegistroOperacoes
 {
-    private const CAMPOS = ['numero_fogo', 'dot', 'marca', 'modelo', 'medida', 'desenho', 'tipo', 'vida_atual', 'valor_compra', 'data_compra', 'nota_fiscal',
+    private const CAMPOS = ['obra_id', 'numero_fogo', 'dot', 'marca', 'modelo', 'medida', 'desenho', 'tipo', 'vida_atual', 'valor_compra', 'data_compra', 'nota_fiscal',
         'fornecedor_id', 'situacao', 'sulco_novo_mm', 'deleted_at'];
 
     /** @var array<int, array> como cada pneu estava depois de bloqueado e antes de mudar */
@@ -41,6 +41,11 @@ class RegistroOperacoes
                     'user_id' => Auth::id(), 'ator' => $ator, 'motivo' => $motivo, 'dados' => $dados]);
                 $operacao->saveQuietly();
                 $retorno = $acao();
+                if ($tipo === 'mudanca_filial' && ! $this->antes) {
+                    $operacao->delete(); // veículo sem pneus: nada a registrar
+
+                    return $retorno;
+                }
                 foreach ($this->antes as $pneuId => $antes) {
                     $depois = $this->foto($pneuId);
                     $campos = array_filter(array_keys($depois), fn ($c) => ($antes[$c] ?? null) !== $depois[$c]);
@@ -67,7 +72,9 @@ class RegistroOperacoes
             }
             throw $e;
         }
-        $this->avaliador->depoisDe($empresa, array_keys($this->antes));
+        if ($this->antes) {
+            $this->avaliador->depoisDe($empresa, array_keys($this->antes));
+        }
 
         return $retorno;
     }

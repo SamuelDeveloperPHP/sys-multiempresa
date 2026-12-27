@@ -18,6 +18,7 @@ class PneuOperacao extends Model
         'cadastro' => 'Cadastro', 'edicao' => 'Edição', 'exclusao' => 'Exclusão', 'montagem' => 'Montagem', 'desmontagem' => 'Desmontagem',
         'rodizio' => 'Rodízio', 'troca' => 'Troca', 'inspecao' => 'Inspeção', 'recapagem' => 'Recapagem', 'conserto' => 'Conserto',
         'sucateamento' => 'Sucateamento', 'correcao_medicao' => 'Correção de medição', 'reconciliacao' => 'Correção de dados',
+        'mudanca_filial' => 'Mudança de filial do veículo',
     ];
 
     protected $table = 'pneu_operacoes';

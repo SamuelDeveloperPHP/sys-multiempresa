@@ -16,7 +16,10 @@ Com uma filial selecionada no topo da tela, o catálogo, o painel, os alertas, o
 |---|---|
 | Qual é a filial do pneu | A do cadastro dele hoje. Montar o pneu em um veículo passa o pneu para a filial do veículo |
 | Pneu que mudou de filial | O histórico, os alertas e os custos vão com ele. A filial antiga deixa de ver, inclusive o que foi registrado antes |
-| Veículo que mudou de filial com pneus montados | Os pneus **continuam** na filial antiga até serem montados de novo |
+| Veículo que mudou de filial com pneus montados | Os pneus montados **vão junto**, na mesma gravação, e a mudança fica no Registro. Pneu em estoque, conserto ou recapadora não muda |
+| Veículo que ficou sem filial | Os pneus montados também ficam sem filial. Quando o veículo ganhar uma filial, eles vão junto |
+| Locação ou movimentação do veículo | Não muda a filial do veículo nem a dos pneus. Só muda quem altera a filial no cadastro do veículo |
+| Pneu que ficou na filial antiga antes desta regra | Aparece no Diagnóstico como "Pneu em filial diferente do veículo" |
 | Pneu sem filial | Só aparece na visão da empresa |
 | Troca com pneus que hoje são de filiais diferentes | Cada filial vê a operação só com o pneu dela; a visão da empresa mostra os dois |
 | Veículo de outra filial no histórico do pneu | Aparece como "Veículo fora desta filial". Nos indicadores por veículo, todos eles ficam em uma linha só |
@@ -39,7 +42,7 @@ O sistema não aceita dois pneus com o mesmo número de fogo na mesma empresa, n
 Alguém mexeu no mesmo pneu ou veículo antes. Nada foi salvo na segunda tentativa.
 1. Atualize a tela do veículo e veja o pneu que está na posição.
 2. Se o pneu da tela não é o que está no veículo, use **Trocar**, que registra a saída e a entrada juntas.
-3. Se a posição parece vazia, abra o Diagnóstico: o caso é "Posição ocupada por pneu não montado".
+3. Se a posição parece vazia, abra o Diagnóstico **na visão geral da empresa**: o caso é "Posição ocupada por pneu não montado" ou "Pneu em filial diferente do veículo".
 
 ### "Este pneu mudou depois que você abriu a tela"
 Outra pessoa alterou o cadastro enquanto a edição estava aberta. Volte ao catálogo, abra a edição de novo e refaça a mudança.
@@ -79,6 +82,7 @@ O novo layout não tem uma posição que está ocupada. Faça o rodízio para um
 | Posição ocupada por pneu não montado | **Corrigir**: segue o último evento do histórico |
 | Preso em veículo removido | **Corrigir**: registra a desmontagem |
 | Removido com posição ocupada | **Corrigir**: restaura o pneu; depois desmonte, se for o caso |
+| Pneu em filial diferente do veículo | **Corrigir**, na visão da empresa: o pneu passa para a filial do veículo. Se o errado é o veículo, corrija a filial no cadastro dele. Sem o botão na visão da empresa, a filial do veículo foi removida: escolha outra no cadastro dele |
 | Vida menor que a recapagem registrada | **Corrigir**: usa a vida da última recapagem |
 | Posição fora do layout | Conferir: rodízio ou desmontagem |
 | Pneu e veículo de empresas diferentes | Conferir com o administrador e chamar o desenvolvimento |

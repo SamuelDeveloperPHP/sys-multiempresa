@@ -249,6 +249,30 @@ class PneuOperationService
         }, ['pneu_id' => $novoPneuId, 'posicao' => $posicao, 'data' => $data, 'medicao' => $medicao, 'destino' => $destino], $email, $chave, $veiculo->id, $observacao);
     }
 
+    /**
+     * Grava o veículo e, se a filial dele mudar, leva junto os pneus montados: pneu montado tem a filial do veículo,
+     * inclusive nenhuma. Todo código que altera veiculos.obra_id precisa passar por aqui.
+     */
+    public function atualizarVeiculo(Veiculo $veiculo, array $data, ?string $email): void
+    {
+        $filial = array_key_exists('obra_id', $data) ? $data['obra_id'] : $veiculo->obra_id;
+        if ((int) $filial === (int) $veiculo->obra_id) {
+            $veiculo->update($data);
+
+            return;
+        }
+        $this->registro->executar('mudanca_filial', $veiculo->company_id, function () use ($veiculo, $data, $filial, $email) {
+            $atual = $this->bloquearVeiculo($veiculo->id);
+            $ids = PneuMontagemAtiva::query()->where('veiculo_id', $atual->id)->lockForUpdate()->pluck('pneu_id');
+            $pneus = Pneu::withTrashed()->where('company_id', $atual->company_id)->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+            $pneus->each(fn (Pneu $pneu) => $this->registro->observar($pneu->id));
+
+            $atual->update($data);
+            $pneus->each(fn (Pneu $pneu) => $pneu->update(['obra_id' => $filial, 'user_edit' => $email]));
+        }, [], $email, null, $veiculo->id);
+        $veiculo->refresh();
+    }
+
     public function recapar(Pneu $pneu, array $data, ?string $email, ?string $chave = null): int
     {
         return $this->registro->executar('recapagem', $pneu->company_id, function () use ($pneu, $data, $email) {

@@ -7,6 +7,7 @@ use App\Models\Company;
 use App\Models\Frota\Pneu;
 use App\Models\Frota\Veiculo;
 use App\Models\Module;
+use App\Models\Obra;
 use App\Models\User;
 use App\Services\Frota\PneuOperationService;
 use App\Services\Frota\Pneus\DiagnosticoPneus;
@@ -122,6 +123,29 @@ class PneuConcorrenciaMySqlTest extends TestCase
             $pedido = [$this->um, 'pneus.inspecionar', $p, ['sulco_mm' => 9, 'chave' => (string) Str::uuid()]];
             $this->disputar($pedido, $pedido);
             $this->assertSame(1, $p->inspecoes()->count());
+        }
+        $this->semContradicoes();
+    }
+
+    /** Quem chegar primeiro, o pneu termina na filial do veículo. */
+    public function test_veiculo_que_muda_de_filial_durante_uma_operacao_leva_o_pneu(): void
+    {
+        [$a, $b] = array_map(fn ($nome) => Obra::create(['company_id' => $this->empresa->id, 'nome_fantasia' => $nome]), ['Filial A', 'Filial B']);
+        $mudar = fn (Veiculo $v) => [$this->um, 'veiculos.update', $v, ['_method' => 'PUT', 'prefixo' => $v->prefixo, 'tipo_km' => true, 'obra_id' => $b->id]];
+        for ($r = 0; $r < self::RODADAS; $r++) {
+            // Com uma montagem no mesmo veículo.
+            [$v, $montado, $p] = [$this->veiculo(), $this->pneu(), $this->pneu()];
+            $v->update(['obra_id' => $a->id]);
+            $this->montar($v, $montado, '1E');
+            $this->disputar($mudar($v), [$this->dois, 'veiculos.pneus.montar', $v, ['pneu_id' => $p->id, 'posicao' => '1D']]);
+            $this->assertSame([$b->id, $b->id, $b->id, 2], [$v->fresh()->obra_id, $montado->fresh()->obra_id, $p->fresh()->obra_id, $this->vagas(['veiculo_id' => $v->id])]);
+
+            // Com uma inspeção, que bloqueia o pneu antes do veículo.
+            [$v, $p] = [$this->veiculo(), $this->pneu()];
+            $v->update(['obra_id' => $a->id]);
+            $this->montar($v, $p, '1E');
+            $this->disputar($mudar($v), [$this->dois, 'pneus.inspecionar', $p, ['sulco_mm' => 9]]);
+            $this->assertSame([$b->id, $b->id, 1], [$v->fresh()->obra_id, $p->fresh()->obra_id, $p->inspecoes()->count()]);
         }
         $this->semContradicoes();
     }
