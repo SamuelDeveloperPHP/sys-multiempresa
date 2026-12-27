@@ -56,6 +56,13 @@ export default function AvisosSino({ defeitos3d = null }) {
             {aberto && (
                 <div className="absolute right-0 mt-2 w-80 bg-white border border-gray-200 rounded-lg shadow-lg z-50">
                     <div className="px-3 py-2 border-b border-gray-100 text-[12px] font-semibold text-gray-700">Avisos</div>
+                    {avisos?.meus_vencidos > 0 && (
+                        <Link href={route('admin.frota.defeitos-3d.index', { responsavel: 'eu', vencidos: 1 })} onClick={() => setAberto(false)}
+                            className="flex gap-2.5 border-b border-gray-100 px-3 py-2.5 text-[12px] font-semibold text-red-700 hover:bg-gray-50">
+                            <i className="fa-solid fa-clock mt-0.5" aria-hidden="true" />
+                            {avisos.meus_vencidos === 1 ? '1 defeito sob sua responsabilidade está fora do prazo' : `${avisos.meus_vencidos} defeitos sob sua responsabilidade estão fora do prazo`}
+                        </Link>
+                    )}
                     {!avisos && (
                         <p className="px-3 py-4 text-[12px] text-gray-500">Nenhum aviso para você.</p>
                     )}

@@ -36,7 +36,7 @@ final class AvisosDefeitos3D
     /**
      * Resumo para o sino: total e os mais recentes.
      *
-     * @return array{nao_lidos: int, ultimos: array<int, array>}|null
+     * @return array{nao_lidos: int, meus_vencidos: int, ultimos: array<int, array>}|null
      */
     public static function resumo(?User $usuario, int $limite = 5): ?array
     {
@@ -57,6 +57,8 @@ final class AvisosDefeitos3D
 
         return [
             'nao_lidos' => self::novos($usuario)->count(),
+            'meus_vencidos' => Defeito::query()->where('responsavel_id', $usuario->id)->whereIn('status', [Defeito::STATUS_ABERTO, Defeito::STATUS_EM_ANDAMENTO])
+                ->where('prazo_em', '<', now())->count(),
             'ultimos'   => $ultimos->map(fn (Defeito $d) => [
                 'id'            => $d->id,
                 'tipo'          => $d->tipo,

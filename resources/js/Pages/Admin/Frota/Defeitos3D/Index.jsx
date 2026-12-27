@@ -11,7 +11,7 @@ import { GRAVIDADES, STATUS, dataHora, prazo } from '@/utils/defeitos3d';
 import { safeLabel } from '@/utils/sanitize';
 
 
-export default function Defeitos3DIndex({ defeitos, pedido = null, filtros = {}, contagem = {}, naoLidos = 0, vencidos = 0, veiculos = [], modelos = [], tipos = [], responsaveis = [], prazos, pode = {} }) {
+export default function Defeitos3DIndex({ defeitos, pedido = null, filtros = {}, contagem = {}, naoLidos = 0, vencidos = 0, veiculos = [], modelos = [], tipos = [], responsaveis = [], prazos, avisos = null, pode = {} }) {
   const [editandoPrazos, setEditandoPrazos] = useState(false);
   const [modo, setModo] = useState('ver'); // ver | novo
   // ?abrir=ID (link do sino de avisos) abre esse defeito; senão, o primeiro da lista.
@@ -85,7 +85,7 @@ export default function Defeitos3DIndex({ defeitos, pedido = null, filtros = {},
             <Link href={route('admin.frota.modelos-3d.index')} className="border border-gray-300 bg-white px-3 py-1.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">
               <i className="fa-solid fa-cubes mr-1" /> Modelos 3D
             </Link>
-            {pode.tratar && <button type="button" onClick={() => setEditandoPrazos(true)} className="border border-gray-300 bg-white px-3 py-1.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">Prazos</button>}
+            {pode.tratar && <button type="button" onClick={() => setEditandoPrazos(true)} className="border border-gray-300 bg-white px-3 py-1.5 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50">Prazos e avisos</button>}
             {pode.registrar && <button type="button" onClick={() => setModo('novo')} className="bg-rise-600 text-white px-3 py-1.5 rounded-lg text-sm font-medium hover:bg-rise-700">
               + Registrar defeito
             </button>}
@@ -194,7 +194,7 @@ export default function Defeitos3DIndex({ defeitos, pedido = null, filtros = {},
             )}
           </section>
         </div>
-        {editandoPrazos && <PrazosDefeitos prazos={prazos} onClose={() => setEditandoPrazos(false)} />}
+        {editandoPrazos && <PrazosDefeitos prazos={prazos} avisos={avisos} onClose={() => setEditandoPrazos(false)} />}
       </div>
     </AuthenticatedLayout>
   );

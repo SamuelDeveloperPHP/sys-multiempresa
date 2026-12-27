@@ -168,6 +168,7 @@ export class Visualizador3D {
     this.raiz.scale.setScalar(escala);
     this.raiz.position.copy(centro).multiplyScalar(-escala);
     this.raiz.add(this.modelo);
+    this.raiz.updateMatrixWorld(true); // sem isso, o primeiro ponto ou peça em foco sairia do lugar
     this.tamanhoModelo = Math.max(tam.x, tam.y, tam.z);
     this.raioCena = tam.clone().multiplyScalar(escala).length() / 2;
     this.enquadrar();
@@ -279,7 +280,6 @@ export class Visualizador3D {
 
   /** Marca vários defeitos de uma vez. `itens`: { id, cor, parte_nome, ponto_modelo, ponto_local }. */
   mostrarVarios(itens, escolhidoId = null) {
-    this.raiz.updateMatrixWorld(true); // logo após carregar, o modelo ainda não foi posicionado na cena
     this.limparMarcadores();
     const escolhido = itens.find((d) => d.id === escolhidoId) ?? null;
     this.destacarParte(escolhido?.parte_nome ?? null);
