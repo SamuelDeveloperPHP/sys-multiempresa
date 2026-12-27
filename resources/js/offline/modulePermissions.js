@@ -8,6 +8,7 @@ const tables = {
     romaneio_recebimentos: 'frota.romaneios-recebimentos',
     romaneio_acoes: 'frota.romaneios-recebimentos',
     defeitos_3d: 'frota.defeitos-3d',
+    defeitos_3d_fotos: 'frota.defeitos-3d',
 };
 
 export function allows(grants, slug, ability) {

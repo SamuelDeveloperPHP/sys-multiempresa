@@ -9,6 +9,7 @@ import AuthenticatedLayout from '@/Layouts/FleetRecordsLayout';
 
 // Visualizador 3D (canvas) e plano 2D (SVG do OBJ) carregados sob demanda.
 const Chassis3DViewer = lazy(() => import('@/Components/Frota/Chassis3DViewer'));
+const DefeitosDoVeiculo = lazy(() => import('@/Components/Frota/Defeitos/DefeitosDoVeiculo'));
 const Chassis2DPlan = lazy(() => import('@/Components/Frota/Chassis2DPlan'));
 
 /* ============ helpers de formatação ============ */
@@ -210,6 +211,7 @@ export default function VeiculoShow({
             {tab === 'depreciacao' && <TabDepreciacao veiculo={veiculo} />}
             {tab === 'tacografo' && <TabTacografo veiculo={veiculo} />}
             {tab === 'pneus' && <TabPneus veiculo={veiculo} />}
+            {tab === 'defeitos' && <Suspense fallback={<p>Carregando os defeitos…</p>}><DefeitosDoVeiculo key={veiculo.id} veiculo={veiculo} /></Suspense>}
             {tab === 'abastecimentos' && <TabAbastecimentos veiculo={veiculo} obras={obras} funcionarios={funcionarios} combustiveis={combustiveis} />}
             {tab === 'medicoes' && <TabMedicoes veiculo={veiculo} obras={obras} funcionarios={funcionarios} />}
           </div>

@@ -138,7 +138,11 @@ async function processPendingQueue(scope) {
         const METODO = { create: 'POST', update: 'PUT', delete: 'DELETE' };
         let houveTransitorio = false;
 
+        // A foto espera o defeito dela: só vai depois que ele entrou no servidor.
+        const semServidor = new Set(todos.filter((i) => i && i.op === 'create' && i.status !== 'completed').map((i) => i.local_id));
+
         for (const item of pendentes) {
+            if (item.depende_de && semServidor.has(item.depende_de)) continue;
             if (await self.mobileSessionScope() !== scope) return;
             const metodo = METODO[item.op];
             if (!metodo || !item.endpoint) continue;
@@ -176,6 +180,7 @@ async function processPendingQueue(scope) {
                     const j = await resp.json();
                     serverData = j?.data ?? j?.record ?? j ?? null;
                 } catch (_) { /* corpo vazio (ex.: DELETE) */ }
+                semServidor.delete(item.local_id);
                 await putQueuedItem(db, {
                     ...item,
                     status: 'completed',

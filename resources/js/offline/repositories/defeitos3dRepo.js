@@ -15,10 +15,14 @@ import { allows, permissionKey, requireLocalAction } from '../modulePermissions'
 import { registerBackgroundSync } from '../syncQueue';
 import { importarChave } from '../../Components/Frota/arquivo3d.js';
 import { novoUuid } from '../../utils/uuid.js';
+import { juntarFotos } from '../../utils/defeitos3d.js';
 
 const SLUG = 'frota.defeitos-3d';
 
 export const TIPOS = ['Amassado', 'Trinca', 'Quebrado', 'Vazamento', 'Desgaste', 'Ruído', 'Elétrico', 'Folga', 'Outro'];
+
+/** Fotos por defeito no app; no painel dá para incluir mais. */
+export const MAX_FOTOS = 3;
 
 export async function pode(ability) {
     return allows(await getMeta(permissionKey), SLUG, ability);
@@ -93,10 +97,12 @@ export async function baixarModelosDosVeiculos() {
 // -----------------------------------------------------------------------------
 const quando = (r) => Date.parse(r.registrado_em || r.created_at || 0) || 0;
 
-/** Lê do aparelho: os do servidor e os registrados aqui ainda não enviados. */
+/** Lê do aparelho: os do servidor e os registrados aqui ainda não enviados, com as fotos dos dois lados. */
 export async function listarDoVeiculo(veiculoId) {
     const rows = await db.defeitos_3d.where('veiculo_id').equals(Number(veiculoId)).toArray();
-    return rows.sort((a, b) => quando(b) - quando(a));
+    const uuids = rows.map((r) => r.client_uuid).filter(Boolean);
+    const doAparelho = uuids.length ? await db.defeitos_3d_fotos.where('defeito_uuid').anyOf(uuids).toArray() : [];
+    return rows.map((r) => ({ ...r, fotos: juntarFotos(r, doAparelho) })).sort((a, b) => quando(b) - quando(a));
 }
 
 /** Atualiza a cópia do aparelho com os defeitos do veículo no servidor. */
@@ -119,13 +125,16 @@ export async function syncDoVeiculo(veiculoId) {
             await db.defeitos_3d.bulkDelete(fantasmas);
         }
     });
+    // As fotos já enviadas vêm na lista do servidor; a cópia do aparelho não é mais necessária.
+    const enviadas = rows.flatMap((r) => (r.fotos || []).map((f) => f.id));
+    if (enviadas.length) await db.defeitos_3d_fotos.bulkDelete(enviadas);
     return rows.length;
 }
 
 /**
  * Registra o defeito no aparelho e põe na fila de envio.
  * dados: veiculo_id, modelo_3d_id, tipo, descricao, gravidade, parte_nome, peca, componente,
- *        ponto_modelo, ponto_local, latitude, longitude, precisao_m, geo_erro
+ *        ponto_modelo, ponto_local, latitude, longitude, precisao_m, geo_erro, fotos (data URLs)
  */
 export async function registrar(dados) {
     await requireLocalAction('defeitos_3d', 'create');
@@ -160,19 +169,30 @@ export async function registrar(dados) {
         created_at: agora,
     };
 
-    await db.transaction('rw', db.defeitos_3d, db.sync_queue, async () => {
+    await db.transaction('rw', db.defeitos_3d, db.defeitos_3d_fotos, db.sync_queue, async () => {
         await db.defeitos_3d.add(registro);
         await db.sync_queue.add({
             table: 'defeitos_3d', op: 'create', payload, endpoint: '/defeitos-3d',
             local_id: id, server_id: null, attempts: 0, last_error: null,
             status: 'pending', created_at: agora, updated_at: agora,
         });
+        // Cada foto é um envio à parte, depois do defeito: rede ruim não segura o aviso à oficina.
+        for (const [i, dataUrl] of (dados.fotos || []).slice(0, MAX_FOTOS).entries()) {
+            const fotoId = novoUuid();
+            const hora = new Date(Date.parse(agora) + i + 1).toISOString();
+            await db.defeitos_3d_fotos.add({ id: fotoId, _local_id: fotoId, client_uuid: fotoId, defeito_uuid: id, dataUrl, momento: 'defeito', _sync_status: 'pending_create', created_at: hora });
+            await db.sync_queue.add({
+                table: 'defeitos_3d_fotos', op: 'create', payload: { client_uuid: fotoId, defeito_uuid: id, foto: dataUrl }, endpoint: '/defeitos-3d/fotos',
+                local_id: fotoId, server_id: null, depende_de: id, attempts: 0, last_error: null,
+                status: 'pending', created_at: hora, updated_at: hora,
+            });
+        }
     });
     registerBackgroundSync();
     return registro;
 }
 
 export default {
-    TIPOS, pode, novoUuid, modeloLocal, baixarModelo, baixarModelosDosVeiculos,
+    TIPOS, MAX_FOTOS, pode, novoUuid, modeloLocal, baixarModelo, baixarModelosDosVeiculos,
     listarDoVeiculo, syncDoVeiculo, registrar,
 };

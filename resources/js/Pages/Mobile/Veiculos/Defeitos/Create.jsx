@@ -18,11 +18,12 @@ import Visualizador3D from '@/Components/Frota/Visualizador3D';
 import { GrantedModules } from '@/offline/MobileContext';
 import { allows } from '@/offline/modulePermissions';
 import veiculosRepo from '@/offline/repositories/veiculosRepo';
-import repo, { TIPOS } from '@/offline/repositories/defeitos3dRepo';
+import repo, { MAX_FOTOS, TIPOS } from '@/offline/repositories/defeitos3dRepo';
 import useOnlineStatus from '@/offline/hooks/useOnlineStatus';
 import useSyncStatus from '@/offline/hooks/useSyncStatus';
 import { obterPosicao } from '@/offline/geolocalizacao';
-import { GRAVIDADES } from '@/utils/defeitos3d';
+import CameraCapture from '@/Components/Mobile/CameraCapture';
+import { GRAVIDADES, STATUS as SITUACOES, abertoNaPeca } from '@/utils/defeitos3d';
 import { Aviso, Campo, FaixaVeiculo, Opcoes, SeloEnvio, botao, patio } from '@/Components/Mobile/Patio';
 
 const STATUS = {
@@ -51,6 +52,8 @@ export default function DefeitoCreate({ veiculoId }) {
     const [tipo, setTipo] = useState('');
     const [descricao, setDescricao] = useState('');
     const [gravidade, setGravidade] = useState('');
+    const [fotos, setFotos] = useState([]);
+    const [camera, setCamera] = useState(false);
     const [gps, setGps] = useState({ estado: 'buscando' });
     const gpsPromessa = useRef(null);
     const [salvando, setSalvando] = useState(false);
@@ -121,6 +124,7 @@ export default function DefeitoCreate({ veiculoId }) {
 
     const pecas = modelo?.pecas ?? {};
     const pecaSelecionada = selecao ? nomeDaPeca(pecas, selecao.parte_nome) : null;
+    const repetido = abertoNaPeca(defeitos, selecao?.parte_nome);
 
     const aoSelecionar = (s) => {
         setEmDestaque(null);
@@ -145,6 +149,7 @@ export default function DefeitoCreate({ veiculoId }) {
                 modelo_3d_id: selecao ? modelo?.id : null,
                 tipo,
                 gravidade,
+                fotos,
                 descricao: descricao.trim(),
                 parte_nome: selecao?.parte_nome ?? null,
                 peca: pecaSelecionada,
@@ -162,6 +167,7 @@ export default function DefeitoCreate({ veiculoId }) {
             setTipo('');
             setDescricao('');
             setGravidade('');
+            setFotos([]);
             setTentou(false);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         } catch (err) {
@@ -238,6 +244,14 @@ export default function DefeitoCreate({ veiculoId }) {
                                             )}
                                         </p>
                                         <p className="text-[13px] text-patio-cinza mt-0.5">Tocou na peça errada? Toque na certa.</p>
+                                        {repetido && (
+                                            <div className="mt-2">
+                                                <Aviso tipo="atencao">
+                                                    Esta peça já tem um defeito {SITUACOES[repetido.status].label.toLowerCase()}: {repetido.tipo}, de {dataHora(repetido.registrado_em)}.
+                                                    Registre outro só se for um problema diferente.
+                                                </Aviso>
+                                            </div>
+                                        )}
                                     </>
                                 ) : (
                                     <p className="text-[16px] font-semibold">
@@ -290,6 +304,24 @@ export default function DefeitoCreate({ veiculoId }) {
                             aria-invalid={faltaDescricao ? 'true' : undefined}
                             className={faltaDescricao ? patio.textoLongoComErro : patio.textoLongo} />
                     </Campo>
+
+                    <div>
+                        <p className={patio.rotulo}>Fotos (até {MAX_FOTOS})</p>
+                        <div className="grid grid-cols-3 gap-2">
+                            {fotos.map((f, i) => (
+                                <div key={f.slice(-40)} className="relative aspect-square overflow-hidden rounded-md border-2 border-patio-ink">
+                                    <img src={f} alt={`Foto ${i + 1} do defeito`} className="h-full w-full object-cover" />
+                                    <button type="button" aria-label={`Tirar a foto ${i + 1}`} onClick={() => setFotos(fotos.filter((x) => x !== f))}
+                                        className="absolute right-0 top-0 h-11 w-11 bg-patio-ink text-white"><i className="fa-solid fa-xmark" aria-hidden="true" /></button>
+                                </div>
+                            ))}
+                            {fotos.length < MAX_FOTOS && (
+                                <button type="button" onClick={() => setCamera(true)} className="flex aspect-square flex-col items-center justify-center gap-1 rounded-md border-2 border-dashed border-patio-ink text-[14px] font-bold active:bg-patio-painel">
+                                    <i className="fa-solid fa-camera text-[22px]" aria-hidden="true" /> Tirar foto
+                                </button>
+                            )}
+                        </div>
+                    </div>
 
                     <div className="flex items-center gap-3 border-2 border-patio-painel rounded-md px-3 py-2.5">
                         <i className={`fa-solid fa-location-dot text-[20px] ${gps.estado === 'ok' ? 'text-patio-ink' : 'text-patio-cinza'}`} aria-hidden="true" />
@@ -353,6 +385,7 @@ export default function DefeitoCreate({ veiculoId }) {
                                                     <p className={patio.erroDoCampo}>{d._sync_error}</p>
                                                 )}
                                             </button>
+                                            <FotosDoDefeito fotos={d.fotos} online={online} />
                                         </li>
                                     );
                                 })}
@@ -361,7 +394,32 @@ export default function DefeitoCreate({ veiculoId }) {
                     </section>
                 )}
             </div>
+            <CameraCapture isOpen={camera} onClose={() => setCamera(false)} title="Foto do defeito" maxDimension={1280}
+                onCapture={(r) => { setFotos((atual) => [...atual, r.dataUrl].slice(0, MAX_FOTOS)); setCamera(false); }} />
         </MobileLayout>
+    );
+}
+
+/** As fotos só são baixadas quando o motorista pede: a lista abre rápido e gasta pouca internet. */
+function FotosDoDefeito({ fotos = [], online }) {
+    const [aberto, setAberto] = useState(false);
+    if (!fotos.length) return null;
+    const pendentes = fotos.filter((f) => f.pendente).length;
+    const erro = fotos.find((f) => f.erro)?.erro;
+    return (
+        <div className="px-4 pb-3">
+            <button type="button" aria-expanded={aberto} onClick={() => setAberto(!aberto)} className="min-h-11 text-[14px] font-bold underline underline-offset-2">
+                {aberto ? 'Esconder fotos' : `Ver ${fotos.length === 1 ? 'a foto' : `as ${fotos.length} fotos`}`}{pendentes ? ` · ${pendentes} por enviar` : ''}
+            </button>
+            {erro && <p className={patio.erroDoCampo}>{erro}</p>}
+            {aberto && (
+                <div className="space-y-2">
+                    {fotos.map((f) => (!f.pendente && !online
+                        ? <p key={f.id} className="text-[14px] text-patio-cinza">Conecte-se para ver esta foto.</p>
+                        : <img key={f.id} src={f.src} alt={f.momento === 'conserto' ? 'Foto do conserto' : 'Foto do defeito'} className="w-full rounded-md border-2 border-patio-ink" />))}
+                </div>
+            )}
+        </div>
     );
 }
 

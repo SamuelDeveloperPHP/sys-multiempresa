@@ -9,24 +9,27 @@ import { Visualizador3D as Motor } from './motor3d.js';
  *   chave        — só em modelo protegido: endereço da chave ou a CryptoKey guardada no aparelho
  *   defeito      — { parte_nome, ponto_modelo, ponto_local } para mostrar com marcador
  *   destaque     — nome da peça para destacar (sem marcador)
+ *   marcadores   — vários defeitos de uma vez: { id, cor, parte_nome, ponto_modelo, ponto_local }[]
+ *   escolhidoId  — qual marcador está em destaque
+ *   onMarcador   — (id) => void, ao tocar num marcador
  *   selecionavel — deixa tocar/clicar numa peça
  *   onSelecionar — ({ parte_nome, ponto_modelo, ponto_local }) => void
  *   onCarregado  — (partes: string[]) => void
  */
 export default function Visualizador3D({
-  url, chave = null, defeito = null, destaque = null, selecionavel = false, onSelecionar, onCarregado, className = 'h-[460px]',
+  url, chave = null, defeito = null, destaque = null, marcadores = null, escolhidoId = null, onMarcador, selecionavel = false, onSelecionar, onCarregado, className = 'h-[460px]',
 }) {
   const caixa = useRef(null);
   const motor = useRef(null);
-  const callbacks = useRef({ onSelecionar, onCarregado });
+  const callbacks = useRef({ onSelecionar, onCarregado, onMarcador });
   const [estado, setEstado] = useState('vazio'); // vazio | carregando | pronto | erro
 
-  callbacks.current = { onSelecionar, onCarregado };
+  callbacks.current = { onSelecionar, onCarregado, onMarcador };
 
   useEffect(() => {
     let m;
     try {
-      m = new Motor(caixa.current, { selecionavel, aoSelecionar: (s) => callbacks.current.onSelecionar?.(s) });
+      m = new Motor(caixa.current, { selecionavel, aoSelecionar: (s) => callbacks.current.onSelecionar?.(s), aoTocarMarcador: (id) => callbacks.current.onMarcador?.(id) });
     } catch {
       setEstado('sem-webgl');
       return undefined;
@@ -56,12 +59,14 @@ export default function Visualizador3D({
 
   // Defeito ou peça em destaque (depois que o modelo carregou).
   const chaveDefeito = defeito ? JSON.stringify([defeito.parte_nome, defeito.ponto_modelo, defeito.ponto_local]) : '';
+  const chaveMarcadores = marcadores ? JSON.stringify(marcadores) : '';
   useEffect(() => {
     const m = motor.current;
     if (!m || estado !== 'pronto') return;
-    if (defeito) m.mostrarDefeito(defeito);
+    if (marcadores) m.mostrarVarios(marcadores, escolhidoId);
+    else if (defeito) m.mostrarDefeito(defeito);
     else if (destaque) { m.limparMarcadores(); m.destacarParte(destaque, true); }
-  }, [estado, chaveDefeito, destaque]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [estado, chaveDefeito, destaque, chaveMarcadores, escolhidoId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className={`relative overflow-hidden rounded-lg border bg-gradient-to-b from-slate-100 to-slate-300 ${className}`}>
@@ -76,7 +81,7 @@ export default function Visualizador3D({
       )}
       {estado === 'pronto' && (
         <div className="absolute bottom-2 left-2 rounded bg-white/80 px-2 py-1 text-[11px] text-slate-600 pointer-events-none">
-          Arraste para girar · role para aproximar{selecionavel ? ' · toque na peça' : ''}
+          Arraste para girar · role para aproximar{selecionavel ? ' · toque na peça' : ''}{marcadores?.length ? ' · toque num ponto' : ''}
         </div>
       )}
       {estado === 'pronto' && (

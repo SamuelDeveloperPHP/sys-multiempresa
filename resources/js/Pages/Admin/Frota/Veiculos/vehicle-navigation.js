@@ -4,10 +4,11 @@ export const VEHICLE_AREAS = [
         { id: 'locacoes', label: 'Movimentações e condutores', icon: 'fa-key' },
         { id: 'medicoes', label: 'Hodômetro e horímetro', icon: 'fa-gauge-high' },
     ] },
-    { id: 'manutencao', label: 'Manutenção', icon: 'fa-screwdriver-wrench', description: 'Revisões programadas, reparos e acompanhamento dos pneus.', sections: [
+    { id: 'manutencao', label: 'Manutenção', icon: 'fa-screwdriver-wrench', description: 'Revisões programadas, reparos, defeitos e acompanhamento dos pneus.', sections: [
         { id: 'preventivas', label: 'Preventivas', icon: 'fa-calendar-check' },
         { id: 'corretivas', label: 'Corretivas', icon: 'fa-wrench' },
         { id: 'pneus', label: 'Pneus', icon: 'fa-life-ring' },
+        { id: 'defeitos', label: 'Defeitos 3D', icon: 'fa-cube' },
     ] },
     { id: 'custos', label: 'Custos', icon: 'fa-chart-column', description: 'Valores registrados, abastecimentos e evolução patrimonial.', sections: [
         { id: 'custos_resumo', label: 'Resumo de custos', icon: 'fa-chart-pie' },

@@ -20,6 +20,7 @@ import { requireLocalAction } from './modulePermissions';
 import db, { newLocalId, activeScope } from './db';
 import apiClient from './api/client';
 import { registrarErro } from '../utils/registroErros';
+import { precisaEsperar, tempoLimite } from './envio';
 import { aplicarEscolhas, baseDoRegistro, EM_ABERTO, ehConflito, idEmTexto, juntarEdicao } from './conflitos';
 
 // Mapa de operações → método HTTP padrão
@@ -212,6 +213,8 @@ export async function processAll(onProgress = null) {
 
     for (let i = 0; i < items.length; i++) {
         const item = items[i];
+        // Depende de outro envio que ainda não entrou (a foto espera o defeito): fica para a próxima, sem contar como falha.
+        if (item.depende_de && precisaEsperar(await db.sync_queue.where('local_id').equals(item.depende_de).toArray())) continue;
         onProgress?.(Math.round((i / total) * 100), `Enviando ${item.table}…`);
 
         await db.sync_queue.update(item.id, { status: 'sending', updated_at: new Date().toISOString() });
@@ -223,8 +226,10 @@ export async function processAll(onProgress = null) {
 
             try {
                 response = await sendWithRetry(() => {
-                    if (method === 'POST') return apiClient.post(url, item.payload);
-                    if (method === 'PUT') return apiClient.put(url, item.payload);
+                    // Foto em rede ruim leva mais que o tempo padrão.
+                    const opcoes = { timeout: tempoLimite(item.payload) };
+                    if (method === 'POST') return apiClient.post(url, item.payload, opcoes);
+                    if (method === 'PUT') return apiClient.put(url, item.payload, opcoes);
                     return apiClient.delete(url, { data: item.payload });
                 });
             } catch (err) {
@@ -423,6 +428,11 @@ export async function discardRejected(queueId) {
     try {
         if (item.op === 'create' && item.local_id) {
             await db.table(item.table).delete(item.local_id);
+            // O que dependia deste envio não tem mais para onde ir (as fotos de um defeito descartado).
+            for (const d of await db.sync_queue.filter((i) => i.depende_de === item.local_id && i.status !== 'completed').toArray()) {
+                await db.table(d.table).delete(d.local_id);
+                await db.sync_queue.delete(d.id);
+            }
         } else if (item.server_id != null && item.payload?._base) {
             await db.table(item.table).put({ ...item.payload._base, _sync_status: 'synced', _local_id: null });
         } else if (item.server_id != null) {

@@ -81,6 +81,12 @@ function database(name) {
         modelos_3d: 'id',
         defeitos_3d: 'id, _local_id, client_uuid, veiculo_id, _sync_status, registrado_em',
     });
+    // ---------- v8: fotos do defeito ----------
+    // Uma linha por foto, ligada ao defeito pelo client_uuid dele. Pendente: a imagem (dataUrl);
+    // enviada: o endereço no servidor, até a lista do veículo ser lida de novo.
+    db.version(8).stores({
+        defeitos_3d_fotos: 'id, _local_id, client_uuid, defeito_uuid, _sync_status',
+    });
     return db;
 }
 

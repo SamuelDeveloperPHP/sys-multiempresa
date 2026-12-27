@@ -109,6 +109,9 @@ módulo no painel. O GPS só funciona com o sistema em **HTTPS**.
 7. Abra o defeito no painel → ✅ o sino zera (o defeito fica lido).
 8. No painel, resolva o defeito contando o que foi feito e sincronize o celular → ✅ na tela do
    veículo o defeito aparece **Resolvido** com o texto.
+9. **Modo avião**: registre outro defeito com 2 fotos → ✅ aparece "Ver as 2 fotos · 2 por enviar".
+   Volte a rede e sincronize → ✅ no painel, o defeito tem as duas fotos, sem repetição.
+10. Toque na mesma peça de um defeito em aberto → ✅ aparece o aviso de que ela já tem defeito.
 
 ---
 

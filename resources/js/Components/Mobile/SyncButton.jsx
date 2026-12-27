@@ -22,6 +22,7 @@ const TABLE_LABELS = {
     checklist_servicos: 'Checklist',
     checklist_execucoes: 'Checklist',
     defeitos_3d: 'Defeito 3D',
+    defeitos_3d_fotos: 'Foto do defeito',
 };
 
 export default function SyncButton({ compact = false }) {

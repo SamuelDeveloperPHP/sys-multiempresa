@@ -927,6 +927,10 @@ Route::middleware(['auth', 'company', 'lastseen'])->group(function () {
                         ->whereNumber('defeito')->moduleAbility('edit')->name('manutencao.usar');
                     Route::post('{defeito}/comentarios', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'comentar'])
                         ->whereNumber('defeito')->moduleAbility('edit')->name('comentar');
+                    Route::get('veiculo/{veiculo}', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'doVeiculo'])->whereNumber('veiculo')->moduleAbility('list')->name('veiculo');
+                    Route::post('{defeito}/fotos', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'guardarFoto'])->whereNumber('defeito')->moduleAbility('edit')->name('fotos.store');
+                    Route::get('{defeito}/fotos/{foto}', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'foto'])->whereNumber(['defeito', 'foto'])->moduleAbility('view')->name('fotos.show');
+                    Route::delete('{defeito}/fotos/{foto}', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'removerFoto'])->whereNumber(['defeito', 'foto'])->moduleAbility('delete')->name('fotos.destroy');
                     Route::put('prazos', [\App\Http\Controllers\Admin\Frota\Defeito3DController::class, 'prazos'])->moduleAbility('edit')->name('prazos');
                     Route::get('modelos/{modelo3d}/arquivo', [\App\Http\Controllers\Admin\Frota\Modelo3DController::class, 'arquivo'])
                         ->whereNumber('modelo3d')->moduleAbility('view')->name('modelos.arquivo');

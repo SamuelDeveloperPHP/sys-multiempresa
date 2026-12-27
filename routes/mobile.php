@@ -128,6 +128,8 @@ Route::middleware(['auth', 'mobile.access', 'company', 'throttle:120,1'])->prefi
     Route::get('/defeitos-3d/modelos/{modelo3d}/arquivo',  [Defeito3DController::class, 'arquivo'])->whereNumber('modelo3d')->middleware(FleetModuleAccess::class.':frota.defeitos-3d,create')->name('defeitos-3d.arquivo');
     Route::get('/veiculos/{veiculoId}/defeitos-3d',        [Defeito3DController::class, 'index'])->whereNumber('veiculoId')->middleware(FleetModuleAccess::class.':frota.defeitos-3d,list')->name('defeitos-3d.index');
     Route::post('/defeitos-3d',                            [Defeito3DController::class, 'store'])->middleware(FleetModuleAccess::class.':frota.defeitos-3d,create')->name('defeitos-3d.store');
+    Route::post('/defeitos-3d/fotos',                      [Defeito3DController::class, 'guardarFoto'])->middleware(FleetModuleAccess::class.':frota.defeitos-3d,create')->name('defeitos-3d.fotos.store');
+    Route::get('/defeitos-3d/fotos/{foto}',                [Defeito3DController::class, 'foto'])->whereNumber('foto')->middleware(FleetModuleAccess::class.':frota.defeitos-3d,list')->name('defeitos-3d.fotos.show');
 
     // ====== LISTAS GLOBAIS (cross-veículo) ======
     Route::get('/abastecimentos',     [MobileApiController::class, 'abastecimentosAll'])->middleware(FleetModuleAccess::class.':frota.abastecimentos,list');
