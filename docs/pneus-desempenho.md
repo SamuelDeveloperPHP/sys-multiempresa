@@ -31,6 +31,20 @@ Medido em 27/12/2026, no mesmo volume, mais 40 mil operações no registro por e
 | Diagnóstico | 520 ms | 440 ms |
 | Registro | 88 ms | 207 ms |
 
+### Em MariaDB
+Medido em 28/12/2026 no MariaDB 11.4, com o mesmo volume e os índices novos.
+
+| Tela, p95 | Empresa inteira | Filial ativa |
+|---|---:|---:|
+| Catálogo | 55 ms | 104 ms |
+| Painel | 98 ms | 188 ms |
+| Alertas | 43 ms | 71 ms |
+| Indicadores, por veículo | 1.339 ms | 1.403 ms |
+| Diagnóstico | 1.142 ms | 223 ms |
+| Registro | 192 ms | 576 ms |
+
+A avaliação dos 5 mil pneus levou 2,3 s. Indicadores passa perto da meta: em um servidor mais lento, com milhares de pneus, é a primeira tela a conferir.
+
 As metas são uma proposta e o teste falha se forem ultrapassadas. Falta a equipe confirmá-las no servidor final.
 
 ## Índices
@@ -46,3 +60,4 @@ Catálogo, painel, alertas e mapa de pneus do veículo fazem o mesmo número de 
 $env:XDEBUG_MODE='off'; $env:PNEU_MEDIR='1'
 powershell -File scripts/test-mysql.ps1 -MysqlBin 'C:\wamp64\bin\mysql\mysql8.3.0\bin' -Filtro 'PneuDesempenho'
 ```
+Para medir em MariaDB, aponte `-MysqlBin` para a pasta `bin` dele.

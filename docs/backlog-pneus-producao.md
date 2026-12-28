@@ -4,8 +4,8 @@
 
 **Escopo:** catálogo, estoque, montagem, desmontagem, troca, rodízio, inspeções, recapagem, consertos, sucateamento, CPK, indicadores e alertas.
 
-**Situação atual:** núcleo transacional implementado e validado localmente; **ainda depende de homologação operacional e do ambiente final** para aprovação de produção.
-**Revisão:** 26/12/2026
+**Situação atual:** desenvolvimento concluído e testado em SQLite, MySQL e MariaDB; **a liberação depende só do ambiente final e do aceite da operação** (seção 9).
+**Revisão:** 28/12/2026
 
 ## 1. Objetivo de produção
 
@@ -46,11 +46,12 @@ O módulo só pode ser liberado quando todos os critérios abaixo estiverem aten
 - [x] Toda alteração de estado e seu evento de histórico são confirmados na mesma transação.
 - [x] O banco possui restrições que preservam a integridade mesmo fora da interface.
 - [x] Nenhum alerta mistura dados ou destinatários de empresas diferentes.
-- [ ] Todas as transições de estado possuem testes em MySQL.
-- [ ] Migrações passam em banco vazio e em cópia anonimizada de banco existente.
+- [x] Todas as transições de estado possuem testes em MySQL (`PneuCicloDeVidaTest`: cada ação em cada situação, com falha simulada no meio).
+- [x] Migrações passam em banco vazio, em banco antigo com pneus e em cópia do banco de desenvolvimento levada à versão de 24/11.
+- [ ] Migrações passam em uma cópia do banco de produção. Comando pronto: `scripts/test-mysql.ps1 -MysqlBin <pasta bin> -Copia <arquivo.sql>`.
 - [ ] Scheduler, e-mail e monitoramento dos alertas estão validados no ambiente final.
 - [ ] Operação, suporte e responsável pela frota aprovam o roteiro de homologação.
-- [ ] Não existem defeitos críticos ou altos abertos.
+- [ ] Não existem defeitos críticos ou altos abertos. Nenhum conhecido em 28/12/2026; confirmar ao fim da homologação.
 
 ## 4. Backlog priorizado
 
@@ -125,6 +126,8 @@ O módulo só pode ser liberado quando todos os critérios abaixo estiverem aten
 
 ## 5. Matriz mínima de testes
 
+Todos rodam no CI a cada PR, em SQLite, MySQL 8.4 e MariaDB 11.4: `PneuConcorrenciaMySqlTest`, `PneuCicloDeVidaTest`, `PneuAlertasTest`, `PneuFilialTest`, `PneuAuditoriaTest` e `PneuMigracaoMySqlTest`. Os que terminam em `MySqlTest` não rodam em SQLite.
+
 ### Concorrência
 
 - [x] Dois usuários montam o mesmo pneu em veículos diferentes.
@@ -137,40 +140,40 @@ O módulo só pode ser liberado quando todos os critérios abaixo estiverem aten
 
 ### Ciclo de vida
 
-- [ ] Compra/cadastro → estoque → montagem → rodízio → desmontagem.
-- [ ] Desmontagem → conserto → estoque → nova montagem.
-- [ ] Desmontagem → recapadora → recapagem → nova vida → estoque.
-- [ ] Desmontagem → sucata e bloqueio definitivo de montagem.
-- [ ] Troca registra corretamente saída e entrada na mesma medição.
-- [ ] CPK soma compra, recapagens e consertos sem duplicação.
+- [x] Compra/cadastro → estoque → montagem → rodízio → desmontagem.
+- [x] Desmontagem → conserto → estoque → nova montagem.
+- [x] Desmontagem → recapadora → recapagem → nova vida → estoque.
+- [x] Desmontagem → sucata e bloqueio definitivo de montagem.
+- [x] Troca registra corretamente saída e entrada na mesma medição.
+- [x] CPK soma compra, recapagens e consertos sem duplicação.
 - [x] CPK ignora e sinaliza intervalos inválidos.
 
 ### Multiempresa e permissões
 
-- [ ] Usuário não acessa pneu, veículo ou inspeção de outra empresa.
-- [ ] IDs manipulados não atravessam o escopo empresarial.
-- [ ] Alertas e destinatários são isolados por empresa.
-- [ ] Perfil de leitura não executa ações.
-- [ ] Perfis de edição e exclusão respeitam as permissões administrativas.
+- [x] Usuário não acessa pneu, veículo ou inspeção de outra empresa.
+- [x] IDs manipulados não atravessam o escopo empresarial.
+- [x] Alertas e destinatários são isolados por empresa.
+- [x] Perfil de leitura não executa ações.
+- [x] Perfis de edição e exclusão respeitam as permissões administrativas.
 
 ### Alertas
 
-- [ ] Sulco abaixo de alerta e abaixo do mínimo legal.
-- [ ] Pressão baixa e alta conforme configuração.
-- [ ] Inspeção vencida e pneu nunca inspecionado.
-- [ ] DOT próximo do limite e vencido.
-- [ ] Estoque mínimo por medida.
-- [ ] Falha de e-mail, reprocessamento e não duplicação.
-- [ ] Reconhecimento e resolução do alerta.
+- [x] Sulco abaixo de alerta e abaixo do mínimo legal.
+- [x] Pressão baixa e alta conforme configuração.
+- [x] Inspeção vencida e pneu nunca inspecionado.
+- [x] DOT próximo do limite e vencido.
+- [x] Estoque mínimo por medida.
+- [x] Falha de e-mail, reprocessamento e não duplicação.
+- [x] Reconhecimento e resolução do alerta.
 
 ### Banco e migração
 
-- [ ] Banco MySQL vazio.
-- [ ] Banco existente sem pneus.
-- [ ] Banco com histórico consistente.
+- [x] Banco MySQL vazio.
+- [x] Banco existente sem pneus.
+- [x] Banco com histórico consistente.
 - [x] Banco com duplicidades e inconsistências conhecidas.
 - [x] Dry-run e aplicação idempotente.
-- [ ] Reversão testada em homologação.
+- [x] Reversão testada, também com dados gravados depois da atualização. No servidor, segue a cópia do banco como garantia.
 
 ## 6. Roteiro de homologação operacional
 
@@ -211,8 +214,13 @@ Estimativas em dias ideais de engenharia, sem contar aprovações externas.
 
 ## 9. Decisão atual
 
-**GO técnico condicionado para piloto/homologação multiusuário; NO-GO para liberação geral.**
+**GO técnico para homologação e piloto. A liberação geral depende dos itens abaixo, que exigem o servidor ou uma pessoa.**
 
-Em 24/11/2026 foram implementados: montagem ativa canônica, unicidade no MySQL, transações e bloqueios nas operações, validação de layout/empresa, ciclo controlado de recapagem/conserto/sucata, exclusão segura, inspeção contextual e alertas isolados por empresa. A migração passou no MySQL local com quatro montagens legadas reconciliadas; a tentativa de duplicar uma posição foi rejeitada pelo banco com SQLSTATE 23000 e revertida. A suíte completa passou com 105 testes/626 asserções antes dos testes adicionais de ciclo e isolamento.
+| Falta | Quem | Como conferir |
+|---|---|---|
+| Ensaiar a atualização com uma cópia do banco de produção | Quem tem acesso ao servidor | `scripts/test-mysql.ps1 -Copia`, na máquina local; a cópia restaurada é apagada no fim |
+| Agendador, e-mail e monitoramento no servidor | Quem tem acesso ao servidor | `docs/DEPLOY.md`, item 7: `schedule:list`, `frota:alertar-pneus --teste` e Saúde do sistema |
+| Roteiro da seção 6, com dois operadores | Operação e responsável pela frota | Aceite registrado |
+| Cenários de `docs/pneus-suporte.md` | Equipe de suporte | Executados sem o desenvolvedor |
 
-A liberação geral continua condicionada à suíte concorrente completa em MySQL/InnoDB, ensaio da migração em cópia anonimizada do banco final, validação real de e-mail/scheduler/monitoramento e aceite do roteiro por dois operadores e pelo responsável da frota.
+**Histórico.** Em 24/11/2026 entraram a montagem ativa canônica, a unicidade no banco, as transações com bloqueio e os alertas por empresa. Em 26 e 27/12/2026, as regras por empresa, a central de alertas, o painel, os indicadores, a auditoria, o diagnóstico e o recorte por filial. Em 28/12/2026, os testes do ciclo de vida, o ensaio das migrações (subir, voltar atrás e subir de novo) e a execução em MariaDB.

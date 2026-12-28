@@ -36,7 +36,7 @@ class ConcorrenciaMySqlTest extends AdminFrotaTestCase
                     $other->table($table)->where('id', $id)->lock('FOR UPDATE NOWAIT')->first();
                     $this->fail("A segunda conexão não encontrou o bloqueio de {$table}.");
                 } catch (QueryException $exception) {
-                    $this->assertSame(3572, $exception->errorInfo[1]);
+                    $this->assertSame($connection->isMaria() ? 1205 : 3572, $exception->errorInfo[1]);
                 } finally {
                     $other->rollBack();
                 }

@@ -61,12 +61,13 @@ class PneuDesempenhoMySqlTest extends AdminFrotaTestCase
         $this->withSession(['current_obra_id' => null]);
         $chaves = array_map(fn ($sql) => DB::select("EXPLAIN {$sql}")[0], $consultas);
         if (getenv('PNEU_MEDIR')) {
+            [$esconder, $mostrar] = DB::connection()->isMaria() ? ['IGNORED', 'NOT IGNORED'] : ['INVISIBLE', 'VISIBLE'];
             foreach (self::INDICES as $nome => $tabela) {
-                DB::statement("ALTER TABLE {$tabela} ALTER INDEX {$nome} INVISIBLE");
+                DB::statement("ALTER TABLE {$tabela} ALTER INDEX {$nome} {$esconder}");
             }
             $sem = $medir();
             foreach (self::INDICES as $nome => $tabela) {
-                DB::statement("ALTER TABLE {$tabela} ALTER INDEX {$nome} VISIBLE");
+                DB::statement("ALTER TABLE {$tabela} ALTER INDEX {$nome} {$mostrar}");
             }
             foreach ($com as $nome => $ms) {
                 fwrite(STDERR, sprintf("MEDIDA %-24s sem %7.1f ms | com %7.1f ms | %s\n", $nome, $sem[$nome], $ms, isset($chaves[$nome]) ? $chaves[$nome]->key.' '.$chaves[$nome]->Extra : ''));
@@ -106,7 +107,7 @@ class PneuDesempenhoMySqlTest extends AdminFrotaTestCase
 
     private function popular(int $empresa, int $pneus, int $base): void
     {
-        DB::statement('SET SESSION cte_max_recursion_depth = 100000');
+        DB::statement('SET SESSION '.(DB::connection()->isMaria() ? 'max_recursive_iterations' : 'cte_max_recursion_depth').' = 100000');
         $seq = fn (int $n) => "WITH RECURSIVE s(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM s WHERE n < {$n}) SELECT";
         $modelo = $this->criarVeiculo(\App\Models\Company::find($empresa), ['config_pneus' => 'caminhao_toco', 'tipo_km' => true, 'tipo_hr' => false]);
         $linha = collect((array) DB::table('veiculos')->find($modelo->id))->except('id')->filter(fn ($v) => $v !== null)->all();

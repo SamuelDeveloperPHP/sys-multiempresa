@@ -130,7 +130,15 @@ php artisan migrate --force
 php artisan db:seed --class=ModulesPermissionsSeeder --force
 ```
 
-De 23/11/2026 até a PR #15 entraram 15 migrations. Quantas rodam depende da versão que está no servidor; o passo 2 mostra a lista. Atenção a estas:
+**Ensaie antes, na sua máquina, com a cópia do passo 1.** O comando restaura a cópia em um banco descartável, atualiza, volta atrás, atualiza de novo, confere se alguma tabela perdeu linhas, mostra os problemas nos dados de pneus e apaga o banco descartável. Use a pasta `bin` do mesmo tipo de banco do servidor (MySQL ou MariaDB):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/test-mysql.ps1 -MysqlBin 'C:\wamp64\bin\mariadb\mariadb11.4.9\bin' -Copia 'C:\copias\backup.sql'
+```
+
+O arquivo da cópia tem dados pessoais: guarde fora do projeto e apague quando terminar.
+
+Da versão de 24/11/2026 (`d65e85e`) até 28/12/2026 entraram 18 migrations. Quantas rodam depende da versão que está no servidor; o passo 2 mostra a lista. Atenção a estas:
 
 - `2026_11_29_130000_renomear_rotulos_de_obras_para_filiais`: troca "Obra/Obras" por "Filial/Filiais" nos nomes do menu. O `migrate:rollback` **não desfaz** essa troca; só o backup volta o texto antigo.
 - `2026_11_29_150000_add_enderecos_rotas_movimentacoes`: o menu "Locações" passa a se chamar "Movimentações".
@@ -353,7 +361,7 @@ curl -I https://seu-host.com.br/godot/patio/index.wasm
 
 # Agendador (no servidor)
 php artisan schedule:list
-# → as 10 tarefas do item 7
+# → as tarefas do item 7
 php artisan saude:vigiar --sem-aviso
 # → situação de cada verificação
 
@@ -370,14 +378,15 @@ php artisan backup:executar && php artisan backup:verificar
 Se algo der errado após deploy:
 
 ```bash
-# 1. Reverter código
-git reset --hard HEAD~1
+# 1. Reverter as migrations (se for o caso). Precisa ser antes do código: sem os arquivos delas, o Laravel não as desfaz
+php artisan migrate:rollback --force
+# (desfaz a última atualização inteira e apaga o que já foi registrado nas tabelas e colunas novas)
+# (não desfaz a troca de "Obras" por "Filiais" no menu — só o backup volta)
+
+# 2. Voltar o código para a versão que estava no ar
+git reset --hard VERSAO_ANTERIOR
 composer install --no-dev
 npm ci && npm run build
-
-# 2. Reverter migration (se for o caso)
-php artisan migrate:rollback --step=1
-# (não desfaz a troca de "Obras" por "Filiais" no menu — só o backup volta)
 
 # 3. Caches
 php artisan config:cache && php artisan route:cache

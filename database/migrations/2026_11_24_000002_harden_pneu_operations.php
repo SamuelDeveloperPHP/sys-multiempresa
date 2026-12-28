@@ -10,13 +10,16 @@ return new class extends Migration
     public function up(): void
     {
         $duplicados = DB::table('pneus')
-            ->select('company_id', 'numero_fogo', DB::raw('COUNT(*) as total'))
+            ->select('company_id', 'numero_fogo', DB::raw('GROUP_CONCAT(id) as ids'))
             ->groupBy('company_id', 'numero_fogo')
             ->havingRaw('COUNT(*) > 1')
             ->get();
 
         if ($duplicados->isNotEmpty()) {
-            throw new \RuntimeException('Existem números de fogo duplicados por empresa. Execute o diagnóstico de pneus antes da migration.');
+            // O diagnóstico do sistema só funciona depois desta migration: a mensagem precisa bastar para corrigir.
+            throw new \RuntimeException('Números de fogo repetidos na mesma empresa, contando os removidos: '
+                .$duplicados->map(fn ($d) => "\"{$d->numero_fogo}\" na empresa {$d->company_id} (pneus de id {$d->ids})")->implode('; ')
+                .'. Nada foi alterado. Deixe cada número em um pneu só e rode a migration de novo.');
         }
 
         $montagens = DB::table('pneus')
@@ -53,7 +56,9 @@ return new class extends Migration
             ->filter(fn ($grupo) => $grupo->count() > 1);
 
         if ($posicoesDuplicadas->isNotEmpty()) {
-            throw new \RuntimeException('Existem posições de pneus ocupadas mais de uma vez. Execute o diagnóstico de pneus antes da migration.');
+            throw new \RuntimeException('Mais de um pneu montado na mesma posição: '
+                .$posicoesDuplicadas->map(fn ($g) => "veículo de id {$g[0]['veiculo_id']}, posição {$g[0]['posicao']} (pneus de id {$g->implode('pneu_id', ',')})")->implode('; ')
+                .'. Nada foi alterado. Registre a desmontagem do que não está no veículo e rode a migration de novo.');
         }
 
         Schema::table('pneus', function (Blueprint $table) {

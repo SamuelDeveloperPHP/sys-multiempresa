@@ -41,11 +41,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        banco: [sqlite, mysql]
+        # O MariaDB é o banco comum em hospedagem compartilhada.
+        include:
+          - banco: sqlite
+            imagem: '' # vazia: o GitHub não sobe o serviço
+          - banco: mysql
+            imagem: mysql:8.4
+            ping: mysqladmin
+          - banco: mariadb
+            imagem: mariadb:11.4
+            ping: mariadb-admin
     services:
       mysql:
-        # Vazio no sqlite: o GitHub não sobe o serviço quando a imagem é vazia.
-        image: ${{ matrix.banco == 'mysql' && 'mysql:8.4' || '' }}
+        image: ${{ matrix.imagem }}
         env:
           # Banco descartável do runner. Os testes de tests/Homologacao exigem o nome frota_qa.
           MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
@@ -53,7 +61,7 @@ jobs:
         ports:
           - 3306:3306
         options: >-
-          --health-cmd "mysqladmin ping -h 127.0.0.1"
+          --health-cmd "${{ matrix.ping }} ping -h 127.0.0.1"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 24
@@ -87,8 +95,8 @@ jobs:
 
       # Mesma seleção do scripts/test-mysql.ps1: Feature/Mobile fica de fora porque
       # monta o próprio esquema simplificado.
-      - name: Homologação (MySQL)
-        if: matrix.banco == 'mysql'
+      - name: Homologação (MySQL e MariaDB)
+        if: matrix.banco != 'sqlite'
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1

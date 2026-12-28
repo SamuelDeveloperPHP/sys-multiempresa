@@ -110,7 +110,9 @@ abstract class IsolamentoTestCase extends AdminFrotaTestCase
             if (array_key_exists($nome, $valores) || $coluna['nullable'] || $coluna['auto_increment'] || $coluna['default'] !== null) {
                 continue;
             }
-            $valores[$nome] = $this->valorFicticio(strtolower((string) $coluna['type_name']), strtolower((string) $coluna['type']), $nome, $sqlTabela);
+            // No MariaDB, a coluna JSON é um longtext com esta ordenação e uma regra que recusa texto comum.
+            $json = $coluna['type_name'] === 'longtext' && $coluna['collation'] === 'utf8mb4_bin';
+            $valores[$nome] = $this->valorFicticio($json ? 'json' : strtolower((string) $coluna['type_name']), strtolower((string) $coluna['type']), $nome, $sqlTabela);
         }
 
         return $valores;
